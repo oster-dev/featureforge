@@ -11,9 +11,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from featureforge.spec.compiled_expression import compile_expression
-from featureforge.spec.model import FeatureSpec, Op
+from featureforge.spec.model import EVENTS_SEEN, FeatureSpec, Op, UpdatePolicy
 from featureforge.spec.reference import names_in
 from featureforge.streaming.contracts.count_vector import CountVector, Direction
+from featureforge.streaming.contracts.window_replace import WindowState
 
 SCHEMA_VERSION = "v1"
 BASE_FIELDS = (
@@ -32,7 +33,12 @@ def stamp(moment: datetime) -> str:
 
 @dataclass(frozen=True)
 class FeatureRecord:
-    """One validated feature value for one entity and one observation window."""
+    """One validated feature value for one entity and one observation window.
+
+    A last_k component is a list of integers and lives in sequences. A window_replace
+    record also carries the events seen of its window, which orders it against another
+    record of the same window.
+    """
 
     feature_name: str
     entity_key: str
@@ -42,8 +48,12 @@ class FeatureRecord:
     counts: Mapping[str, int | None]
     derived: Mapping[str, float | None]
     directions: Mapping[str, Direction] = field(default_factory=dict, compare=False)
+    sequences: Mapping[str, tuple[int, ...]] = field(default_factory=dict)
+    events_seen: int | None = None
 
     def vector(self) -> CountVector:
+        if self.events_seen is not None:
+            raise ValueError("a window_replace record has no count vector")
         return CountVector(
             entity=self.entity_value,
             observation_time=self.observation_time,
@@ -51,7 +61,18 @@ class FeatureRecord:
             directions=dict(self.directions),
         )
 
+    def window_state(self) -> WindowState:
+        if self.events_seen is None:
+            raise ValueError("only a window_replace record has events seen")
+        return WindowState(
+            entity=self.entity_value,
+            observation_time=self.observation_time,
+            events_seen=self.events_seen,
+            values={**self.counts, **self.sequences},
+        )
+
     def to_json(self) -> str:
+        seen = {EVENTS_SEEN: self.events_seen} if self.events_seen is not None else {}
         return json.dumps(
             {
                 "feature_schema_version": SCHEMA_VERSION,
@@ -60,7 +81,9 @@ class FeatureRecord:
                 "observation_time": stamp(self.observation_time),
                 "window_start_exclusive": stamp(self.window_start_exclusive),
                 **self.counts,
+                **{name: list(values) for name, values in self.sequences.items()},
                 **self.derived,
+                **seen,
             },
             sort_keys=True,
             separators=(",", ":"),
@@ -70,9 +93,9 @@ class FeatureRecord:
 def counter_names(spec: FeatureSpec) -> tuple[str, ...]:
     names = []
     for aggregation in spec.aggregations:
-        if aggregation.op not in (Op.COUNT, Op.SUM, Op.MIN, Op.MAX):
+        if aggregation.op not in (Op.COUNT, Op.SUM, Op.MIN, Op.MAX, Op.LAST_K):
             raise ValueError(
-                f"only count, sum, min and max aggregations are supported, got "
+                f"only count, sum, min, max and last_k aggregations are supported, got "
                 f"{aggregation.op.value} "
                 f"for {aggregation.name}"
             )
@@ -83,6 +106,11 @@ def counter_names(spec: FeatureSpec) -> tuple[str, ...]:
 def extreme_names(spec: FeatureSpec) -> frozenset[str]:
     """The components that are a minimum or a maximum. They are missing for an empty window."""
     return frozenset(a.name for a in spec.aggregations if a.op in (Op.MIN, Op.MAX))
+
+
+def sequence_names(spec: FeatureSpec) -> frozenset[str]:
+    """The components that are a list of the last k values (ADR-017)."""
+    return frozenset(a.name for a in spec.aggregations if a.op is Op.LAST_K)
 
 
 def component_directions(spec: FeatureSpec) -> dict[str, Direction]:
@@ -127,14 +155,40 @@ class RecordDecoder:
         self._spec = spec
         self._entity_key, self._counters, self._derived_names = record_fields(spec)
         self._extremes = extreme_names(spec)
+        self._sequences = sequence_names(spec)
+        self._limits = {a.name: a.k for a in spec.aggregations if a.op is Op.LAST_K}
+        self._event_counts = frozenset(a.name for a in spec.aggregations if a.op is Op.COUNT)
+        self._tracks_seen = spec.online.update_policy is UpdatePolicy.WINDOW_REPLACE
+        # A sum over a signed field may be negative, and only a window_replace spec allows it.
+        self._signed_sums = (
+            frozenset(a.name for a in spec.aggregations if a.op is Op.SUM)
+            if self._tracks_seen
+            else frozenset()
+        )
         self._directions = component_directions(spec)
         self._expected = {
             *BASE_FIELDS,
             self._entity_key,
             *self._counters,
             *self._derived_names,
+            *([EVENTS_SEEN] if self._tracks_seen else []),
         }
         self._expressions = tuple((name, spec.derived[name]) for name in self._derived_names)
+        for name, expression in self._expressions:
+            if names_in(expression) & self._sequences:
+                raise ValueError(f"derived value {name} cannot use a last_k aggregation")
+
+    def _parse_sequence(self, name: str, value: object, events_seen: int | None) -> tuple[int, ...]:
+        if not isinstance(value, list) or any(
+            isinstance(item, bool) or not isinstance(item, int) for item in value
+        ):
+            raise ValueError(f"{name} must be a list of integers")
+        limit = self._limits[name]
+        if limit is not None and len(value) > limit:
+            raise ValueError(f"{name} holds at most {limit} values")
+        if events_seen is not None and len(value) > events_seen:
+            raise ValueError(f"{name} cannot hold more values than {EVENTS_SEEN}")
+        return tuple(value)
 
     def parse(self, payload: str | bytes) -> FeatureRecord:
         """Parse and validate one record against its spec. Raises ValueError."""
@@ -166,14 +220,34 @@ class RecordDecoder:
         if observation_time - window_start != spec.window.size:
             raise ValueError(f"record window must be exactly {spec.window.size}")
 
+        events_seen: int | None = None
+        if self._tracks_seen:
+            events_seen = data[EVENTS_SEEN]
+            if isinstance(events_seen, bool) or not isinstance(events_seen, int) or events_seen < 1:
+                raise ValueError(f"{EVENTS_SEEN} must be an integer of at least 1")
+
         counts: dict[str, int | None] = {}
+        sequences: dict[str, tuple[int, ...]] = {}
         for name in self._counters:
             value = data[name]
+            if name in self._sequences:
+                sequences[name] = self._parse_sequence(name, value, events_seen)
+                continue
             if name in self._extremes:
                 if value is not None and (isinstance(value, bool) or not isinstance(value, int)):
                     raise ValueError(f"{name} must be an integer or null")
-            elif isinstance(value, bool) or not isinstance(value, int) or value < 0:
-                raise ValueError(f"{name} must be a non-negative integer")
+            else:
+                signed = name in self._signed_sums
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, int)
+                    or (value < 0 and not signed)
+                ):
+                    raise ValueError(
+                        f"{name} must be {'an' if signed else 'a non-negative'} integer"
+                    )
+                if events_seen is not None and name in self._event_counts and value > events_seen:
+                    raise ValueError(f"{name} cannot exceed {EVENTS_SEEN}")
             counts[name] = value
 
         derived: dict[str, float | None] = {}
@@ -211,6 +285,8 @@ class RecordDecoder:
             counts=counts,
             derived=derived,
             directions=self._directions,
+            sequences=sequences,
+            events_seen=events_seen,
         )
 
 

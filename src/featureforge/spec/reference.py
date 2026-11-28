@@ -114,6 +114,22 @@ def validate_event_fields(
             f"available: {sorted(model.model_fields)}"
         )
     _check_monotone_columns(spec, model)
+    _check_window_replace_columns(spec, model)
+
+
+def _check_window_replace_columns(spec: FeatureSpec, model: type[InteractionEventV1]) -> None:
+    """A last_k under window_replace is stored as a list of integers (ADR-017)."""
+    if spec.online.update_policy is not UpdatePolicy.WINDOW_REPLACE:
+        return
+    for aggregation in spec.aggregations:
+        if aggregation.op is not Op.LAST_K or aggregation.column is None:
+            continue
+        if model.model_fields[aggregation.column].annotation is not int:
+            raise ValueError(
+                f"aggregation '{aggregation.name}' uses last_k over "
+                f"'{aggregation.column}', which is not an integer in the event contract, "
+                "so it cannot be stored as a list of integers (ADR-017)"
+            )
 
 
 def _check_monotone_columns(spec: FeatureSpec, model: type[InteractionEventV1]) -> None:

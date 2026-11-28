@@ -22,14 +22,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from featureforge.spec.model import FeatureSpec, Op, UpdatePolicy
+from featureforge.spec.model import EVENTS_SEEN, FeatureSpec, Op, UpdatePolicy
 from featureforge.spec.reference import evaluate_expression, names_in
 
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 _MS = timedelta(milliseconds=1)
 _US = timedelta(microseconds=1)
 SUPPORTED_OPS = frozenset({Op.COUNT, Op.SUM, Op.AVG, Op.MIN, Op.MAX, Op.LAST_K})
-EVENTS_SEEN = "events_seen"
 
 Accumulator = tuple[Any, ...]
 
