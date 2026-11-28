@@ -182,7 +182,7 @@ MLflow, registry, rollback).
 | **The wrappers locate their spec relative to the source tree** | `RedisUserPlayCountStore`, `RedisUserSkipRateStore` and the two materializer entry points load `feature_repo/specs/*.yaml` from the repository checkout. An installed package without the repository raises `FileNotFoundError`. |
 | **The Flink image installs `pydantic` and `PyYAML` explicitly** | Any new runtime dependency of the job path must be added to `docker/flink/Dockerfile`. The image build checks the project imports. |
 | **`online.ttl` expires keys in wall-clock time from the last accepted write** | All three streaming features expire (2 h for the play counts, 25 h for the skip rate). A replayed historical value lives for `online.ttl` from the time of the write. Keys written before PR #43 have no expiry until their next written update. |
-| **`window_replace` update policy has no store** | `last_k` and `approx_distinct` cannot be served online yet. |
+| **`window_replace` is stored but not read** | Both online stores order a `window_replace` window by its events seen. A serving entry for a `last_k` list reports `backend_error` until the serving entry and the history can hold lists, and `approx_distinct` is not computed. |
 | **`min` and `max` online need an integer field** | Under `componentwise_monotonic` the loader rejects a minimum or maximum over a field that is not an integer in the event contract, and a sum over a field that is not a non-negative integer. Float components need their own decision (ADR-017). |
 | **`approx_distinct` is exact in the reference** | The accepted error bound of an engine implementation is not defined yet. |
 

@@ -237,8 +237,8 @@ flowchart TD
 - **Spec-driven store.** One decision function orders count vectors: a vector
   with one component is the append-only rule, a vector with several components
   the componentwise rule. It is checked against the hand-written skip-rate
-  policy on 768 combinations. `window_replace` is not implemented and the store
-  refuses it at construction.
+  policy on 768 combinations. A `window_replace` spec is ordered by the events seen of its
+  window (ADR-017), and the contract tests run it on both backends.
 - **TTL.** The spec-driven store sets `online.ttl` as an expiry with every
   written update (`SET ... EX` in Redis, `USING TTL` in Cassandra). The expiry runs in wall-clock time from the last accepted
   write, and unchanged or stale updates do not extend it. An expired key reads
@@ -657,8 +657,8 @@ flowchart LR
     classDef plan fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Planned and **not implemented**: a `window_replace` store policy, further
-operators in Flink, alerts, recovery drills and a soak run, a catalog, embeddings and an ML
+Planned and **not implemented**: `approx_distinct`, the history and the serving of a
+`last_k` list, alerts, recovery drills and a soak run, a catalog, embeddings and an ML
 workflow with registry and rollback. Scope and order: [STATUS.md](STATUS.md) and
 [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md).
 
@@ -684,8 +684,9 @@ workflow with registry and rollback. Scope and order: [STATUS.md](STATUS.md) and
   do not share a transaction.
 - The Flink job and the Spark backfill support count, sum, avg, min, max and last_k aggregations and one
   entity key. `sum`, `min` and `max` can be served online with `componentwise_monotonic`, an `avg`
-  as a derived value. `window_replace` has no store, so `last_k` and `approx_distinct` cannot be
-  served online. The
+  as a derived value. A `last_k` is stored under `window_replace` and ordered by the events seen, but the
+  history and the serving entry cannot hold its list yet, and `approx_distinct` is not
+  computed. The
   `published_as_of` dataset mode needs one entity key.
 - The parity between Redis and `published_as_of` is tested over two bounded runs of one entity
   (`tests/integration/test_materialize_spec_kafka_to_history.py`). `history_start` marks only the

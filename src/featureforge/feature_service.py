@@ -141,6 +141,18 @@ def _build_entry(
             values=None,
         )
 
+    if record.sequences:
+        # A last_k list has no place in a serving entry yet. Dropping it would hide the
+        # value, so the entry reports the backend error instead (ADR-017).
+        return FeatureEntry(
+            feature=spec.name,
+            version=spec.version,
+            entity=entity,
+            status="backend_error",
+            values=None,
+            error_type="SequenceValuesNotServed",
+        )
+
     age = (reference - record.observation_time).total_seconds()
     freshness: Freshness
     status: Status

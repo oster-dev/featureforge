@@ -382,3 +382,101 @@ def test_extremes_a_rising_minimum_with_a_rising_count_raises_and_keeps_the_valu
     with pytest.raises(UpdateConflictError, match="Incomparable"):
         store.write(extremes_record(3, 60, 100))
     assert store.read(SUM_ENTITY) == stored
+
+
+FIXTURE_SPECS = Path(__file__).resolve().parents[2] / "fixtures" / "specs"
+LAST2 = load_spec(FIXTURE_SPECS / "user_play_seconds_last2_1h.yaml")
+
+
+def replaced(seen, recent, plays=None, *, entity="user000001", minutes=0):
+    counts = {
+        "play_count": len(recent) if plays is None else plays,
+        "last_play_seconds": recent,
+        "events_seen": seen,
+    }
+    return record(LAST2, entity, counts, minutes=minutes)
+
+
+def test_window_replace_round_trip_keeps_the_list_and_the_events_seen(make_store):
+    store = make_store(LAST2)
+    incoming = replaced(seen=4, recent=[60, 90], plays=3)
+
+    assert store.read("user000001") is None
+    assert store.write(incoming) == "written"
+    stored = store.read("user000001")
+    assert stored == incoming
+    assert stored.sequences["last_play_seconds"] == (60, 90)
+    assert stored.events_seen == 4
+
+
+def test_window_replace_writes_a_corrected_list_when_the_count_is_unchanged(make_store):
+    store = make_store(LAST2)
+    assert store.write(replaced(seen=3, recent=[10, 20], plays=2)) == "written"
+    corrected = replaced(seen=4, recent=[20, 30], plays=2)
+
+    assert store.write(corrected) == "written"
+    assert store.read("user000001") == corrected
+
+
+def test_window_replace_ignores_a_record_with_fewer_events_seen(make_store):
+    store = make_store(LAST2)
+    newest = replaced(seen=4, recent=[20, 30], plays=2)
+    assert store.write(newest) == "written"
+
+    assert store.write(replaced(seen=3, recent=[10, 20], plays=2)) == "stale"
+    assert store.read("user000001") == newest
+
+
+def test_window_replace_replaying_a_record_changes_nothing(make_store):
+    store = make_store(LAST2)
+    incoming = replaced(seen=3, recent=[10, 20], plays=2)
+
+    assert store.write(incoming) == "written"
+    assert store.write(incoming) == "unchanged"
+    assert store.read("user000001") == incoming
+
+
+def test_window_replace_conflicts_when_the_same_events_seen_disagree(make_store):
+    store = make_store(LAST2)
+    stored = replaced(seen=3, recent=[10, 20], plays=2)
+    assert store.write(stored) == "written"
+
+    with pytest.raises(UpdateConflictError, match="events_seen=3"):
+        store.write(replaced(seen=3, recent=[10, 30], plays=2))
+    assert store.read("user000001") == stored
+
+
+def test_window_replace_newer_window_replaces_the_value_with_fewer_events_seen(make_store):
+    store = make_store(LAST2)
+    assert store.write(replaced(seen=5, recent=[1, 2], plays=3)) == "written"
+    newer = replaced(seen=1, recent=[], plays=0, minutes=1)
+
+    assert store.write(newer) == "written"
+    assert store.read("user000001") == newer
+
+
+def test_window_replace_concurrent_writers_keep_the_most_events_seen(make_store):
+    store = make_store(LAST2)
+    seen_counts = list(range(1, 9))
+    errors: list[BaseException] = []
+    lock = threading.Lock()
+    barrier = threading.Barrier(len(seen_counts))
+
+    def write(seen: int) -> None:
+        try:
+            barrier.wait(timeout=5)
+            store.write(replaced(seen=seen, recent=[seen], plays=seen))
+        except BaseException as error:  # noqa: BLE001
+            with lock:
+                errors.append(error)
+
+    threads = [threading.Thread(target=write, args=(seen,)) for seen in seen_counts]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+
+    assert not errors, errors
+    stored = store.read("user000001")
+    assert stored.events_seen == 8
+    assert stored.sequences["last_play_seconds"] == (8,)

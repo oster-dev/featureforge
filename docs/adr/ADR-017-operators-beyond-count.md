@@ -92,8 +92,11 @@ and which store policy it uses.
   list and `events_seen` (a count cannot exceed it, a list cannot be longer than it or than
   `k`, and a sum may be negative), and `decide_window_replace_update` orders two records of
   a window by `events_seen`.
-- Not delivered: `last_k` in the online stores, the history table and the serving entry,
-  and `approx_distinct`.
+- `window_replace`, the stores: Redis and Cassandra decide with `decide_record_update`, and
+  the shared contract tests run on both backends. A serving entry for a record with a
+  list reports `backend_error` until the entry can hold lists.
+- Not delivered: `last_k` in the history table, the ranking of `published_as_of` and the
+  serving entry, and `approx_distinct`.
 
 ## Addendum: the shape of last_k and the window_replace store (2026-11-28)
 

@@ -7,11 +7,12 @@ from cassandra.query import SimpleStatement
 
 from featureforge.spec.model import FeatureSpec
 from featureforge.streaming.cassandra_schema import DEFAULT_KEYSPACE, TABLE, check_keyspace
-from featureforge.streaming.contracts.count_vector import (
-    WriteOutcome,
-    decide_count_vector_update,
+from featureforge.streaming.contracts.count_vector import WriteOutcome
+from featureforge.streaming.contracts.feature_record import (
+    FeatureRecord,
+    RecordDecoder,
+    decide_record_update,
 )
-from featureforge.streaming.contracts.feature_record import FeatureRecord, RecordDecoder
 from featureforge.streaming.store_common import (
     SUPPORTED_POLICIES,
     UnsupportedPolicyError,
@@ -106,7 +107,7 @@ class CassandraSpecStore:
         return self._decode(payload, entity_value=entity_value)
 
     def write(self, record: FeatureRecord) -> WriteOutcome:
-        """Apply window ordering and componentwise same-window count ordering.
+        """Apply window ordering, then the rule of the spec's policy within one window.
 
         The record is validated against the spec before Cassandra is touched. Timeouts,
         conflicts and exhausted attempts propagate.
@@ -122,10 +123,7 @@ class CassandraSpecStore:
                 if stored_payload is not None
                 else None
             )
-            outcome = decide_count_vector_update(
-                stored.vector() if stored is not None else None,
-                incoming.vector(),
-            )
+            outcome = decide_record_update(stored, incoming)
             if outcome != "written":
                 return outcome
 

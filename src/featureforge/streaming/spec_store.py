@@ -6,11 +6,12 @@ from redis import Redis
 from redis.exceptions import WatchError
 
 from featureforge.spec.model import FeatureSpec
-from featureforge.streaming.contracts.count_vector import (
-    WriteOutcome,
-    decide_count_vector_update,
+from featureforge.streaming.contracts.count_vector import WriteOutcome
+from featureforge.streaming.contracts.feature_record import (
+    FeatureRecord,
+    RecordDecoder,
+    decide_record_update,
 )
-from featureforge.streaming.contracts.feature_record import FeatureRecord, RecordDecoder
 from featureforge.streaming.store_common import (
     SUPPORTED_POLICIES,
     RecordRead,
@@ -88,7 +89,7 @@ class RedisSpecStore:
             return RecordRead(error_type=type(error).__name__)
 
     def write(self, record: FeatureRecord) -> WriteOutcome:
-        """Apply window ordering and componentwise same-window count ordering.
+        """Apply window ordering, then the rule of the spec's policy within one window.
 
         The record is validated against the spec before Redis is touched.
         Connection errors, conflicts and exhausted retries propagate.
@@ -107,10 +108,7 @@ class RedisSpecStore:
                         if stored_payload is not None
                         else None
                     )
-                    outcome = decide_count_vector_update(
-                        stored.vector() if stored is not None else None,
-                        incoming.vector(),
-                    )
+                    outcome = decide_record_update(stored, incoming)
                     if outcome != "written":
                         pipeline.unwatch()
                         return outcome
