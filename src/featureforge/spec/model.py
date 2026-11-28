@@ -85,6 +85,10 @@ def check_expression(expr: str, allowed: tuple[type[ast.AST], ...]) -> set[str]:
     return names
 
 
+# The field that a window_replace record carries as its version (ADR-017).
+EVENTS_SEEN = "events_seen"
+
+
 class Op(StrEnum):
     COUNT = "count"
     SUM = "sum"
@@ -201,6 +205,14 @@ class FeatureSpec(_Strict):
         clash = set(agg_names) & set(self.derived)
         if clash:
             raise ValueError(f"derived names clash with aggregations: {sorted(clash)}")
+        if self.online.update_policy is UpdatePolicy.WINDOW_REPLACE and EVENTS_SEEN in {
+            *agg_names,
+            *self.derived,
+        }:
+            raise ValueError(
+                f"the name '{EVENTS_SEEN}' is reserved for the events seen of a "
+                "window_replace spec (ADR-017)"
+            )
 
         for dname, expr in self.derived.items():
             unknown = check_expression(expr, _ARITH_NODES) - set(agg_names)

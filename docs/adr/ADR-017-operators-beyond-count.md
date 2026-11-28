@@ -87,8 +87,13 @@ and which store policy it uses.
   bounds `k` at 100. The Flink job keeps a buffer of the last k entries in a pickled
   state, and a `window_replace` spec gets the field `events_seen` in every record: the
   events of the window after deduplication, counted whatever the filters say.
-- Not delivered: `last_k` in the online path (parser, `window_replace` store, history,
-  serving), and `approx_distinct`.
+- `window_replace`, the contract: the spec model reserves `events_seen`, and the loader
+  requires an integer field for a `last_k` under this policy. The record parser reads the
+  list and `events_seen` (a count cannot exceed it, a list cannot be longer than it or than
+  `k`, and a sum may be negative), and `decide_window_replace_update` orders two records of
+  a window by `events_seen`.
+- Not delivered: `last_k` in the online stores, the history table and the serving entry,
+  and `approx_distinct`.
 
 ## Addendum: the shape of last_k and the window_replace store (2026-11-28)
 
