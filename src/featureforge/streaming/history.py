@@ -26,6 +26,7 @@ from pyiceberg.types import (
     DoubleType,
     IcebergType,
     IntegerType,
+    ListType,
     LongType,
     NestedField,
     StringType,
@@ -33,11 +34,12 @@ from pyiceberg.types import (
 )
 from sqlalchemy.engine import make_url
 
-from featureforge.spec.model import FeatureSpec
+from featureforge.spec.model import EVENTS_SEEN, FeatureSpec, UpdatePolicy
 from featureforge.streaming.contracts.feature_record import (
     FeatureRecord,
     extreme_names,
     record_fields,
+    sequence_names,
 )
 
 CATALOG_NAME = "history"
@@ -54,6 +56,8 @@ SPARK_PACKAGES = ",".join(
 RESERVED_COLUMNS = ("update_id", "spec_version", "published_at")
 PARTITION_NAME = "published_at_day"
 PARTITION_FIELD_ID = 1000
+# The element of a list column needs a field id of its own, apart from the columns.
+LIST_ELEMENT_ID_BASE = 2000
 
 
 class HistorySchemaError(ValueError):
@@ -76,6 +80,20 @@ class Evidence:
     published_at: datetime
 
 
+def _counter_column(
+    name: str, index: int, extremes: frozenset[str], sequences: frozenset[str]
+) -> Column:
+    """A count, sum, minimum or maximum is a long, a last_k is a list of longs."""
+    if name in sequences:
+        element = ListType(
+            element_id=LIST_ELEMENT_ID_BASE + index,
+            element_type=LongType(),
+            element_required=False,
+        )
+        return Column(name, element, pa.list_(pa.int64()), True)
+    return Column(name, LongType(), pa.int64(), name not in extremes)
+
+
 def history_columns(spec: FeatureSpec) -> tuple[Column, ...]:
     """Return the columns of the history table of a spec, in table order."""
     entity_key, counters, derived = record_fields(spec)
@@ -84,6 +102,7 @@ def history_columns(spec: FeatureSpec) -> tuple[Column, ...]:
         raise ValueError(f"column names of spec {spec.name} clash with history columns: {clash}")
 
     extremes = extreme_names(spec)
+    sequences = sequence_names(spec)
     timestamp = pa.timestamp("us", tz="UTC")
     return (
         Column("update_id", StringType(), pa.string(), True),
@@ -91,8 +110,13 @@ def history_columns(spec: FeatureSpec) -> tuple[Column, ...]:
         Column(entity_key, StringType(), pa.string(), True),
         Column("observation_time", TimestamptzType(), timestamp, True),
         Column("window_start_exclusive", TimestamptzType(), timestamp, True),
-        *(Column(name, LongType(), pa.int64(), name not in extremes) for name in counters),
+        *(_counter_column(name, index, extremes, sequences) for index, name in enumerate(counters)),
         *(Column(name, DoubleType(), pa.float64(), False) for name in derived),
+        *(
+            [Column(EVENTS_SEEN, LongType(), pa.int64(), True)]
+            if spec.online.update_policy is UpdatePolicy.WINDOW_REPLACE
+            else []
+        ),
         Column("published_at", TimestamptzType(), timestamp, True),
     )
 
@@ -136,6 +160,13 @@ def table_name(spec: FeatureSpec) -> str:
     return spec.offline.table
 
 
+def _component(record: FeatureRecord, name: str) -> int | None | list[int]:
+    """The value of a component: a number, or the list of a last_k."""
+    if name in record.sequences:
+        return list(record.sequences[name])
+    return record.counts[name]
+
+
 def update_id(spec: FeatureSpec, record: FeatureRecord) -> str:
     """Hash the update identity of ADR-010: spec, version, entity, window and counts."""
     _, counters, _ = record_fields(spec)
@@ -146,8 +177,11 @@ def update_id(spec: FeatureSpec, record: FeatureRecord) -> str:
         "observation_time": record.observation_time.astimezone(UTC).isoformat(
             timespec="microseconds"
         ),
-        "counts": [[name, record.counts[name]] for name in counters],
+        "counts": [[name, _component(record, name)] for name in counters],
     }
+    if record.events_seen is not None:
+        # Only a window_replace record has it, so no other identity changes (ADR-017).
+        identity[EVENTS_SEEN] = record.events_seen
     canonical = json.dumps(identity, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -250,7 +284,7 @@ def ensure_table(catalog: Catalog, spec: FeatureSpec):
             f"table has {actual}, spec expects {_expected_signature(spec)}"
         )
     partitions = [(field.source_id, str(field.transform)) for field in table.spec().fields]
-    expected = [(len(history_columns(spec)), "day")]
+    expected = [(table.schema().find_field("published_at").field_id, "day")]
     if partitions != expected:
         raise HistorySchemaError(
             f"history table {identifier} must be partitioned by day(published_at), "
@@ -321,7 +355,8 @@ class HistoryTable:
             self._entity_key: record.entity_value,
             "observation_time": record.observation_time,
             "window_start_exclusive": record.window_start_exclusive,
-            **{name: record.counts[name] for name in self._counters},
+            **{name: _component(record, name) for name in self._counters},
+            **({EVENTS_SEEN: record.events_seen} if record.events_seen is not None else {}),
             **{
                 name: None if (value := record.derived[name]) is None else float(value)
                 for name in self._derived

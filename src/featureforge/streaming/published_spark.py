@@ -15,8 +15,12 @@ from pathlib import Path
 from pyspark.sql import DataFrame, SparkSession, Window
 from pyspark.sql import functions as F
 
-from featureforge.spec.model import FeatureSpec
-from featureforge.streaming.contracts.feature_record import component_directions, record_fields
+from featureforge.spec.model import EVENTS_SEEN, FeatureSpec, UpdatePolicy
+from featureforge.streaming.contracts.feature_record import (
+    component_directions,
+    record_fields,
+    sequence_names,
+)
 from featureforge.streaming.history import CATALOG_NAME, HistoryTable
 
 STATUS_COLUMN = "status"
@@ -58,6 +62,8 @@ def published_as_of_frame(
     and status (present, not_published or expired).
     """
     entity_key, counters, derived = record_fields(spec)
+    sequences = sequence_names(spec)
+    tracks_seen = spec.online.update_policy is UpdatePolicy.WINDOW_REPLACE
     ttl_us = int(spec.online.ttl / timedelta(microseconds=1))
     values = [*counters, *derived]
 
@@ -67,6 +73,7 @@ def published_as_of_frame(
         F.col("observation_time").alias("_window"),
         "update_id",
         "published_at",
+        *([EVENTS_SEEN] if tracks_seen else []),
         *values,
     )
     joined = asked.join(
@@ -78,11 +85,13 @@ def published_as_of_frame(
     order = [
         F.col("published_at").desc(),
         F.col("_window").desc(),
+        *([F.col(EVENTS_SEEN).desc()] if tracks_seen else []),
         *(
             F.col(name).desc_nulls_last()
             if directions[name] == "up"
             else F.col(name).asc_nulls_last()
             for name in counters
+            if name not in sequences
         ),
         F.col("update_id").desc(),
     ]

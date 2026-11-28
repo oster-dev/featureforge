@@ -14,11 +14,13 @@ from typing import Literal
 
 from pyiceberg.expressions import In
 
+from featureforge.spec.model import EVENTS_SEEN, UpdatePolicy
 from featureforge.streaming.contracts.count_vector import Direction, progress
 from featureforge.streaming.contracts.feature_record import (
     FeatureRecord,
     component_directions,
     record_fields,
+    sequence_names,
 )
 from featureforge.streaming.history import HistoryTable
 
@@ -40,16 +42,31 @@ class PublishedValue:
     expires_at: datetime | None = None
 
 
-def _rank(row: dict, counters: tuple[str, ...], directions: dict[str, Direction]) -> tuple:
+def _rank(
+    row: dict,
+    counters: tuple[str, ...],
+    directions: dict[str, Direction],
+    *,
+    sequences: frozenset[str] = frozenset(),
+    tracks_seen: bool = False,
+) -> tuple:
     """Order versions: the latest published_at wins, ties go to the newer window.
 
-    Then the more advanced components win. A minimum is more advanced when it is smaller,
-    and a missing extreme is behind every value.
+    In a window_replace history the events seen come next, because they only grow with the
+    events of the window. Then the more advanced numeric components win. A minimum is more
+    advanced when it is smaller, and a missing extreme is behind every value. A last_k list
+    is never compared, only its events seen are.
     """
+    seen = (row[EVENTS_SEEN],) if tracks_seen else ()
     return (
         row["published_at"],
         row["observation_time"],
-        tuple(progress(row[name], directions.get(name, "up")) for name in counters),
+        *seen,
+        tuple(
+            progress(row[name], directions.get(name, "up"))
+            for name in counters
+            if name not in sequences
+        ),
         row["update_id"],
     )
 
@@ -72,6 +89,11 @@ def published_as_of(
     spec = history.spec
     entity_key, counters, derived = record_fields(spec)
     directions = component_directions(spec)
+    sequences = sequence_names(spec)
+    tracks_seen = spec.online.update_policy is UpdatePolicy.WINDOW_REPLACE
+
+    def rank(candidate: dict) -> tuple:
+        return _rank(candidate, counters, directions, sequences=sequences, tracks_seen=tracks_seen)
 
     table = history.table
     table.refresh()
@@ -83,9 +105,7 @@ def published_as_of(
         if row["published_at"] > as_of:
             continue
         entity = row[entity_key]
-        if entity not in latest or _rank(row, counters, directions) > _rank(
-            latest[entity], counters, directions
-        ):
+        if entity not in latest or rank(row) > rank(latest[entity]):
             latest[entity] = row
 
     results: dict[str, PublishedValue] = {}
@@ -112,9 +132,11 @@ def published_as_of(
             entity_value=entity,
             observation_time=row["observation_time"],
             window_start_exclusive=row["window_start_exclusive"],
-            counts={name: row[name] for name in counters},
+            counts={name: row[name] for name in counters if name not in sequences},
             derived={name: row[name] for name in derived},
             directions=directions,
+            sequences={name: tuple(row[name]) for name in sequences},
+            events_seen=row[EVENTS_SEEN] if tracks_seen else None,
         )
         results[entity] = PublishedValue(
             entity=entity,

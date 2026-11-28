@@ -138,7 +138,7 @@ stored one under the update policy of the spec:
 - `append_only`: exactly one count aggregation, ordered by window and count.
 - `componentwise_monotonic`: several counts, compared per component. An incomparable vector raises and
   leaves the stored value unchanged.
-- `window_replace` (for `last_k` and `approx_distinct`) orders a window by the events seen. Both online stores implement it, the history and the serving do not yet.
+- `window_replace` (for `last_k` and `approx_distinct`) orders a window by the events seen. Both online stores and the history implement it, and the serving does not yet.
 
 ```mermaid
 flowchart LR
@@ -297,7 +297,7 @@ The full list is in [STATUS.md](../STATUS.md). The ones that shape the design:
   not proven, and checkpoints live in JobManager memory.
 - Topics have one partition. Scaling over partitions is not demonstrated.
 - The Flink job and the Spark backfill support count, sum, avg, min, max and last_k aggregations and one entity key. `published_as_of` needs one entity key.
-- A `last_k` is stored under `window_replace`, but the history and the serving entry cannot hold its list yet, and `approx_distinct` is not computed. `sum`, `min` and `max`, and `avg` as a derived value, are served with `componentwise_monotonic`.
+- A `last_k` is stored under `window_replace`, but the serving entry cannot hold its list yet, and `approx_distinct` is not computed. `sum`, `min` and `max`, and `avg` as a derived value, are served with `componentwise_monotonic`.
 - The event table has one writer and no compaction or retention. Its append slows down with the number of
   data files (about 4 ms per file).
 - Serving is measured on one machine and one process. Single runs show short bursts of `backend_error`
