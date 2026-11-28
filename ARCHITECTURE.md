@@ -657,7 +657,7 @@ flowchart LR
     classDef plan fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Planned and **not implemented**: `approx_distinct`, the history and the serving of a
+Planned and **not implemented**: `approx_distinct`, the serving of a
 `last_k` list, alerts, recovery drills and a soak run, a catalog, embeddings and an ML
 workflow with registry and rollback. Scope and order: [STATUS.md](STATUS.md) and
 [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md).
@@ -685,7 +685,7 @@ workflow with registry and rollback. Scope and order: [STATUS.md](STATUS.md) and
 - The Flink job and the Spark backfill support count, sum, avg, min, max and last_k aggregations and one
   entity key. `sum`, `min` and `max` can be served online with `componentwise_monotonic`, an `avg`
   as a derived value. A `last_k` is stored under `window_replace` and ordered by the events seen, but the
-  history and the serving entry cannot hold its list yet, and `approx_distinct` is not
+  serving entry cannot hold its list yet, and `approx_distinct` is not
   computed. The
   `published_as_of` dataset mode needs one entity key.
 - The parity between Redis and `published_as_of` is tested over two bounded runs of one entity
