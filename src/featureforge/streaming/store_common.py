@@ -13,6 +13,7 @@ from featureforge.streaming.contracts.feature_record import FeatureRecord, Recor
 SUPPORTED_POLICIES = (
     UpdatePolicy.APPEND_ONLY,
     UpdatePolicy.COMPONENTWISE_MONOTONIC,
+    UpdatePolicy.WINDOW_REPLACE,
 )
 
 

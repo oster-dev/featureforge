@@ -13,8 +13,16 @@ from datetime import UTC, datetime
 from featureforge.spec.compiled_expression import compile_expression
 from featureforge.spec.model import EVENTS_SEEN, FeatureSpec, Op, UpdatePolicy
 from featureforge.spec.reference import names_in
-from featureforge.streaming.contracts.count_vector import CountVector, Direction
-from featureforge.streaming.contracts.window_replace import WindowState
+from featureforge.streaming.contracts.count_vector import (
+    CountVector,
+    Direction,
+    WriteOutcome,
+    decide_count_vector_update,
+)
+from featureforge.streaming.contracts.window_replace import (
+    WindowState,
+    decide_window_replace_update,
+)
 
 SCHEMA_VERSION = "v1"
 BASE_FIELDS = (
@@ -293,3 +301,18 @@ class RecordDecoder:
 def parse_feature_record(payload: str | bytes, spec: FeatureSpec) -> FeatureRecord:
     """Parse and validate one record against its spec. Raises ValueError."""
     return RecordDecoder(spec).parse(payload)
+
+
+def decide_record_update(stored: FeatureRecord | None, incoming: FeatureRecord) -> WriteOutcome:
+    """Decide a write with the rule of the record's policy (ADR-009, ADR-017).
+
+    A record with events seen belongs to a window_replace spec and is ordered by them. Every
+    other record is a count vector, ordered componentwise by direction.
+    """
+    if incoming.events_seen is not None:
+        return decide_window_replace_update(
+            stored.window_state() if stored is not None else None, incoming.window_state()
+        )
+    return decide_count_vector_update(
+        stored.vector() if stored is not None else None, incoming.vector()
+    )

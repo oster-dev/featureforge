@@ -88,7 +88,17 @@ def test_constructor_rejects_non_string_prefix():
         RedisSpecStore(Mock(), PLAY, key_prefix=5)
 
 
-def test_constructor_rejects_window_replace():
+def test_constructor_accepts_window_replace():
+    online = PLAY.online.model_copy(update={"update_policy": UpdatePolicy.WINDOW_REPLACE})
+    spec = PLAY.model_copy(update={"online": online})
+
+    assert RedisSpecStore(Mock(), spec).key_for("user_000001").endswith(":user_000001")
+
+
+def test_constructor_rejects_a_policy_that_the_store_does_not_list(monkeypatch):
+    monkeypatch.setattr(
+        "featureforge.streaming.spec_store.SUPPORTED_POLICIES", (UpdatePolicy.APPEND_ONLY,)
+    )
     online = PLAY.online.model_copy(update={"update_policy": UpdatePolicy.WINDOW_REPLACE})
     spec = PLAY.model_copy(update={"online": online})
     with pytest.raises(UnsupportedPolicyError):

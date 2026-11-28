@@ -468,8 +468,8 @@ and command lines are unchanged.
   the same `WATCH`/`MULTI` loop and 16 retries as the hand-written stores. Its
   default keys equal the keys of the two original features. `online.ttl` is set
   as a Redis expiry with every written update, runs in wall-clock time and is
-  not extended by unchanged or stale updates. The store refuses `window_replace`,
-  non-Redis specs and composite keys. Unit tests use a mocked pipeline (retry,
+  not extended by unchanged or stale updates. A `window_replace` spec is ordered by its
+  events seen. The store refuses non-Redis specs and composite keys. Unit tests use a mocked pipeline (retry,
   the 16-attempt limit, the TTL argument), and nine integration tests run against
   a real Redis.
 - **Materializer (PR #38).** `materialize_spec.py` derives the feature topic from
@@ -654,7 +654,7 @@ The unified interface reads the skip rate next to the play count. A missing key,
 | Online store contract on two backends | Verified: one contract suite runs for Redis and for Cassandra, and the materializer writes to the backend that the spec names. Cassandra runs as one local node, so replication and the failure of a node are **not verified** |
 | Status per served value | Verified: `ok`, `missing`, `stale` and `backend_error` against a real Redis, a stopped and a slow Redis, and a real Cassandra. The budget is a socket timeout and not a deadline over the whole request |
 | Event fact store | Verified: the idempotent append, the identity conflict, the offset commit after the append, and a dataset from a pinned snapshot. **Not verified:** several writers, compaction, retention and several partitions |
-| `window_replace` store policy | **Not implemented** |
+| `window_replace` store policy | Redis and Cassandra, tested by the shared contract. **Not implemented:** the history, the ranking of `published_as_of` and the serving of a `last_k` list |
 | Spark features from a spec | Count aggregations only (`backfill-spec`). Other operators fail loudly, and the two original Spark features are hand-written |
 
 Fresh bounded reprocessing is not recovery. Cancelling a test job during cleanup
