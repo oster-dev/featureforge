@@ -102,7 +102,10 @@ and which store policy it uses.
   answer carries it as a JSON array under the name of the aggregation. The events seen are
   a version and are not served. A `default_value` fallback cannot name a `last_k`, because
   a default is a number.
-- Not delivered: `approx_distinct`, and a list as the default of a fallback.
+- `approx_distinct`, the function: `featureforge.spec.kmv` holds the sketch (the hash, `add`,
+  `merge` and the integer estimate) and checks it as properties. No engine uses it yet.
+- Not delivered: `approx_distinct` in the Spark backfill, the Flink job and the online path,
+  and a list as the default of a fallback.
 
 ## Addendum: the shape of last_k and the window_replace store (2026-11-28)
 
