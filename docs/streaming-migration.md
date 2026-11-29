@@ -654,7 +654,7 @@ The unified interface reads the skip rate next to the play count. A missing key,
 | Online store contract on two backends | Verified: one contract suite runs for Redis and for Cassandra, and the materializer writes to the backend that the spec names. Cassandra runs as one local node, so replication and the failure of a node are **not verified** |
 | Status per served value | Verified: `ok`, `missing`, `stale` and `backend_error` against a real Redis, a stopped and a slow Redis, and a real Cassandra. The budget is a socket timeout and not a deadline over the whole request |
 | Event fact store | Verified: the idempotent append, the identity conflict, the offset commit after the append, and a dataset from a pinned snapshot. **Not verified:** several writers, compaction, retention and several partitions |
-| `window_replace` store policy | Redis and Cassandra, tested by the shared contract, the history and the serving entry. **Not implemented:** `approx_distinct` |
+| `window_replace` store policy | Redis and Cassandra, tested by the shared contract, the history and the serving entry. `approx_distinct` is proven through Redis as a plain integer. |
 | Spark features from a spec | Count aggregations only (`backfill-spec`). Other operators fail loudly, and the two original Spark features are hand-written |
 
 Fresh bounded reprocessing is not recovery. Cancelling a test job during cleanup

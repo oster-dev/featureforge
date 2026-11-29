@@ -116,8 +116,12 @@ and which store policy it uses.
   10 distinct values. Prefer a slide of 5 min or more for a 24 h window. An `add` into a
   full sketch took 1.2 microseconds for a value above the largest hash (Python, one
   machine; an `add` that changes the sketch was not measured).
-- Not delivered: `approx_distinct` in the online path (parser, stores, history, serving),
-  and a list as the default of a fallback.
+- `approx_distinct`, the online path: the record parser accepts the estimate as a
+  non-negative integer and does not compare it with the events seen, because the estimate
+  may exceed them by the error of the sketch. The Redis store needed no change, and an
+  end-to-end test (events, the Flink job, the materializer, the store) shows the stored
+  value equal to the reference. The history and the serving were not changed.
+- Not delivered: a list as the default of a fallback.
 
 ## Addendum: the shape of last_k and the window_replace store (2026-11-28)
 
