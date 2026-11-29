@@ -134,3 +134,41 @@ This answers the open question on last_k and fixes what step 4 delivers.
 
 Consequence for the Flink job: the accumulator of a spec with last_k cannot stay a tuple of
 integers, because it holds the buffer of the last k events with their time and identity.
+
+## Addendum: approx_distinct (2026-11-29)
+
+This fixes the sketch, the error bound and the order of delivery for step 5.
+
+13. **No HyperLogLog.** An experiment with the HLL sketch of Apache DataSketches (lg_k = 12) on
+    5,000 distinct strings, each twice, gave 5018 and 5010 for the same values in two orders,
+    because the estimate of a sketch that was updated in sequence depends on the order. Spark gave
+    5018 with one partition and 4950 with two or eight, because merged partial sketches use
+    another estimator. The store needs the same value for the same events, and a feature must not
+    change with the cluster, so an estimate that depends on order or partitioning cannot be used.
+    The hash was the same in Java and Python: Spark with one partition equalled Python.
+14. **A k-minimum-values sketch.** The sketch keeps the K smallest distinct 64-bit hashes of the
+    values, with K = 1024. It is a set, so it does not depend on order, and two sketches merge by
+    taking the K smallest hashes of their union. While there are fewer than K hashes the estimate
+    is their number, so a small set is exact. Otherwise it is (K - 1) * 2^64 // h, where h is the
+    largest of the K hashes. It uses integers only, so every engine computes the same number. The
+    relative standard error is about 1 / sqrt(K - 2), 3.1 % for K = 1024.
+15. **The hash.** The first 8 bytes of BLAKE2b over a type tag and the canonical form of the
+    value: "s:" and the UTF-8 text of a string, "i:" and the decimal digits of an integer. A
+    string "1" and an integer 1 differ, as in the exact count. Only a string or an integer field
+    is allowed, and a boolean is not.
+16. **One function in every engine.** Flink keeps the sketch in its state, as a sorted tuple of
+    hashes. Spark collects the exact set of the values of a window and applies the same function.
+    The Spark backfill is a batch, so it may hold the set, and the training value equals the
+    served value exactly, instead of an exact count offline and an estimate online.
+17. **The record.** The value is the integer estimate, a plain number in the record, the history
+    and the serving entry. The policy is window_replace. The estimate may exceed the events seen
+    by the error of the sketch, so the parser does not compare them.
+18. **Tests.** The reference stays exact. Below K the engines equal the reference. Above K a test
+    pins the estimate on a fixed data set and checks it against the exact count within three
+    standard errors (9.4 %). Order and merge are checked as properties.
+19. **State.** A sketch holds up to K hashes per window and key, and an event falls into every
+    window of its slide. Measure the state before a 24 h window with a 1 min slide uses it. K is
+    a constant and not a spec field until a use case asks for another one.
+20. **Order of the pull requests.** The function and its tests, the Spark backfill, the Flink job,
+    then the online path. The parser, the history and the serving need almost nothing, because the
+    value is a number.
