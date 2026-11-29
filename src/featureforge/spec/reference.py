@@ -115,6 +115,7 @@ def validate_event_fields(
         )
     _check_monotone_columns(spec, model)
     _check_window_replace_columns(spec, model)
+    _check_distinct_columns(spec, model)
 
 
 def _check_window_replace_columns(spec: FeatureSpec, model: type[InteractionEventV1]) -> None:
@@ -264,3 +265,16 @@ def evaluate_spec(
         )
 
     return SpecResult(spec.name, cutoff, window_start, values)
+
+
+def _check_distinct_columns(spec: FeatureSpec, model: type[InteractionEventV1]) -> None:
+    """approx_distinct counts strings and integers, the values its hash is defined for (ADR-017)."""
+    for aggregation in spec.aggregations:
+        if aggregation.op is not Op.APPROX_DISTINCT or aggregation.column is None:
+            continue
+        if model.model_fields[aggregation.column].annotation not in (int, str):
+            raise ValueError(
+                f"aggregation '{aggregation.name}' counts distinct values of "
+                f"'{aggregation.column}', which is not a string or an integer in the event "
+                "contract (ADR-017)"
+            )

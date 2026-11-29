@@ -79,3 +79,15 @@ def test_a_default_value_fallback_still_works_for_a_count_under_window_replace()
     spec = build_with_fallback("  - {name: play_count, op: count}", {"play_count": 0.0})
 
     assert spec.online.fallback.defaults == {"play_count": 0.0}
+
+
+@pytest.mark.parametrize("column", ["content_id", "play_seconds"])
+def test_approx_distinct_counts_a_string_or_an_integer_field(column):
+    validate_event_fields(build(f"  - {{name: distinct, op: approx_distinct, column: {column}}}"))
+
+
+def test_approx_distinct_refuses_a_field_that_is_not_a_string_or_an_integer():
+    spec = build("  - {name: distinct, op: approx_distinct, column: event_time}")
+
+    with pytest.raises(ValueError, match="counts distinct values of 'event_time'"):
+        validate_event_fields(spec)
