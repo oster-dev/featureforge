@@ -108,8 +108,16 @@ and which store policy it uses.
   and applies `distinct_estimate` in a Python UDF, so the training value equals what Flink
   will serve. The field of an `approx_distinct` must be a string or an integer in the event
   contract.
-- Not delivered: `approx_distinct` in the Flink job and the online path, and a list as the
-  default of a fallback.
+- `approx_distinct`, the Flink job: a slot of the plan holds the sketch, `merge` merges the
+  sketches, the value is the integer estimate, and the accumulator is pickled like that of
+  a `last_k`. The window of a spec with `approx_distinct` costs state: with a full sketch
+  (K = 1024 hashes, 10.8 KB per window and key pickled) a key needs 0.6 MB at 1 h / 1 min,
+  14.8 MB at 24 h / 1 min and 3.0 MB at 24 h / 5 min, against 0.2 MB at 24 h / 1 min for
+  10 distinct values. Prefer a slide of 5 min or more for a 24 h window. An `add` into a
+  full sketch took 1.2 microseconds for a value above the largest hash (Python, one
+  machine; an `add` that changes the sketch was not measured).
+- Not delivered: `approx_distinct` in the online path (parser, stores, history, serving),
+  and a list as the default of a fallback.
 
 ## Addendum: the shape of last_k and the window_replace store (2026-11-28)
 

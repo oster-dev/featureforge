@@ -172,7 +172,8 @@ def test_other_policies_have_no_events_seen():
     assert not plan.buffered
 
 
-def test_approx_distinct_is_still_rejected():
+def test_an_operator_outside_the_supported_ones_is_rejected(monkeypatch):
+    monkeypatch.setattr("featureforge.spec.flink_plan.SUPPORTED_OPS", frozenset())
     spec = SPEC.model_copy(
         update={
             "aggregations": [

@@ -69,7 +69,7 @@ flowchart LR
     REF -. "compared on golden fixtures<br/>and randomized boundaries" .-> IMPL
 ```
 
-The language is bounded on purpose. It is not a general SQL or streaming compiler. The Flink job supports count, sum, avg, min, max and last_k aggregations, the Spark backfill also approx_distinct, and both support one
+The language is bounded on purpose. It is not a general SQL or streaming compiler. The Flink job and the Spark backfill support every aggregation of the spec language and one
 entity key. Other operators fail with an explicit error instead of being computed
 wrongly.
 
@@ -296,8 +296,8 @@ The full list is in [STATUS.md](../STATUS.md). The ones that shape the design:
 - Recovery is shown for a TaskManager crash and a planned stop with a savepoint. JobManager failure is
   not proven, and checkpoints live in JobManager memory.
 - Topics have one partition. Scaling over partitions is not demonstrated.
-- The Flink job supports count, sum, avg, min, max and last_k aggregations, the Spark backfill also approx_distinct, and both support one entity key. `published_as_of` needs one entity key.
-- A `last_k` is stored under `window_replace` and served as a JSON array, and `approx_distinct` is not computed. `sum`, `min` and `max`, and `avg` as a derived value, are served with `componentwise_monotonic`.
+- The Flink job and the Spark backfill support every aggregation of the spec language and one entity key. `published_as_of` needs one entity key.
+- A `last_k` is stored under `window_replace` and served as a JSON array, and `approx_distinct` is computed by the Flink job and the Spark backfill, but the online path does not accept it yet. `sum`, `min` and `max`, and `avg` as a derived value, are served with `componentwise_monotonic`.
 - The event table has one writer and no compaction or retention. Its append slows down with the number of
   data files (about 4 ms per file).
 - Serving is measured on one machine and one process. Single runs show short bursts of `backend_error`

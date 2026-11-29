@@ -71,7 +71,8 @@ def test_composite_key_is_rejected(skip_spec):
         build_flink_plan(spec)
 
 
-def test_an_operator_beyond_min_and_max_is_rejected(skip_spec):
+def test_an_operator_beyond_min_and_max_is_rejected(skip_spec, monkeypatch):
+    monkeypatch.setattr("featureforge.spec.flink_plan.SUPPORTED_OPS", frozenset())
     distinct = Aggregation(name="distinct_content", op=Op.APPROX_DISTINCT, column="content_id")
     spec = skip_spec.model_copy(update={"aggregations": [distinct]})
     with pytest.raises(UnsupportedSpecError, match="distinct_content"):

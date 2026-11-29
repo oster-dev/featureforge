@@ -417,6 +417,62 @@ PLAY_SECONDS_LAST_K = FeatureCase(
 )
 
 
+def distinct_content_reference(
+    events: list[InteractionEventV1], user_id: str, observation: datetime
+) -> dict[str, object]:
+    """Play count, the distinct content played and the events seen, without the spec machinery."""
+    start = observation - timedelta(hours=1)
+    unique: dict[object, InteractionEventV1] = {}
+    for event in events:
+        unique.setdefault(event.event_id, event)
+    plays = [
+        event
+        for event in unique.values()
+        if event.user_id == user_id
+        and event.event_type == "play"
+        and start < event.event_time <= observation
+    ]
+    return {
+        "play_count": len(plays),
+        "distinct_content": len({event.content_id for event in plays}),
+        "events_seen": events_seen_reference(events, user_id, observation),
+    }
+
+
+def distinct_window(plays: int, distinct: int, seen: int) -> dict[str, object]:
+    return {"play_count": plays, "distinct_content": distinct, "events_seen": seen}
+
+
+PLAY_DISTINCT_CONTENT = FeatureCase(
+    spec_file="user_distinct_content_1h.yaml",
+    fixture_file="user_distinct_content_1h_v1.jsonl",
+    fixture_lines=9,
+    users=frozenset({"user000001", "user000002", "user000003"}),
+    required_windows={
+        ("user000001", "2026-01-01T10:00:00Z"): distinct_window(1, 1, 1),
+        ("user000001", "2026-01-01T10:20:00Z"): distinct_window(3, 2, 3),
+        ("user000001", "2026-01-01T10:30:00Z"): distinct_window(4, 3, 4),
+        ("user000001", "2026-01-01T10:40:00Z"): distinct_window(4, 3, 5),
+        ("user000001", "2026-01-01T11:00:00Z"): distinct_window(3, 3, 4),
+        ("user000001", "2026-01-01T11:10:00Z"): distinct_window(3, 3, 4),
+        ("user000001", "2026-01-01T11:21:00Z"): distinct_window(2, 2, 3),
+        ("user000001", "2026-01-01T11:31:00Z"): distinct_window(1, 1, 2),
+        ("user000001", "2026-01-01T11:41:00Z"): distinct_window(1, 1, 1),
+        ("user000001", "2026-01-01T12:05:00Z"): distinct_window(1, 1, 1),
+        ("user000002", "2026-01-01T10:15:00Z"): distinct_window(1, 1, 1),
+        ("user000002", "2026-01-01T10:16:00Z"): distinct_window(2, 1, 2),
+        ("user000002", "2026-01-01T11:15:00Z"): distinct_window(1, 1, 1),
+        ("user000003", "2026-01-01T10:30:00Z"): distinct_window(0, 0, 1),
+        ("user000003", "2026-01-01T11:29:00Z"): distinct_window(0, 0, 1),
+    },
+    last_window=("user000001", "2026-01-01T12:05:00Z"),
+    min_records=240,
+    hand_written=distinct_content_reference,
+    host_specs=ROOT / "fixtures" / "specs",
+    container_specs="/opt/flink/fixture-specs",
+)
+
+
 def run_command(*arguments: str) -> str:
     result = subprocess.run(
         arguments,
@@ -561,6 +617,7 @@ def delete_topics(topics: list[str]) -> None:
         pytest.param(PLAY_SECONDS_DERIVED, id="user_play_seconds_derived_1h"),
         pytest.param(PLAY_SECONDS_EXTREMES, id="user_play_seconds_extremes_1h"),
         pytest.param(PLAY_SECONDS_LAST_K, id="user_play_seconds_last2_1h"),
+        pytest.param(PLAY_DISTINCT_CONTENT, id="user_distinct_content_1h"),
     ],
 )
 def test_generic_job_reproduces_golden_fixture(case: FeatureCase) -> None:
