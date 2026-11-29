@@ -120,7 +120,8 @@ and which store policy it uses.
   non-negative integer and does not compare it with the events seen, because the estimate
   may exceed them by the error of the sketch. The Redis store needed no change, and an
   end-to-end test (events, the Flink job, the materializer, the store) shows the stored
-  value equal to the reference. The history and the serving were not changed.
+  value equal to the reference. The history and the serving were not changed, and their tests show that they carry the
+  estimate unchanged, also above the events seen.
 - Not delivered: a list as the default of a fallback.
 
 ## Addendum: the shape of last_k and the window_replace store (2026-11-28)
