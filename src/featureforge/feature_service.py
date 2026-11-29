@@ -49,7 +49,7 @@ class FeatureEntry:
     version: int
     entity: Mapping[str, str]
     status: Status
-    values: Mapping[str, float | None] | None
+    values: Mapping[str, float | list[int] | None] | None
     observation_time: datetime | None = None
     age_seconds: float | None = None
     freshness: Freshness | None = None
@@ -141,18 +141,6 @@ def _build_entry(
             values=None,
         )
 
-    if record.sequences:
-        # A last_k list has no place in a serving entry yet. Dropping it would hide the
-        # value, so the entry reports the backend error instead (ADR-017).
-        return FeatureEntry(
-            feature=spec.name,
-            version=spec.version,
-            entity=entity,
-            status="backend_error",
-            values=None,
-            error_type="SequenceValuesNotServed",
-        )
-
     age = (reference - record.observation_time).total_seconds()
     freshness: Freshness
     status: Status
@@ -167,7 +155,11 @@ def _build_entry(
         version=spec.version,
         entity=entity,
         status=status,
-        values={**record.counts, **record.derived},
+        values={
+            **record.counts,
+            **record.derived,
+            **{name: list(items) for name, items in record.sequences.items()},
+        },
         observation_time=record.observation_time,
         age_seconds=age,
         freshness=freshness,

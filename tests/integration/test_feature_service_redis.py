@@ -200,3 +200,48 @@ def test_an_unreachable_redis_gives_backend_errors_and_hides_the_address() -> No
     assert entry.error_type in {"ConnectionError", "TimeoutError"}
     assert "127.0.0.1" not in json.dumps(result.to_dict())
     assert elapsed < 2
+
+
+FIXTURE_SPECS = Path(__file__).resolve().parents[2] / "fixtures" / "specs"
+LAST2 = load_spec(FIXTURE_SPECS / "user_play_seconds_last2_1h.yaml")
+
+
+def write_last_k(
+    client: Redis, namespace: str, entity: str, plays: int, recent: list[int], seen: int
+) -> None:
+    data = {
+        "feature_schema_version": "v1",
+        "feature_name": LAST2.name,
+        "user_id": entity,
+        "observation_time": stamp(OBSERVATION),
+        "window_start_exclusive": stamp(OBSERVATION - LAST2.window.size),
+        "play_count": plays,
+        "last_play_seconds": recent,
+        "events_seen": seen,
+    }
+    store = RedisSpecStore(client, LAST2, key_prefix=key_prefix(namespace, LAST2))
+    assert store.write(parse_feature_record(json.dumps(data), LAST2)) == "written"
+
+
+def test_a_last_k_is_served_with_its_list(client: Redis, namespace: str) -> None:
+    write_last_k(client, namespace, "u1", 3, [60, 90], 4)
+    server = FeatureServer.for_redis(client, [LAST2], namespace=namespace)
+
+    (entry,) = server.lookup(
+        [FeatureRef(LAST2.name)], [{"user_id": "u1"}], reference_time=fresh_reference(LAST2)
+    ).entries
+
+    assert entry.status == "ok"
+    assert entry.values == {"play_count": 3, "last_play_seconds": [60, 90]}
+
+
+def test_a_corrected_last_k_is_served_with_the_new_list(client: Redis, namespace: str) -> None:
+    write_last_k(client, namespace, "u1", 2, [10, 20], 3)
+    write_last_k(client, namespace, "u1", 2, [20, 30], 4)
+    server = FeatureServer.for_redis(client, [LAST2], namespace=namespace)
+
+    (entry,) = server.lookup(
+        [FeatureRef(LAST2.name)], [{"user_id": "u1"}], reference_time=fresh_reference(LAST2)
+    ).entries
+
+    assert entry.values == {"play_count": 2, "last_play_seconds": [20, 30]}

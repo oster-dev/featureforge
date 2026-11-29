@@ -59,3 +59,23 @@ def test_a_last_k_over_a_text_field_is_rejected_under_window_replace():
 
     with pytest.raises(ValueError, match="uses last_k over 'content_id'.*not an integer"):
         validate_event_fields(spec)
+
+
+def build_with_fallback(aggregations: str, defaults: dict[str, float]) -> FeatureSpec:
+    text = TEMPLATE % {"aggregations": aggregations, "policy": "window_replace", "derived": ""}
+    data = yaml.safe_load(text)
+    data["online"]["fallback"] = {"policy": "default_value", "defaults": defaults}
+    return FeatureSpec.model_validate(data)
+
+
+def test_a_default_value_fallback_cannot_name_a_last_k():
+    with pytest.raises(ValueError, match="cannot name a last_k aggregation"):
+        build_with_fallback(
+            "  - {name: recent, op: last_k, column: play_seconds, k: 3}", {"recent": 0.0}
+        )
+
+
+def test_a_default_value_fallback_still_works_for_a_count_under_window_replace():
+    spec = build_with_fallback("  - {name: play_count, op: count}", {"play_count": 0.0})
+
+    assert spec.online.fallback.defaults == {"play_count": 0.0}

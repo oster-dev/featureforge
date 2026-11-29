@@ -232,6 +232,11 @@ class FeatureSpec(_Strict):
 
         fallback = self.online.fallback
         if fallback.policy is FallbackPolicy.DEFAULT_VALUE:
+            if any(a.op is Op.LAST_K for a in self.aggregations):
+                raise ValueError(
+                    "online.fallback.policy default_value cannot name a last_k "
+                    "aggregation: its value is a list and a default is a number"
+                )
             expected_defaults = {*agg_names, *self.derived}
             if set(fallback.defaults) != expected_defaults:
                 raise ValueError(
