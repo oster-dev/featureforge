@@ -681,10 +681,10 @@ workflow with registry and rollback. Scope and order: [STATUS.md](STATUS.md) and
 - Flink Kafka sinks use `AT_LEAST_ONCE`. Idempotency comes from dedupe and
   guarded store writes, not from end-to-end exactly-once. Kafka, the online store and Iceberg
   do not share a transaction.
-- The Flink job supports count, sum, avg, min, max and last_k aggregations, the Spark backfill also approx_distinct, and both support one
+- The Flink job and the Spark backfill support every aggregation of the spec language and one
   entity key. `sum`, `min` and `max` can be served online with `componentwise_monotonic`, an `avg`
   as a derived value. A `last_k` is stored under `window_replace`, ordered by the events seen, and served as a
-  JSON array. `approx_distinct` is not computed. The
+  JSON array. `approx_distinct` is computed by the Flink job and the Spark backfill, but the online path does not accept it yet. The
   `published_as_of` dataset mode needs one entity key.
 - The parity between Redis and `published_as_of` is tested over two bounded runs of one entity
   (`tests/integration/test_materialize_spec_kafka_to_history.py`). `history_start` marks only the
