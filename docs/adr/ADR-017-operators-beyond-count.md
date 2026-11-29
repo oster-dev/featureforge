@@ -93,13 +93,16 @@ and which store policy it uses.
   `k`, and a sum may be negative), and `decide_window_replace_update` orders two records of
   a window by `events_seen`.
 - `window_replace`, the stores: Redis and Cassandra decide with `decide_record_update`, and
-  the shared contract tests run on both backends. A serving entry for a record with a
-  list reports `backend_error` until the entry can hold lists.
+  the shared contract tests run on both backends.
 - `window_replace`, the history: a `last_k` is a `list<long>` column and `events_seen` a
   long column, the update identity contains the list and the events seen (and no other
   identity changes), and `published_as_of` ranks by `published_at`, the window, the
   events seen and then the numeric components, in Python and in the Spark join.
-- Not delivered: `last_k` in the serving entry and the HTTP answer, and `approx_distinct`.
+- `window_replace`, the serving: a serving entry holds the list of a `last_k`, and the HTTP
+  answer carries it as a JSON array under the name of the aggregation. The events seen are
+  a version and are not served. A `default_value` fallback cannot name a `last_k`, because
+  a default is a number.
+- Not delivered: `approx_distinct`, and a list as the default of a fallback.
 
 ## Addendum: the shape of last_k and the window_replace store (2026-11-28)
 
