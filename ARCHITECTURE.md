@@ -657,7 +657,7 @@ flowchart LR
     classDef plan fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Planned and **not implemented**: `approx_distinct`, a list default for the fallback, alerts, recovery drills and a soak run, a catalog, embeddings and an ML
+Planned and **not implemented**: a list default for the fallback, alerts, recovery drills and a soak run, a catalog, embeddings and an ML
 workflow with registry and rollback. Scope and order: [STATUS.md](STATUS.md) and
 [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md).
 
@@ -684,7 +684,7 @@ workflow with registry and rollback. Scope and order: [STATUS.md](STATUS.md) and
 - The Flink job and the Spark backfill support every aggregation of the spec language and one
   entity key. `sum`, `min` and `max` can be served online with `componentwise_monotonic`, an `avg`
   as a derived value. A `last_k` is stored under `window_replace`, ordered by the events seen, and served as a
-  JSON array. `approx_distinct` is computed by the Flink job and the Spark backfill, but the online path does not accept it yet. The
+  JSON array. `approx_distinct` is computed by the Flink job and the Spark backfill, and its estimate is parsed and stored as a plain integer. The
   `published_as_of` dataset mode needs one entity key.
 - The parity between Redis and `published_as_of` is tested over two bounded runs of one entity
   (`tests/integration/test_materialize_spec_kafka_to_history.py`). `history_start` marks only the

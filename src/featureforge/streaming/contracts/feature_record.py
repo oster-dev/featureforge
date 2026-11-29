@@ -43,9 +43,11 @@ def stamp(moment: datetime) -> str:
 class FeatureRecord:
     """One validated feature value for one entity and one observation window.
 
-    A last_k component is a list of integers and lives in sequences. A window_replace
-    record also carries the events seen of its window, which orders it against another
-    record of the same window.
+    A last_k component is a list of integers and lives in sequences. An approx_distinct
+    component is an integer in counts, and the parser does not compare it with the events
+    seen, because the estimate may exceed them by the error of the sketch (ADR-017). A
+    window_replace record also carries the events seen of its window, which orders it
+    against another record of the same window.
     """
 
     feature_name: str
@@ -101,9 +103,17 @@ class FeatureRecord:
 def counter_names(spec: FeatureSpec) -> tuple[str, ...]:
     names = []
     for aggregation in spec.aggregations:
-        if aggregation.op not in (Op.COUNT, Op.SUM, Op.MIN, Op.MAX, Op.LAST_K):
+        if aggregation.op not in (
+            Op.COUNT,
+            Op.SUM,
+            Op.MIN,
+            Op.MAX,
+            Op.LAST_K,
+            Op.APPROX_DISTINCT,
+        ):
             raise ValueError(
-                f"only count, sum, min, max and last_k aggregations are supported, got "
+                f"only count, sum, min, max, last_k and approx_distinct aggregations are "
+                f"supported, got "
                 f"{aggregation.op.value} "
                 f"for {aggregation.name}"
             )

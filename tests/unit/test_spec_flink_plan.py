@@ -214,6 +214,7 @@ def test_a_derived_value_with_a_missing_input_is_missing():
 
 def test_the_online_path_refuses_avg_as_an_aggregation():
     with pytest.raises(
-        ValueError, match="only count, sum, min, max and last_k aggregations are supported, got avg"
+        ValueError,
+        match="only count, sum, min, max, last_k and approx_distinct aggregations are supported, got avg",
     ):
         record_fields(PLAY_SECONDS)

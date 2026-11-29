@@ -182,9 +182,9 @@ MLflow, registry, rollback).
 | **The wrappers locate their spec relative to the source tree** | `RedisUserPlayCountStore`, `RedisUserSkipRateStore` and the two materializer entry points load `feature_repo/specs/*.yaml` from the repository checkout. An installed package without the repository raises `FileNotFoundError`. |
 | **The Flink image installs `pydantic` and `PyYAML` explicitly** | Any new runtime dependency of the job path must be added to `docker/flink/Dockerfile`. The image build checks the project imports. |
 | **`online.ttl` expires keys in wall-clock time from the last accepted write** | All three streaming features expire (2 h for the play counts, 25 h for the skip rate). A replayed historical value lives for `online.ttl` from the time of the write. Keys written before PR #43 have no expiry until their next written update. |
-| **`last_k` has no list default** | A serving entry holds the list of a `last_k` and the HTTP answer carries a JSON array. A `default_value` fallback cannot name a `last_k`, because a default is a number, and `approx_distinct` is computed by the Flink job and the Spark backfill, but the online path does not accept it yet. |
+| **`last_k` has no list default** | A serving entry holds the list of a `last_k` and the HTTP answer carries a JSON array. A `default_value` fallback cannot name a `last_k`, because a default is a number, and `approx_distinct` is computed by the Flink job and the Spark backfill, and its estimate is parsed and stored as a plain integer. |
 | **`min` and `max` online need an integer field** | Under `componentwise_monotonic` the loader rejects a minimum or maximum over a field that is not an integer in the event contract, and a sum over a field that is not a non-negative integer. Float components need their own decision (ADR-017). |
-| **`approx_distinct` is exact in the reference** | The accepted error bound of an engine implementation is not defined yet. |
+| **`approx_distinct` is exact in the reference** | The engines use a k-minimum-values sketch (K = 1024, standard error 3.1 %, tested within 9.4 %), the reference counts exactly (ADR-017). |
 
 ### History and training data
 
