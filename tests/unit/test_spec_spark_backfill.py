@@ -205,7 +205,8 @@ def test_conflicting_payload_fails_outside_window_and_for_other_entities(spark):
         )
 
 
-def test_unsupported_operators_fail_loudly(spark):
+def test_unsupported_operators_fail_loudly(spark, monkeypatch):
+    monkeypatch.setattr("featureforge.spec.spark_backfill._SUPPORTED_OPS", frozenset())
     spec = SKIP_RATE.model_copy(
         update={
             "aggregations": [

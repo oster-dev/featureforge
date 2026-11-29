@@ -156,7 +156,8 @@ def test_existing_output_is_never_overwritten(spark, tmp_path):
     assert (output / "keep.txt").read_text() == "keep"
 
 
-def test_unsupported_operator_is_reported(spark, tmp_path, capsys):
+def test_unsupported_operator_is_reported(spark, tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr("featureforge.spec.spark_backfill._SUPPORTED_OPS", frozenset())
     spec = tmp_path / "approx_distinct_spec.yaml"
     spec.write_text(UNSUPPORTED_SPEC)
     observations = tmp_path / "observations.jsonl"

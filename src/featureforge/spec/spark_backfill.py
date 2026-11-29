@@ -120,6 +120,19 @@ def _reject_identity_conflicts(spec: FeatureSpec, events: DataFrame) -> None:
         )
 
 
+def _approx_distinct(condition: Column, column: str) -> Column:
+    """The sketch estimate of the distinct values of the matching events (ADR-017).
+
+    Spark collects the exact set of the values, which a batch may hold, and applies the
+    function that Flink applies to its sketch, so the training value equals the served
+    value exactly. A group without a match collects nothing and gives 0.
+    """
+    from featureforge.spec.kmv import distinct_estimate
+
+    estimate = F.udf(lambda values: distinct_estimate(values or []), LongType())
+    return estimate(F.collect_set(F.when(condition, F.col(column))))
+
+
 def _last_k(condition: Column, column: str, k: int) -> Column:
     """The last k values of the matching events, oldest first, ordered like the reference.
 
@@ -143,7 +156,9 @@ def _last_k(condition: Column, column: str, k: int) -> Column:
     return F.slice(ordered, start, k)
 
 
-_SUPPORTED_OPS = frozenset({Op.COUNT, Op.SUM, Op.AVG, Op.MIN, Op.MAX, Op.LAST_K})
+_SUPPORTED_OPS = frozenset(
+    {Op.COUNT, Op.SUM, Op.AVG, Op.MIN, Op.MAX, Op.LAST_K, Op.APPROX_DISTINCT}
+)
 
 
 def backfill_spec(spec: FeatureSpec, events: DataFrame, observations: DataFrame) -> DataFrame:
@@ -156,7 +171,8 @@ def backfill_spec(spec: FeatureSpec, events: DataFrame, observations: DataFrame)
     unsupported = sorted({a.op.value for a in spec.aggregations if a.op not in _SUPPORTED_OPS})
     if unsupported:
         raise NotImplementedError(
-            "spark backfill supports count, sum, avg, min, max and last_k aggregations only; "
+            "spark backfill supports count, sum, avg, min, max, last_k and approx_distinct "
+            "aggregations only; "
             f"unsupported: {unsupported}"
         )
     _require_columns("events", events, set(InteractionEventV1.model_fields))
@@ -198,6 +214,8 @@ def backfill_spec(spec: FeatureSpec, events: DataFrame, observations: DataFrame)
                 if agg.k is None:
                     raise ValueError(f"aggregation '{agg.name}' needs k")
                 aggregate = _last_k(condition, agg.column, agg.k)
+            elif agg.op is Op.APPROX_DISTINCT:
+                aggregate = _approx_distinct(condition, agg.column)
             else:
                 aggregate = F.avg(values)
         aggregates.append(aggregate.alias(agg.name))
