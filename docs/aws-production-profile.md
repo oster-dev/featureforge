@@ -268,3 +268,32 @@ traced to the backfill, check and materialization that produced it.
 
 These remain future work. FeatureForge deliberately completes local
 correctness, reliability and documentation before adding cloud complexity.
+
+## 12. ML workflow (design only)
+
+The ML workflow of [ADR-018](adr/ADR-018-ml-workflow.md) runs locally and in a staging stack
+(`docker compose --profile ml up -d --build`) with S3-compatible storage, PostgreSQL and an
+MLflow server. Nothing in this section is deployed, and no AWS account was used.
+
+| Staging stack | AWS |
+|---|---|
+| S3-compatible storage, bucket `metaflow` | S3 as the Metaflow datastore |
+| S3-compatible storage, bucket `mlflow` | S3 as the artifact store of MLflow |
+| PostgreSQL container | RDS PostgreSQL as the backend store of MLflow |
+| MLflow container with `--serve-artifacts` | an MLflow server on a container platform that is not chosen yet |
+| Metaflow metadata in the working directory | the Metaflow metadata service on Fargate with RDS |
+| the flow runs as a local process | AWS Batch for the steps, Step Functions with EventBridge for schedules |
+
+A move to AWS changes endpoints and credentials: `METAFLOW_S3_ENDPOINT_URL` is not set, the
+datastore root is an S3 path, and `--tracking-uri` points to the server. The flow and
+`featureforge.ml` stay as they are.
+
+Metaflow documents this layout ([Metaflow on AWS](https://docs.metaflow.org/v/r/metaflow-on-aws),
+[infrastructure](https://docs.metaflow.org/getting-started/infrastructure)), and an official
+[Terraform module](https://registry.terraform.io/modules/outerbounds/metaflow/aws/latest)
+provisions it. MLflow documents a tracking server with PostgreSQL and S3
+([remote tracking server](https://mlflow.org/docs/latest/ml/tracking/tutorials/remote-server)).
+
+Open for a real deployment: the IAM role of each component (section 5 is the model), the
+encryption of the buckets (section 4), the lifecycle of the artifacts (section 6) and the
+compute of the MLflow server. The staging credentials are local development values.

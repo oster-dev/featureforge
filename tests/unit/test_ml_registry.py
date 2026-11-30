@@ -95,3 +95,22 @@ def test_a_second_registered_run_moves_the_candidate_alias(tmp_path, fitted):
     assert (first.model_version, second.model_version) == ("1", "2")
     assert str(client.get_model_version_by_alias(MODEL, CANDIDATE_ALIAS).version) == "2"
     assert len(client.search_runs([experiment.experiment_id])) == 2
+
+
+@pytest.mark.parametrize("both", [False, True], ids=["neither", "both"])
+def test_exactly_one_of_a_directory_and_a_server_is_required(tmp_path, fitted, both):
+    frame, model, measured = fitted
+    arguments = {"directory": tmp_path, "tracking_uri": "http://127.0.0.1:1"} if both else {}
+
+    with pytest.raises(ValueError, match="exactly one of directory and tracking_uri"):
+        track_run(
+            experiment="toy",
+            model_name=MODEL,
+            model=model,
+            metrics=measured,
+            split_sizes={},
+            params={},
+            lineage={},
+            example=frame[list(model.feature_columns)].head(5).astype(float),
+            **arguments,
+        )

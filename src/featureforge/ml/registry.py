@@ -32,7 +32,6 @@ def beats_baseline(metrics: dict[str, float]) -> bool:
 
 def track_run(
     *,
-    directory: Path,
     experiment: str,
     model_name: str,
     model: TrainedModel,
@@ -41,21 +40,33 @@ def track_run(
     params: dict[str, Any],
     lineage: dict[str, str],
     example: pd.DataFrame,
+    directory: Path | None = None,
+    tracking_uri: str | None = None,
 ) -> RunResult:
-    """Log one run with its lineage and register the model if it passes the gate."""
+    """Log one run with its lineage and register the model if it passes the gate.
+
+    Give a directory for a local store (SQLite and a folder), or the address of an MLflow
+    server, which decides where the artifacts go.
+    """
+    if (directory is None) == (tracking_uri is None):
+        raise ValueError("give exactly one of directory and tracking_uri")
     import mlflow
     import mlflow.sklearn
     from mlflow import MlflowClient
 
-    directory.mkdir(parents=True, exist_ok=True)
-    tracking_uri, artifact_root = mlflow_locations(directory)
-    mlflow.set_tracking_uri(tracking_uri)
-    client = MlflowClient(tracking_uri=tracking_uri)
+    artifact_location: str | None = None
+    if directory is not None:
+        directory.mkdir(parents=True, exist_ok=True)
+        uri, artifact_location = mlflow_locations(directory)
+    else:
+        uri = str(tracking_uri)
+    mlflow.set_tracking_uri(uri)
+    client = MlflowClient(tracking_uri=uri)
     existing = client.get_experiment_by_name(experiment)
     experiment_id = (
         existing.experiment_id
         if existing is not None
-        else client.create_experiment(experiment, artifact_location=artifact_root)
+        else client.create_experiment(experiment, artifact_location=artifact_location)
     )
     registered = beats_baseline(metrics)
     with mlflow.start_run(experiment_id=experiment_id) as run:
