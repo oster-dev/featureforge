@@ -22,6 +22,9 @@ class TrainFromDatasetFlow(FlowSpec):
     test_days = Parameter("test-days", default=7, type=int, help="Length of the test period.")
     seed = Parameter("seed", default=0, type=int, help="Seed of the model.")
     mlflow_dir = Parameter("mlflow-dir", default="mlflow", help="Directory of MLflow.")
+    tracking_uri = Parameter(
+        "tracking-uri", default="", help="Address of an MLflow server instead of a directory."
+    )
     experiment = Parameter("experiment", default="completed-within-7d", help="MLflow experiment.")
     model_name = Parameter(
         "model-name", default="completed_within_7d_classifier", help="Name in the registry."
@@ -61,7 +64,8 @@ class TrainFromDatasetFlow(FlowSpec):
     def register(self):
         columns = list(self.model.feature_columns)
         self.result = track_run(
-            directory=Path(self.mlflow_dir),
+            directory=None if self.tracking_uri else Path(self.mlflow_dir),
+            tracking_uri=self.tracking_uri or None,
             experiment=self.experiment,
             model_name=self.model_name,
             model=self.model,

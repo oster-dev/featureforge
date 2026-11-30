@@ -64,3 +64,21 @@ be trained from it without a leak and traced back to its data.
 11. **The flow.** A Metaflow flow with the steps start, split, fit, score, register and end.
     Every step calls a function of `featureforge.ml`, so the flow holds no logic of its own.
     The same dataset and seed give the same metrics, and a test runs the flow twice to show it.
+
+## Addendum: a staging stack (2026-11-30)
+
+12. **Staging.** The Compose profile `ml` runs S3-compatible storage (RustFS, the one in the
+    Compose example of MLflow), PostgreSQL 15 and an MLflow server of the version of the client
+    (3.18.0), built from `docker/mlflow/Dockerfile`. The ports bind to `127.0.0.1`, and the
+    credentials are local development values.
+13. **Artifacts through the server.** The server runs with `--serve-artifacts` and
+    `--artifacts-destination s3://mlflow/`, so a client logs artifacts over HTTP and needs no S3
+    credentials for MLflow. A client with a server address gets the default artifact location of
+    the server, and a client with a directory keeps its local SQLite store.
+14. **Metaflow on S3.** The datastore is an S3 path and the endpoint comes from
+    `METAFLOW_S3_ENDPOINT_URL`. The metadata stays local. A flow run puts its artifacts into the
+    bucket `metaflow`.
+15. **AWS.** Not deployed, and no AWS account was used. Section 12 of the AWS production profile
+    maps each component. A move to AWS changes endpoints and credentials, and the flow stays as
+    it is. The storage image is an alpha release, a risk that is acceptable for a staging stack
+    and not for anything else.
