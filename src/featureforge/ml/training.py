@@ -32,11 +32,11 @@ def feature_columns(frame: pd.DataFrame) -> list[str]:
     ]
 
 
-def _matrix(frame: pd.DataFrame, columns: list[str] | tuple[str, ...]) -> np.ndarray:
+def _features(frame: pd.DataFrame, columns: list[str] | tuple[str, ...]) -> pd.DataFrame:
     values = frame[list(columns)]
     if values.isna().any().any():
         raise ValueError("the feature columns have missing values; they are never imputed")
-    return values.to_numpy(dtype=float)
+    return values.astype(float)
 
 
 def train_model(frame: pd.DataFrame, label_column: str, seed: int = 0) -> TrainedModel:
@@ -47,7 +47,7 @@ def train_model(frame: pd.DataFrame, label_column: str, seed: int = 0) -> Traine
     if len(set(labels.tolist())) < 2:
         raise ValueError("the training labels have one class only")
     pipeline = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000, random_state=seed))
-    pipeline.fit(_matrix(frame, columns), labels)
+    pipeline.fit(_features(frame, columns), labels)
     return TrainedModel(
         pipeline=pipeline,
         feature_columns=tuple(columns),
@@ -62,7 +62,7 @@ def evaluate(model: TrainedModel, frame: pd.DataFrame) -> dict[str, float]:
     labels = frame[model.label_column].astype(int).to_numpy()
     if len(set(labels.tolist())) < 2:
         raise ValueError("the evaluation labels have one class only")
-    probabilities = model.pipeline.predict_proba(_matrix(frame, model.feature_columns))[:, 1]
+    probabilities = model.pipeline.predict_proba(_features(frame, model.feature_columns))[:, 1]
     constant = np.full(len(labels), np.clip(model.base_rate, RATE_LIMIT, 1 - RATE_LIMIT))
     return {
         "roc_auc": float(roc_auc_score(labels, probabilities)),

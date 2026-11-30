@@ -38,7 +38,7 @@ def test_the_same_data_and_seed_give_the_same_probabilities():
     frame = toy_frame()
     first = train_model(frame, LABEL, seed=1)
     second = train_model(frame, LABEL, seed=1)
-    matrix = frame[list(first.feature_columns)].to_numpy(dtype=float)
+    matrix = frame[list(first.feature_columns)].astype(float)
 
     assert np.array_equal(
         first.pipeline.predict_proba(matrix), second.pipeline.predict_proba(matrix)
@@ -99,3 +99,19 @@ def test_a_missing_value_is_refused_in_evaluation_too():
 
     with pytest.raises(ValueError, match="never imputed"):
         evaluate(model, unseen)
+
+
+def test_the_fitted_model_knows_its_feature_names():
+    frame = toy_frame()
+    model = train_model(frame, LABEL)
+
+    assert list(model.pipeline.feature_names_in_) == list(model.feature_columns)
+
+
+def test_the_model_refuses_features_in_another_order():
+    frame = toy_frame()
+    model = train_model(frame, LABEL)
+    reordered = frame[list(reversed(model.feature_columns))].astype(float)
+
+    with pytest.raises(ValueError, match="feature names"):
+        model.pipeline.predict_proba(reordered)

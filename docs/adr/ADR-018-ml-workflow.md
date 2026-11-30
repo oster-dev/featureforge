@@ -45,3 +45,22 @@ be trained from it without a leak and traced back to its data.
   this rule.
 - The simulator is a test instrument. Its probabilities decide how strong the signal is, so
   a metric on it must not be quoted as a result.
+
+## Addendum: tracking and registry (2026-11-30)
+
+7. **MLflow, local.** Tracking lives in a SQLite database and the artifacts in one directory
+   (`--mlflow-dir`). There is no server. The model registry needs a database-backed store.
+8. **What a run records.** The parameters (test days, seed, features, dataset path), the
+   metrics of the evaluation and the sizes of the split, and tags with the lineage of the
+   dataset: the SHA-256 of `_manifest.json`, the mode, `data_end`, the feature and label
+   versions, the counts, and the history or event snapshots when the manifest holds them. A
+   model traces back to its data by the hash and the versions.
+9. **A gate before the registry.** A model is registered only if its log loss on the test
+   period is below the log loss of the constant predictor. Otherwise the run is logged with
+   the tag `registered=false` and no version exists. A model that does not beat the constant
+   must not become a candidate.
+10. **Alias, not stage.** A registered version gets the alias `candidate`, which moves to the
+    latest registered version. Promotion to a serving alias and a rollback are a later step.
+11. **The flow.** A Metaflow flow with the steps start, split, fit, score, register and end.
+    Every step calls a function of `featureforge.ml`, so the flow holds no logic of its own.
+    The same dataset and seed give the same metrics, and a test runs the flow twice to show it.
