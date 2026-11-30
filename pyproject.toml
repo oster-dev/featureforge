@@ -62,6 +62,7 @@ dev = [
   "psutil>=5.9,<8",
   "cassandra-driver>=3.30,<4.0",
   "prometheus-client>=0.20,<1.0",
+  "scikit-learn>=1.5,<2.0",
 ]
 
 notebook = [
@@ -92,6 +93,10 @@ streaming = [
   "pyiceberg[pyarrow,sql-sqlite,sql-postgres,pyiceberg-core]>=0.12,<0.13",
 ]
 
+ml = [
+  "scikit-learn>=1.5,<2.0",
+]
+
 [tool.mypy]
 files = ["src"]
 
@@ -101,6 +106,10 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 module = ["cassandra", "cassandra.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["sklearn", "sklearn.*"]
 ignore_missing_imports = true
 
 [tool.setuptools.packages.find]
