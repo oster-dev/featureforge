@@ -181,7 +181,7 @@ pytest -v -ra -m integration \
 `make test-streaming` rebuilds the default stack and runs the same modules as CI does, each
 against a fresh TaskManager, through
 [`scripts/ci/run_flink_integration.sh`](scripts/ci/run_flink_integration.sh). Set
-`COMPOSE_PROFILES=cassandra` for it as the CI job does.
+`COMPOSE_PROFILES=cassandra` for it as the CI job does. CI runs the modules in two shards (`FLINK_SHARD=0` and `FLINK_SHARDS=2` select the first half), and `FLINK_DRY_RUN=1` prints the modules of a shard without running them.
 
 </details>
 

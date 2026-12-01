@@ -4,7 +4,17 @@
 set -uo pipefail
 
 REST_URL="${FLINK_REST_URL:-http://127.0.0.1:8081}"
-mkdir -p reports
+SHARD="${FLINK_SHARD:-0}"
+SHARDS="${FLINK_SHARDS:-1}"
+DRY_RUN="${FLINK_DRY_RUN:-}"
+
+if [ "$SHARD" -lt 0 ] || [ "$SHARD" -ge "$SHARDS" ]; then
+  echo "FLINK_SHARD must be between 0 and FLINK_SHARDS - 1" >&2
+  exit 2
+fi
+if [ -z "$DRY_RUN" ]; then
+  mkdir -p reports
+fi
 
 MODULES=(
   tests/integration/test_user_play_count_kafka_to_redis.py
@@ -64,7 +74,16 @@ log_taskmanager_metaspace() {
 }
 
 status=0
+index=-1
 for module in "${MODULES[@]}"; do
+  index=$((index + 1))
+  if [ $((index % SHARDS)) -ne "$SHARD" ]; then
+    continue
+  fi
+  if [ -n "$DRY_RUN" ]; then
+    echo "$module"
+    continue
+  fi
   name="$(basename "$module" .py)"
   echo "::group::Fresh TaskManager for $name"
   docker compose restart taskmanager
