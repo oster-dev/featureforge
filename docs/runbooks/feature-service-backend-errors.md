@@ -1,0 +1,54 @@
+# Runbook: backend errors and failing requests
+
+Alerts: `FeatureServiceBackendErrors` (critical), `FeatureServiceRequestsFailing` (critical).
+
+## Symptom
+
+More than 1 percent of the entries come back as `backend_error`, or requests answer 503 because a
+feature has the fallback policy `fail`.
+
+## First checks
+
+```bash
+curl -s http://127.0.0.1:8080/readyz
+curl -s http://127.0.0.1:8080/metrics | grep featureforge_lookup_entries_total
+docker compose logs feature-service --tail 100
+docker compose ps redis
+docker compose exec redis redis-cli ping
+```
+
+For Cassandra:
+
+```bash
+docker compose --profile cassandra ps cassandra
+docker compose exec cassandra cqlsh -e 'DESCRIBE CLUSTER'
+```
+
+## What it means
+
+A `backend_error` is a timeout, a connection error or a record that fails validation. The budget is
+50 ms as a socket timeout per store operation.
+
+| Pattern | Likely cause |
+|---|---|
+| Every entry is a `backend_error` | The store is down or unreachable |
+| A few entries, always the same entity | A corrupt record. It fails only its own entry |
+| Bursts under high load | Timeouts at saturation, see [feature-service-slow.md](feature-service-slow.md) |
+
+`FeatureServiceRequestsFailing` fires when a feature with the policy `fail` has a `backend_error`.
+The fallback policy is part of the spec (`online.fallback`: `omit`, `default_value` or `fail`).
+
+## What to do
+
+1. Bring the store back (`docker compose up -d redis`, or the Cassandra node).
+2. For a corrupt record, find the upstream producer and fix or replay it.
+3. Confirm that the share of `backend_error` falls in Prometheus and the alert resolves.
+
+## What not to do
+
+Never edit Redis by hand and never weaken the record validation to make an entry pass.
+
+## Evidence
+
+`tests/integration/test_feature_service_faults.py`. Known timeout bursts under load are listed in
+[STATUS.md](../../STATUS.md) under Known gaps.

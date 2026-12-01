@@ -93,7 +93,7 @@ flowchart TB
 | Training datasets | Spark: features from events (`event_time`) or from a pinned history snapshot (`published_as_of`), a label from events, Parquet by UTC day and a manifest |
 | Batch path v1: retrieval and materialization | Feast, point-in-time joins |
 | Observability | Prometheus metrics of the service, a provisioned Grafana dashboard, an open-load benchmark with a compare script |
-| Quality | pytest, Ruff, mypy, seven CI jobs |
+| Quality | pytest, Ruff, mypy, eight CI jobs |
 
 ---
 
@@ -600,6 +600,7 @@ flowchart LR
     PUSH --> F[Streaming integration<br/>Kafka, Flink, Redis,<br/>Cassandra]
     PUSH --> M[Benchmark smoke<br/>Redis]
     PUSH --> N[ML staging<br/>S3 storage, PostgreSQL, MLflow]
+    PUSH --> R[Prometheus rules<br/>promtool check and tests]
     F -.->|on failure| ART[Diagnostics artifact]
 ```
 
@@ -611,6 +612,7 @@ flowchart LR
 | Cassandra | The node, the table schema, the contract suite on Cassandra and the Cassandra serving reader. Fails on a skipped test |
 | Streaming integration | Full Compose stack with the Cassandra profile, 28 modules of joined Kafka, Flink, Redis and Cassandra tests, including the generic spec-driven job |
 | ML staging | The training flow runs against the ml Compose profile (S3-compatible storage, PostgreSQL, an MLflow server). Fails on a skipped test |
+| Prometheus rules | `promtool` checks the configuration and runs the unit tests of the alert rules |
 | Benchmark smoke | The benchmark tool runs against Redis. It is not a performance gate |
 
 Streaming integration tests that start Flink jobs each recreate the TaskManager

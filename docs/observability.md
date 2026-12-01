@@ -15,8 +15,8 @@
 Prometheus and Grafana run in the Compose stack next to the feature service.
 
 > [!NOTE]
-> The metrics cover the serving path only. Prometheus has no alert rules, and the three runbooks
-> cover the batch path. The Flink job, the materializer and the stores export no metrics yet.
+> The metrics and the alert rules cover the serving path only. The Flink job, the materializer
+> and the stores export no metrics yet, so no alert exists for them.
 
 ```mermaid
 flowchart LR
@@ -108,6 +108,29 @@ One run measured the lag with Redis (commit `5b11811`, 60 s per rate, one uvicor
 A loop that is late by 1 to 2 ms does not explain a call that takes more than the 50 ms budget. The
 run contained no timeout burst, so the lag during a burst is not measured. The method, the raw data
 and the limits are in [benchmarks.md](benchmarks.md), "Event loop lag at saturation".
+
+## Alert rules
+
+`docker/prometheus/alerts.yml` holds six rules for the serving path. Prometheus loads them in the
+Compose stack and lists them at [http://127.0.0.1:9090/alerts](http://127.0.0.1:9090/alerts). There
+is no Alertmanager, so an alert notifies nobody. The thresholds are starting values, not SLOs.
+
+| Alert | Severity | Fires when | Runbook |
+|---|---|---|---|
+| `FeatureServiceDown` | critical | the target `feature-service` is down for 1 minute | [down](runbooks/feature-service-down.md) |
+| `FeatureServiceBackendErrors` | critical | more than 1 percent of the entries are `backend_error` for 2 minutes | [backend errors](runbooks/feature-service-backend-errors.md) |
+| `FeatureServiceRequestsFailing` | critical | requests fail by the fail policy for 2 minutes | [backend errors](runbooks/feature-service-backend-errors.md) |
+| `FeatureServiceStaleEntries` | warning | more than 10 percent of the entries are `stale` for 10 minutes | [stale entries](runbooks/feature-service-stale-entries.md) |
+| `FeatureServiceLatencyHigh` | warning | the p99 of the lookup duration is above 25 ms for 5 minutes | [slow](runbooks/feature-service-slow.md) |
+| `FeatureServiceEventLoopLate` | warning | the p99 of the event loop lag is above 50 ms for 5 minutes | [slow](runbooks/feature-service-slow.md) |
+
+`docker/prometheus/alerts_test.yml` has a case in which every rule fires and one healthy case in
+which none does. Run them with `promtool`:
+
+```bash
+docker run --rm --entrypoint promtool -v "$PWD/docker/prometheus:/etc/prometheus:ro" \
+  prom/prometheus:v3.16.0 test rules /etc/prometheus/alerts_test.yml
+```
 
 ## Limits
 

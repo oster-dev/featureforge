@@ -576,6 +576,29 @@ jobs:
         if: always()
         run: docker compose --profile ml down -v
 
+  prometheus-rules:
+    name: Prometheus alert rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Check the Prometheus configuration and the alert rules
+        run: >-
+          docker run --rm --entrypoint promtool
+          -v "$PWD/docker/prometheus:/etc/prometheus:ro"
+          prom/prometheus:v3.16.0
+          check config /etc/prometheus/prometheus.yml
+
+      - name: Run the unit tests of the alert rules
+        run: >-
+          docker run --rm --entrypoint promtool
+          -v "$PWD/docker/prometheus:/etc/prometheus:ro"
+          prom/prometheus:v3.16.0
+          test rules /etc/prometheus/alerts_test.yml
+
   bench-smoke:
     name: Benchmark smoke (Redis)
     runs-on: ubuntu-latest
