@@ -476,6 +476,7 @@ flowchart LR
     PR --> F[Streaming integration<br/>Kafka, Flink, Redis,<br/>Cassandra]
     PR --> M[Benchmark smoke<br/>Redis]
     PR --> N[ML staging<br/>S3 storage, PostgreSQL, MLflow]
+    PR --> R[Prometheus rules<br/>promtool check and tests]
 ```
 
 - **Keep the jobs independent.** Never add Redis, Kafka, Flink or Docker
@@ -489,6 +490,7 @@ flowchart LR
   from baseline tests to manufacture a green run. Skipped must never look like proven.
 - The ML staging job runs the training flow against the `ml` Compose profile and fails on a skipped test. Add a new ML integration test to its pytest call and to its report check in `.github/workflows/ci.yml`.
 - `tests/unit/test_ci_coverage.py` fails when an integration test module is in no CI list, and when a list names a module that does not exist.
+- A new alert rule needs a runbook that names it, a metric that the service exports and a case in `docker/prometheus/alerts_test.yml` where it fires. `tests/unit/test_alert_rules.py` and the `prometheus-rules` job check this.
 - The benchmark smoke job proves that the benchmark tool runs. It is not a performance gate.
 - Failed streaming runs upload a diagnostics artifact. Download it before
   guessing: it contains the Compose logs.

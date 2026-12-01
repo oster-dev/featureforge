@@ -1,0 +1,64 @@
+# Alert rules for the feature serving path. The thresholds are starting values, not SLOs.
+groups:
+- name: feature-service
+  rules:
+  - alert: FeatureServiceDown
+    expr: up{job="feature-service"} == 0
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: The feature service target is down
+      description: Prometheus cannot scrape the feature service. Lookups fail or the process is not running.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/feature-service-down.md
+  - alert: FeatureServiceBackendErrors
+    expr: sum(rate(featureforge_lookup_entries_total{status="backend_error"}[2m])) / sum(rate(featureforge_lookup_entries_total[2m]))
+      > 0.01
+    for: 2m
+    labels:
+      severity: critical
+    annotations:
+      summary: More than 1 percent of the entries are backend_error
+      description: The store times out, refuses connections or returns records that fail validation. The threshold is a starting
+        value, not an SLO.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/feature-service-backend-errors.md
+  - alert: FeatureServiceRequestsFailing
+    expr: sum(rate(featureforge_lookup_requests_total{outcome="fail_policy"}[2m])) > 0
+    for: 2m
+    labels:
+      severity: critical
+    annotations:
+      summary: Requests fail by the fail policy
+      description: A feature with the policy fail has a backend_error, so the whole request answers 503.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/feature-service-backend-errors.md
+  - alert: FeatureServiceStaleEntries
+    expr: sum(rate(featureforge_lookup_entries_total{status="stale"}[5m])) / sum(rate(featureforge_lookup_entries_total[5m]))
+      > 0.1
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: More than 10 percent of the entries are stale
+      description: Values are older than the freshness SLO of their spec. The Flink job or the materializer may be behind.
+        The threshold is a starting value.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/feature-service-stale-entries.md
+  - alert: FeatureServiceLatencyHigh
+    expr: histogram_quantile(0.99, sum by (le) (rate(featureforge_lookup_duration_seconds_bucket[5m]))) > 0.025
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: The p99 of the lookup duration is above 25 ms
+      description: The histogram measures the time inside the lookup, without HTTP handling. 25 ms is the target of the benchmark,
+        not an SLO.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/feature-service-slow.md
+  - alert: FeatureServiceEventLoopLate
+    expr: histogram_quantile(0.99, sum by (le) (rate(featureforge_event_loop_lag_seconds_bucket[5m]))) > 0.05
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: The event loop of the service runs more than 50 ms late
+      description: The process is saturated or blocked. One process saturated at about 4,600 to 4,900 requests per second
+        with Redis on one laptop.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/feature-service-slow.md

@@ -265,7 +265,7 @@ flowchart TB
 | Batch path v1: feature definitions and retrieval | Feast |
 | Observability | Prometheus v3.16.0 and Grafana 13.3.1, for the serving path |
 | Contracts | Pydantic |
-| Quality | pytest, Ruff, mypy, GitHub Actions with seven jobs |
+| Quality | pytest, Ruff, mypy, GitHub Actions with eight jobs |
 
 Full design: [ARCHITECTURE.md](ARCHITECTURE.md) ·
 [Design narrative](docs/DESIGN.md) ·
@@ -474,6 +474,7 @@ All of the above run in CI on every pull request and push to `main`, plus a nigh
 | Cassandra schema, store and contract suite | A real Cassandra 5.0 node: the table schema, conditional writes, the store contract suite and the serving reader |
 | Flink Kafka-to-Redis integration | Full Docker Compose streaming stack, 20 test modules, each on a fresh TaskManager, including the paths to Cassandra |
 | ML staging stack | The training flow runs against S3-compatible storage, PostgreSQL and an MLflow server. The job fails on a skipped test |
+| Prometheus alert rules | `promtool` checks the configuration and runs the unit tests of the alert rules |
 | Benchmark smoke (Redis) | The serving benchmark runs end to end against Redis with a short preset |
 
 The serving and the Cassandra job fail on a skipped test, so skipped never looks like proven.
