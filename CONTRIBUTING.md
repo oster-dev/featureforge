@@ -139,7 +139,7 @@ Before pushing, run the full suite once with the compose stack running:
 | Flink jobs, contracts, routing, materializers, savepoint or crash recovery | The full streaming selection below |
 
 <details>
-<summary><b>Full streaming selection, identical to CI (20 modules)</b></summary>
+<summary><b>Full streaming selection, identical to CI (28 modules)</b></summary>
 
 <br>
 
@@ -163,11 +163,19 @@ pytest -v -ra -m integration \
   tests/integration/test_skip_rate_materialization.py \
   tests/integration/test_redis_skip_rate_store.py \
   tests/integration/test_spec_store_redis.py \
+  tests/integration/test_spec_store_sum_avg_redis.py \
+  tests/integration/test_spec_store_min_max_redis.py \
   tests/integration/test_materialize_spec_kafka_to_redis.py \
+  tests/integration/test_materialize_spec_sum_avg_kafka_to_redis.py \
+  tests/integration/test_materialize_spec_min_max_kafka_to_redis.py \
   tests/integration/test_materialize_spec_kafka_to_cassandra.py \
   tests/integration/test_materialize_spec_kafka_to_history.py \
   tests/integration/test_content_play_count_end_to_end.py \
-  tests/integration/test_cassandra_end_to_end.py
+  tests/integration/test_sum_avg_end_to_end.py \
+  tests/integration/test_min_max_end_to_end.py \
+  tests/integration/test_cassandra_end_to_end.py \
+  tests/integration/test_approx_distinct_end_to_end.py \
+  tests/integration/test_event_writer_kafka.py
 ```
 
 `make test-streaming` rebuilds the default stack and runs the same modules as CI does, each
@@ -467,6 +475,7 @@ flowchart LR
     PR --> K[Cassandra<br/>schema, store,<br/>contract suite]
     PR --> F[Streaming integration<br/>Kafka, Flink, Redis,<br/>Cassandra]
     PR --> M[Benchmark smoke<br/>Redis]
+    PR --> N[ML staging<br/>S3 storage, PostgreSQL, MLflow]
 ```
 
 - **Keep the jobs independent.** Never add Redis, Kafka, Flink or Docker
@@ -478,6 +487,8 @@ flowchart LR
   `integration` marker that is in no list never runs in CI.
 - The serving job and the Cassandra job fail on a skipped test. Never remove skip guards
   from baseline tests to manufacture a green run. Skipped must never look like proven.
+- The ML staging job runs the training flow against the `ml` Compose profile and fails on a skipped test. Add a new ML integration test to its pytest call and to its report check in `.github/workflows/ci.yml`.
+- `tests/unit/test_ci_coverage.py` fails when an integration test module is in no CI list, and when a list names a module that does not exist.
 - The benchmark smoke job proves that the benchmark tool runs. It is not a performance gate.
 - Failed streaming runs upload a diagnostics artifact. Download it before
   guessing: it contains the Compose logs.

@@ -93,7 +93,7 @@ flowchart TB
 | Training datasets | Spark: features from events (`event_time`) or from a pinned history snapshot (`published_as_of`), a label from events, Parquet by UTC day and a manifest |
 | Batch path v1: retrieval and materialization | Feast, point-in-time joins |
 | Observability | Prometheus metrics of the service, a provisioned Grafana dashboard, an open-load benchmark with a compare script |
-| Quality | pytest, Ruff, mypy, six CI jobs |
+| Quality | pytest, Ruff, mypy, seven CI jobs |
 
 ---
 
@@ -599,6 +599,7 @@ flowchart LR
     PUSH --> K[Cassandra<br/>schema, store,<br/>contract suite]
     PUSH --> F[Streaming integration<br/>Kafka, Flink, Redis,<br/>Cassandra]
     PUSH --> M[Benchmark smoke<br/>Redis]
+    PUSH --> N[ML staging<br/>S3 storage, PostgreSQL, MLflow]
     F -.->|on failure| ART[Diagnostics artifact]
 ```
 
@@ -608,7 +609,8 @@ flowchart LR
 | Python 3.11 and 3.12 | The tests marked not `integration` on two more supported versions |
 | Serving integration | Generate, backfill, apply, materialize, online parity, Redis store tests, the contract suite on Redis, the feature service on a real, a stopped and a slow Redis, history, published-as-of join and training dataset tests. Fails on a skipped test |
 | Cassandra | The node, the table schema, the contract suite on Cassandra and the Cassandra serving reader. Fails on a skipped test |
-| Streaming integration | Full Compose stack with the Cassandra profile, 20 modules of joined Kafka, Flink, Redis and Cassandra tests, including the generic spec-driven job |
+| Streaming integration | Full Compose stack with the Cassandra profile, 28 modules of joined Kafka, Flink, Redis and Cassandra tests, including the generic spec-driven job |
+| ML staging | The training flow runs against the ml Compose profile (S3-compatible storage, PostgreSQL, an MLflow server). Fails on a skipped test |
 | Benchmark smoke | The benchmark tool runs against Redis. It is not a performance gate |
 
 Streaming integration tests that start Flink jobs each recreate the TaskManager
