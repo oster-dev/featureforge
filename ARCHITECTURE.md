@@ -610,7 +610,7 @@ flowchart LR
 | Python 3.11 and 3.12 | The tests marked not `integration` on two more supported versions |
 | Serving integration | Generate, backfill, apply, materialize, online parity, Redis store tests, the contract suite on Redis, the feature service on a real, a stopped and a slow Redis, history, published-as-of join and training dataset tests. Fails on a skipped test |
 | Cassandra | The node, the table schema, the contract suite on Cassandra and the Cassandra serving reader. Fails on a skipped test |
-| Streaming integration | Full Compose stack with the Cassandra profile, 29 modules (two parallel shards) of joined Kafka, Flink, Redis and Cassandra tests, including the generic spec-driven job |
+| Streaming integration | Full Compose stack with the Cassandra profile, 31 modules (two parallel shards) of joined Kafka, Flink, Redis and Cassandra tests, including the generic spec-driven job |
 | ML staging | The training flow runs against the ml Compose profile (S3-compatible storage, PostgreSQL, an MLflow server). Fails on a skipped test |
 | Prometheus rules | `promtool` checks the configuration and runs the unit tests of the alert rules |
 | Benchmark smoke | The benchmark tool runs against Redis. It is not a performance gate |

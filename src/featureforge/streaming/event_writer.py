@@ -24,6 +24,7 @@ from featureforge.streaming.contracts.routing import route_event_json
 from featureforge.streaming.event_log import EventLog
 from featureforge.streaming.history import open_catalog
 from featureforge.streaming.materialize_spec import commit_offset
+from featureforge.streaming.metrics import StreamMetrics, add_metrics_arguments
 
 LOGGER = logging.getLogger(__name__)
 
@@ -96,6 +97,7 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
         "fewer, larger files at a low event rate.",
     )
     parser.add_argument("--bounded", action="store_true")
+    add_metrics_arguments(parser)
     return parser.parse_args(argv)
 
 
@@ -111,15 +113,20 @@ def _flush(
     payloads: list[str | bytes | None],
     log: EventLog,
     results: Counter[str],
+    metrics: StreamMetrics | None = None,
 ) -> None:
     """Append the batch, then commit its offset."""
     if not payloads:
         return
     batch = consume_batch(payloads, log)
     results.update(batch)
+    if metrics is not None:
+        metrics.record_batch(batch)
     LOGGER.info("Batch of %s payloads: %s", len(payloads), dict(sorted(batch.items())))
     payloads.clear()
     commit_offset(consumer, partition, next_offset)
+    if metrics is not None:
+        metrics.committed(consumer, partition, next_offset)
 
 
 def write_events(arguments: argparse.Namespace) -> Counter[str]:
@@ -137,6 +144,7 @@ def write_events(arguments: argparse.Namespace) -> Counter[str]:
     topic = arguments.topic
     log = EventLog(open_catalog(Path(arguments.events_root), arguments.events_catalog_url))
     results: Counter[str] = Counter()
+    metrics = StreamMetrics.from_arguments(arguments, component="event_writer", topic=topic)
 
     consumer = Consumer(
         {
@@ -200,11 +208,15 @@ def write_events(arguments: argparse.Namespace) -> Counter[str]:
                         first_pending_at, time.monotonic(), arguments.max_batch_seconds
                     )
                 ):
-                    _flush(consumer, partition, last_offset + 1, payloads, log, results)
+                    _flush(consumer, partition, last_offset + 1, payloads, log, results, metrics)
+                position = start if last_offset is None else last_offset + 1
+                metrics.observe_lag(consumer, partition, position)
                 continue
 
             if message.error():
                 raise KafkaException(message.error())
+
+            metrics.saw(message)
 
             message_offset = message.offset()
             if message_offset is None:
@@ -215,13 +227,13 @@ def write_events(arguments: argparse.Namespace) -> Counter[str]:
                 first_pending_at = time.monotonic()
 
             if len(payloads) >= arguments.batch_size:
-                _flush(consumer, partition, last_offset + 1, payloads, log, results)
+                _flush(consumer, partition, last_offset + 1, payloads, log, results, metrics)
 
             if arguments.bounded and last_offset + 1 >= high:
                 break
 
         if last_offset is not None:
-            _flush(consumer, partition, last_offset + 1, payloads, log, results)
+            _flush(consumer, partition, last_offset + 1, payloads, log, results, metrics)
 
         return results
     finally:
