@@ -9,6 +9,10 @@ updates:
     labels:
       - ci
       - dependencies
+    groups:
+      github-actions:
+        patterns:
+          - "*"
 
   - package-ecosystem: pip
     directory: /
@@ -19,6 +23,11 @@ updates:
       prefix: build
     labels:
       - dependencies
+    groups:
+      python-minor-and-patch:
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: docker
     directory: /docker/flink
@@ -40,6 +49,9 @@ updates:
       prefix: build
     labels:
       - dependencies
+    ignore:
+      - dependency-name: python
+        versions: [">=3.14"]
 
   - package-ecosystem: docker
     directory: /docker/mlflow
@@ -58,3 +70,6 @@ updates:
       prefix: build
     labels:
       - dependencies
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
