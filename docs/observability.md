@@ -15,8 +15,9 @@
 Prometheus and Grafana run in the Compose stack next to the feature service.
 
 > [!NOTE]
-> The metrics and the alert rules cover the serving path only. The Flink job, the materializer
-> and the stores export no metrics yet, so no alert exists for them.
+> The alert rules cover the serving path only. Prometheus also scrapes the built-in metrics of the
+> Flink JobManager and TaskManager (jobs `flink-jobmanager` and `flink-taskmanager`), but no panel
+> or alert uses them yet. The materializer, the event writer and the stores export no metrics.
 
 ```mermaid
 flowchart LR

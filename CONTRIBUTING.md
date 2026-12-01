@@ -139,7 +139,7 @@ Before pushing, run the full suite once with the compose stack running:
 | Flink jobs, contracts, routing, materializers, savepoint or crash recovery | The full streaming selection below |
 
 <details>
-<summary><b>Full streaming selection, identical to CI (28 modules)</b></summary>
+<summary><b>Full streaming selection, identical to CI (29 modules)</b></summary>
 
 <br>
 
@@ -175,7 +175,8 @@ pytest -v -ra -m integration \
   tests/integration/test_min_max_end_to_end.py \
   tests/integration/test_cassandra_end_to_end.py \
   tests/integration/test_approx_distinct_end_to_end.py \
-  tests/integration/test_event_writer_kafka.py
+  tests/integration/test_event_writer_kafka.py \
+  tests/integration/test_flink_metrics.py
 ```
 
 `make test-streaming` rebuilds the default stack and runs the same modules as CI does, each

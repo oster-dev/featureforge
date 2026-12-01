@@ -45,6 +45,7 @@ MODULES=(
   tests/integration/test_cassandra_end_to_end.py
   tests/integration/test_approx_distinct_end_to_end.py
   tests/integration/test_event_writer_kafka.py
+  tests/integration/test_flink_metrics.py
 )
 
 wait_for_slots() {

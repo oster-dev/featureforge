@@ -17,3 +17,14 @@ scrape_configs:
     metrics_path: /metrics
     static_configs:
       - targets: ["host.docker.internal:18080"]
+
+  # The built-in metrics of Flink, exported by the Prometheus reporter plugin.
+  - job_name: flink-jobmanager
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["jobmanager:9249"]
+
+  - job_name: flink-taskmanager
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["taskmanager:9249"]

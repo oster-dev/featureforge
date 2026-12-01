@@ -81,4 +81,8 @@ WORKDIR /opt/flink
 RUN mkdir -p /opt/flink/savepoints \
     && chown flink:flink /opt/flink/savepoints
 
+# The base image ships the Prometheus reporter as a plugin. Fail the build if a newer
+# base image drops it, because the metrics of Flink would disappear without an error.
+RUN ls /opt/flink/plugins/metrics-prometheus/flink-metrics-prometheus-*.jar
+
 USER flink
