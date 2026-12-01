@@ -115,7 +115,7 @@ services:
         condition: service_healthy
 
   iceberg-catalog:
-    image: postgres:16-alpine
+    image: postgres:19-alpine
     profiles: ["catalog"]
     environment:
       POSTGRES_USER: featureforge
@@ -275,7 +275,7 @@ services:
     restart: "no"
 
   ml-postgres:
-    image: postgres:15
+    image: postgres:19
     profiles: ["ml"]
     environment:
       POSTGRES_USER: mlflow
