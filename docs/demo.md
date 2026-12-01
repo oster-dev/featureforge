@@ -810,6 +810,7 @@ scheduled nightly run on `main` repeats them.
 | Redis and Feast serving integration | Redis, Feast, materialization, online parity and ranking, the history, the published-as-of join, the training datasets, and the feature service against a real, a stopped and a slow Redis. Fails on a skipped test |
 | Cassandra schema, store and contract suite | The schema check, the Cassandra store and the same contract suite as Redis on a real node. Fails on a skipped test |
 | Flink Kafka-to-Redis integration | Full Compose stack with Cassandra, joined Kafka, Flink and store tests including the generic spec-driven job, each Flink test module on a fresh TaskManager |
+| ML staging stack | The training flow runs against S3-compatible storage, PostgreSQL and an MLflow server |
 | Benchmark smoke (Redis) | The benchmark tool runs end to end against a real Redis. Its numbers are not used |
 
 Current status: see the badge in the [README](../README.md) and the

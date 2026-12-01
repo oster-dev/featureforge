@@ -39,3 +39,25 @@ def test_every_module_named_in_a_ci_list_exists():
     missing = [name for name in sorted(names) if not (INTEGRATION_DIR / name).exists()]
 
     assert not missing, f"CI names modules that do not exist: {missing}"
+
+
+SCRIPT = ROOT / "scripts" / "ci" / "run_flink_integration.sh"
+CONTRIBUTING = ROOT / "CONTRIBUTING.md"
+
+
+def _script_modules() -> list[str]:
+    block = re.search(r"MODULES=\((.*?)\n\)", SCRIPT.read_text(), re.S)
+    assert block is not None
+    return re.findall(r"tests/integration/(test_\w+\.py)", block.group(1))
+
+
+def test_contributing_lists_the_streaming_modules_of_the_script():
+    text = CONTRIBUTING.read_text()
+    section = re.search(r"Full streaming selection.*?```bash\n(.*?)```", text, re.S)
+    assert section is not None
+    documented = re.findall(r"tests/integration/(test_\w+\.py)", section.group(1))
+    count = re.search(r"identical to CI \((\d+) modules\)", text)
+
+    assert documented == _script_modules()
+    assert count is not None
+    assert int(count.group(1)) == len(documented)
