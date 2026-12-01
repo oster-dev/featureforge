@@ -301,7 +301,7 @@ streaming compiler.
 flowchart LR
     Y[Feature spec<br/>YAML] --> L[Loader<br/>validate, check event fields]
     L --> R[Spec reference<br/>exact oracle]
-    L --> P[Job plan<br/>count, sum, avg, min, max and ratio]
+    L --> P[Job plan<br/>count, sum, avg, min, max, ratio,<br/>last_k, approx_distinct]
     P --> G[Generic Flink job]
     G --> T[(Feature topic)]
     T --> MS[Spec-driven<br/>materializer]
@@ -642,15 +642,16 @@ flowchart LR
     end
     subgraph Wip["In progress"]
         direction TB
-        B1[Spec engine<br/>operators beyond count,<br/>composite keys]:::wip
+        B1[Spec engine<br/>composite keys,<br/>float components]:::wip
         B2[History and datasets<br/>Iceberg offline store]:::wip
         B3[Operations<br/>alerts, drills, soak run]:::wip
+        B4[ML workflow<br/>training, registry, staging stack<br/>simulated data]:::wip
     end
     subgraph Plan["Planned"]
         direction TB
         C1[Catalog and discovery]:::plan
         C2[Embeddings]:::plan
-        C3[ML workflow<br/>registry and rollback]:::plan
+        C3[ML workflow<br/>promotion and rollback]:::plan
     end
     Done --> Wip --> Plan
 
@@ -659,8 +660,7 @@ flowchart LR
     classDef plan fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Planned and **not implemented**: a list default for the fallback, alerts, recovery drills and a soak run, a catalog, embeddings and an ML
-workflow with registry and rollback. Scope and order: [STATUS.md](STATUS.md) and
+Planned and **not implemented**: a list default for the fallback, alerts, recovery drills and a soak run, a catalog, embeddings, and promotion and rollback for the ML workflow. Scope and order: [STATUS.md](STATUS.md) and
 [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md).
 
 ---
@@ -725,6 +725,8 @@ workflow with registry and rollback. Scope and order: [STATUS.md](STATUS.md) and
 | [014](docs/adr/ADR-014-training-datasets.md) | Training datasets |
 | [015](docs/adr/ADR-015-iceberg-event-fact-store.md) | Iceberg event fact store |
 | [016](docs/adr/ADR-016-feature-serving.md) | Feature serving service |
+| [017](docs/adr/ADR-017-operators-beyond-count.md) | Operators beyond count in the engines and the stores |
+| [018](docs/adr/ADR-018-ml-workflow.md) | An ML workflow on training datasets |
 
 ## Principles
 
