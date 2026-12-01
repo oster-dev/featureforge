@@ -80,8 +80,8 @@ flowchart TB
         DATASET["Training datasets<br/>two explicit modes"]:::wip
     end
 
-    OBS1["Service metrics, dashboard,<br/>benchmarks"]:::done
-    OBS2["Alert rules, soak run,<br/>further recovery drills"]:::plan
+    OBS1["Service and streaming metrics,<br/>dashboards, alert rules,<br/>benchmarks"]:::done
+    OBS2["Notification, soak run,<br/>further recovery drills"]:::plan
     ML["Metaflow, MLflow,<br/>registry, rollback"]:::plan
 
     SPEC --> STREAM
@@ -347,7 +347,7 @@ flowchart LR
 | Corrections and historical publication | Skip rate and late corrections. Spec model, exact reference and one generic Flink job for all features, hand-written jobs removed. Spec-driven store and materializer, proven end to end for a YAML-only feature. History, evidence append, published-as-of retrieval and its parity with Redis over a bounded replay (ADR-010, ADR-011). Event fact table (ADR-015) | JobManager-failure recovery evidence, gap detection inside the history | In progress |
 | Online stores and feature serving | `OnlineStore` protocol with one contract suite for Redis and Cassandra (ADR-013). Feature serving service with a status per value, a reader per backend, and drills for a stopped and a slow Redis (ADR-016) | Several Cassandra nodes, a deadline over the whole request, an asynchronous Cassandra reader | In progress |
 | Mixed-feature ML workflow | Label specs (ADR-012), training datasets in two modes (ADR-014), the `build-training-dataset` command, the dataset loader and the Arrow batch loader | Label audit of the source, batch-only against batch-plus-stream comparison, model-backed inference | In progress |
-| Operations and application release | Service metrics and dashboard, benchmarks with a runner and a compare script, clean-clone quickstart, dev container, tour notebook | Alert rules, further recovery drills, a soak run, a reproducible release | In progress |
+| Operations and application release | Service and streaming metrics, dashboards, alert rules with runbooks, benchmarks with a runner and a compare script, clean-clone quickstart, dev container, tour notebook | A notification channel for the alert rules, further recovery drills, a soak run, a reproducible release | In progress |
 
 Bounded later extensions: cloud staging deployment, Metaflow orchestration,
 MLflow tracking, embedding retrieval. Metaflow and MLflow are later additions to the
