@@ -3,6 +3,10 @@
 import argparse
 
 import pytest
+
+pytest.importorskip("confluent_kafka")
+pytest.importorskip("prometheus_client")
+
 from confluent_kafka import KafkaException
 from prometheus_client import CollectorRegistry
 

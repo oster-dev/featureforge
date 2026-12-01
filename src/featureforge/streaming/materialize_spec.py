@@ -17,6 +17,7 @@ from featureforge.spec.model import FeatureSpec
 from featureforge.streaming.cassandra_schema import DEFAULT_KEYSPACE, ensure_schema
 from featureforge.streaming.contracts.feature_record import parse_feature_record
 from featureforge.streaming.history import Evidence, HistoryTable, open_catalog
+from featureforge.streaming.metrics import StreamMetrics, add_metrics_arguments
 from featureforge.streaming.store_protocol import OnlineStore, create_online_store
 
 LOGGER = logging.getLogger(__name__)
@@ -64,6 +65,7 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
         help="SQL catalog URL of the history, for example the PostgreSQL profile. "
         "Omit to use the SQLite file under --history-root.",
     )
+    add_metrics_arguments(parser)
     return parser.parse_args(argv)
 
 
@@ -147,6 +149,7 @@ def materialize(arguments: argparse.Namespace, spec: FeatureSpec) -> Counter:
 
     topic = arguments.topic or default_topic(spec)
     results: Counter = Counter()
+    metrics = StreamMetrics.from_arguments(arguments, component="materializer", topic=topic)
 
     with open_online_store(arguments, spec) as store:
         history = open_history(arguments, spec)
@@ -232,10 +235,14 @@ def materialize(arguments: argparse.Namespace, spec: FeatureSpec) -> Counter:
                 message = consumer.poll(timeout=1.0)
 
                 if message is None:
+                    position = start if last_offset is None else last_offset + 1
+                    metrics.observe_lag(consumer, partition, position)
                     continue
 
                 if message.error():
                     raise KafkaException(message.error())
+
+                metrics.saw(message)
 
                 try:
                     payload = message.value()
@@ -245,6 +252,7 @@ def materialize(arguments: argparse.Namespace, spec: FeatureSpec) -> Counter:
                     record = parse_feature_record(payload, spec)
                     outcome = store.write(record)
                     results[outcome] += 1
+                    metrics.record(outcome)
                     if history is not None and outcome != "stale":
                         pending.append(Evidence(record=record, published_at=datetime.now(UTC)))
                 except Exception:
@@ -263,6 +271,7 @@ def materialize(arguments: argparse.Namespace, spec: FeatureSpec) -> Counter:
 
                 if since_commit >= arguments.commit_every:
                     settle(consumer, partition, last_offset + 1, history, pending)
+                    metrics.committed(consumer, partition, last_offset + 1)
                     since_commit = 0
 
                 if arguments.bounded and last_offset + 1 >= high:
@@ -270,6 +279,7 @@ def materialize(arguments: argparse.Namespace, spec: FeatureSpec) -> Counter:
 
             if since_commit and last_offset is not None:
                 settle(consumer, partition, last_offset + 1, history, pending)
+                metrics.committed(consumer, partition, last_offset + 1)
 
             return results
         finally:
