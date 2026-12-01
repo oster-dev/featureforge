@@ -62,3 +62,41 @@ groups:
       description: The process is saturated or blocked. One process saturated at about 4,600 to 4,900 requests per second
         with Redis on one laptop.
       runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/feature-service-slow.md
+- name: streaming
+  rules:
+  - alert: FlinkTargetDown
+    expr: up{job=~"flink-jobmanager|flink-taskmanager"} == 0
+    for: 2m
+    labels:
+      severity: critical
+    annotations:
+      summary: A Flink target is down
+      description: Prometheus cannot scrape the JobManager or the TaskManager of the streaming stack. The job does not run, or the Prometheus reporter is not loaded.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/flink-target-down.md
+  - alert: StreamCommandNotPolling
+    expr: time() - featureforge_stream_last_poll_timestamp_seconds > 120
+    for: 1m
+    labels:
+      severity: critical
+    annotations:
+      summary: A streaming command stopped polling Kafka
+      description: The consumer loop of the materializer or the event writer has not polled for more than two minutes, for example because a store write hangs. A healthy loop polls every second. A command that was stopped has no target and raises nothing.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-command-stalled.md
+  - alert: StreamLagNotFalling
+    expr: featureforge_stream_consumer_lag_records > 5000 and deriv(featureforge_stream_consumer_lag_records[10m]) >= 0
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: A streaming command does not catch up with its topic
+      description: The lag is above 5,000 records and has not fallen for ten minutes. The threshold is a starting value, not an SLO.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-command-stalled.md
+  - alert: StreamRecordsRejected
+    expr: sum by (component, topic) (rate(featureforge_stream_records_total{outcome=~"rejected_.*"}[10m])) > 0
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: The event writer rejects records
+      description: Payloads are rejected as invalid JSON, invalid encoding, tombstones or contract violations. They are counted and not stored. A sustained rejection points to a producer that breaks the event contract.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-records-rejected.md

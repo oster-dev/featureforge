@@ -199,6 +199,7 @@ def write_events(arguments: argparse.Namespace) -> Counter[str]:
 
         while True:
             message = consumer.poll(timeout=1.0)
+            metrics.polled()
 
             if message is None:
                 if (

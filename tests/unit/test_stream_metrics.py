@@ -154,3 +154,22 @@ def test_the_options_default_to_no_metrics():
     assert parser.parse_args([]).metrics_port is None
     assert parser.parse_args(["--metrics-port", "9101"]).metrics_port == 9101
     assert parser.parse_args([]).metrics_host == "127.0.0.1"
+
+
+def test_a_poll_sets_its_time_even_without_a_record():
+    metrics, registry = _metrics(clock=lambda: 1000.0)
+
+    metrics.polled()
+
+    assert (
+        registry.get_sample_value("featureforge_stream_last_poll_timestamp_seconds", LABELS)
+        == 1000.0
+    )
+    assert (
+        registry.get_sample_value("featureforge_stream_last_record_timestamp_seconds", LABELS)
+        is None
+    )
+
+
+def test_a_disabled_metrics_object_accepts_a_poll():
+    StreamMetrics.disabled().polled()

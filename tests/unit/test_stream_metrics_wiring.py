@@ -115,6 +115,10 @@ def test_the_materializer_reports_what_it_reads_writes_and_commits(monkeypatch):
         == 1000.0
     )
     assert _sample(registry, "featureforge_stream_record_age_seconds", "materializer") == 5.0
+    assert (
+        _sample(registry, "featureforge_stream_last_poll_timestamp_seconds", "materializer")
+        == 1000.0
+    )
 
 
 def test_the_event_writer_reports_its_batches_and_commits(tmp_path, monkeypatch):
@@ -156,6 +160,10 @@ def test_the_event_writer_reports_its_batches_and_commits(tmp_path, monkeypatch)
     assert _sample(registry, "featureforge_stream_committed_offset", "event_writer") == 3
     assert _sample(registry, "featureforge_stream_consumer_lag_records", "event_writer") == 7
     assert _sample(registry, "featureforge_stream_record_age_seconds", "event_writer") == 5.0
+    assert (
+        _sample(registry, "featureforge_stream_last_poll_timestamp_seconds", "event_writer")
+        == 1000.0
+    )
 
 
 def test_both_commands_accept_the_metrics_port():

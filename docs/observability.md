@@ -15,11 +15,9 @@
 Prometheus and Grafana run in the Compose stack next to the feature service.
 
 > [!NOTE]
-> The alert rules cover the serving path only. Prometheus also scrapes the built-in metrics of the
-> Flink JobManager and TaskManager (jobs `flink-jobmanager` and `flink-taskmanager`), but no panel
-> or alert uses them yet. The materializer and the event writer serve metrics while they run with
-> `--metrics-port` (see [Streaming commands](#streaming-commands)), but nothing uses them yet.
-> The stores export no metrics.
+> The alert rules cover the serving path and the streaming path (the Flink targets and the two
+> streaming commands). The stores export no metrics, nothing notifies anyone, and a stopped command
+> raises nothing because it has no target. See [Streaming alerts](#streaming-alerts).
 
 ```mermaid
 flowchart LR
@@ -76,12 +74,27 @@ python -m featureforge.streaming.materialize_spec --spec feature_repo/specs/cont
 | `featureforge_stream_committed_offset` | gauge | `component`, `topic` | the next offset that was committed |
 | `featureforge_stream_consumer_lag_records` | gauge | `component`, `topic` | the end offset that the consumer saw last, minus the next offset to read |
 | `featureforge_stream_last_record_timestamp_seconds` | gauge | `component`, `topic` | Unix time at which the command read its last record |
+| `featureforge_stream_last_poll_timestamp_seconds` | gauge | `component`, `topic` | Unix time of the last poll of the consumer loop. It stops growing when the loop hangs |
 | `featureforge_stream_record_age_seconds` | gauge | `component`, `topic` | age of the last record at its processing, by its Kafka timestamp |
 
 The lag comes from the end offset that the consumer cached with its last fetch, so it costs no
 request to the broker. It is set at every commit and at every idle poll. The record age depends on
 the timestamp that the producer set. For a replay of historical data it is the age of the data and
 not a delay of the pipeline. The server listens on 127.0.0.1 unless `--metrics-host` says otherwise.
+
+## Streaming alerts
+
+| Alert | Severity | Fires when | Runbook |
+|---|---|---|---|
+| `FlinkTargetDown` | critical | the JobManager or the TaskManager cannot be scraped for 2 minutes | [flink-target-down](runbooks/flink-target-down.md) |
+| `StreamCommandNotPolling` | critical | a command has not polled Kafka for more than 2 minutes | [stream-command-stalled](runbooks/stream-command-stalled.md) |
+| `StreamLagNotFalling` | warning | the lag is above 5,000 records and has not fallen for 10 minutes | [stream-command-stalled](runbooks/stream-command-stalled.md) |
+| `StreamRecordsRejected` | warning | the event writer rejects records for 10 minutes | [stream-records-rejected](runbooks/stream-records-rejected.md) |
+
+The thresholds are starting values, not SLOs. The alerts about a command exist only while its target
+exists, so a command that was stopped raises nothing. The dashboard "FeatureForge streaming path"
+at [http://127.0.0.1:3000](http://127.0.0.1:3000) shows the targets, the lag, the records by outcome,
+the time since the last poll, the age of the last record and the Flink metrics.
 
 ## Dashboard
 
