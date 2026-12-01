@@ -331,7 +331,7 @@ Netflix (facts in Iceberg, shared feature encoders for online and offline, tempo
 regeneration), as an inspiration and not a copy. The encoder here is the spec engine, whose references,
 Flink job and Spark backfill agree on golden fixtures.
 
-What is smaller: the engines support count, sum, avg, min, max and ratio features only, there is no sawtooth window
+What is smaller: the engines support count, sum, avg, min, max, ratio, `last_k` and `approx_distinct` features with one entity key, there is no sawtooth window
 (ADR-008 names it as the alternative if state growth becomes the bottleneck), and everything runs locally
 on synthetic data.
 

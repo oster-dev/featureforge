@@ -77,6 +77,7 @@ The serving service answers every entity and feature with `ok`, `missing`, `stal
 - **Idempotent writes** into an Iceberg event fact store ([ADR-015](docs/adr/ADR-015-iceberg-event-fact-store.md)).
 - **Online/offline parity** for one entity over two runs ([test](tests/integration/test_materialize_spec_kafka_to_history.py)).
 - **Feature serving** from Redis or Cassandra behind one contract, measured on one laptop ([ADR-016](docs/adr/ADR-016-feature-serving.md), [benchmarks](docs/benchmarks.md)).
+- **An ML workflow** from a training dataset to a registered model: a time split without a label leak, MLflow tracking with the lineage of the dataset, a gate before the registry and a staging stack ([ADR-018](docs/adr/ADR-018-ml-workflow.md)). Simulated events only.
 
 The platform is the spec-driven path. The Feast-based batch path is batch path v1. It serves the
 original batch features, which are not yet defined as specs ([STATUS.md](STATUS.md)). The design and its
@@ -560,7 +561,7 @@ Pick a path by the time you have:
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Component design and data flow |
 | [docs/DESIGN.md](docs/DESIGN.md) | Design narrative: time model, store contract, serving, known limits, comparison with Feast and Chronon |
 | [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md) | Target platform design |
-| [docs/adr/](docs/adr/) | Architecture decision records (ADR-001 to ADR-016) |
+| [docs/adr/](docs/adr/) | Architecture decision records (ADR-001 to ADR-018) |
 | [docs/streaming-migration.md](docs/streaming-migration.md) | Streaming provenance and verification boundaries |
 | [docs/demo.md](docs/demo.md) | Reviewer walkthrough |
 | [notebooks/featureforge-tour.ipynb](notebooks/featureforge-tour.ipynb) | A tour from a spec to a measured service, runs without Docker |
