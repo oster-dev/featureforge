@@ -251,7 +251,7 @@ services:
       start_period: 10s
 
   ml-create-buckets:
-    image: amazon/aws-cli:2.33.25
+    image: amazon/aws-cli:2.42.5
     profiles: ["ml"]
     depends_on:
       ml-storage:
