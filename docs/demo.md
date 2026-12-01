@@ -790,7 +790,7 @@ pytest -v -m integration tests/integration/test_cassandra_end_to_end.py
 - The service is one process on one machine, and the local Cassandra is one node. Nothing here
   shows replication, several processes or a production load.
 - The budget of 50 ms is a socket timeout per operation, not a deadline over the whole request.
-- There are no alert rules, and the smoke run is not a measurement.
+- The alert rules notify nobody, and the smoke run is not a measurement.
 
 <div align="right"><a href="#top">Back to top</a></div>
 

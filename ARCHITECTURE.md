@@ -662,7 +662,7 @@ flowchart LR
     classDef plan fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Planned and **not implemented**: a list default for the fallback, alerts, recovery drills and a soak run, a catalog, embeddings, and promotion and rollback for the ML workflow. Scope and order: [STATUS.md](STATUS.md) and
+Planned and **not implemented**: a list default for the fallback, a notification channel for the alert rules, recovery drills and a soak run, a catalog, embeddings, and promotion and rollback for the ML workflow. Scope and order: [STATUS.md](STATUS.md) and
 [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md).
 
 ---
@@ -704,7 +704,8 @@ Planned and **not implemented**: a list default for the fallback, alerts, recove
 - Serving is measured on one laptop with one service process. The budget is a socket timeout
   and not a deadline over the whole request. Rare bursts of `backend_error` from timeouts
   appeared with both backends, and the cause is open ([docs/benchmarks.md](docs/benchmarks.md)).
-- There are no alert rules, no recovery drill beyond a TaskManager crash and no soak run.
+- Alert rules exist, but nothing notifies anyone. There is no recovery drill beyond a TaskManager
+  crash and no soak run.
 - The TaskManager instability seen in CI is isolated, not explained.
 
 ## Decisions

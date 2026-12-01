@@ -283,11 +283,12 @@ setup).
   and 3.12, a serving integration job (Redis, Feast, history and datasets), a Cassandra job, a smoke run
   of the benchmark against Redis, and a streaming integration job (Kafka, Flink, Redis, Cassandra). A nightly run,
   concurrency and timeouts. Each Flink test module starts from a fresh TaskManager.
-- **Runbooks** for stale features, a failed backfill and a failed materialization are in
-  [docs/runbooks](runbooks).
+- **Runbooks** for stale features, a failed backfill, a failed materialization and every alert
+  rule are in [docs/runbooks](runbooks).
 
-There are no alert rules yet, no recovery drills beyond a TaskManager crash and a stopped or slow
-Redis, no soak run and no table maintenance for the Iceberg tables.
+Alert rules cover the serving path and the streaming path, and each has a runbook. Nothing notifies
+anyone, because there is no Alertmanager. There are no recovery drills beyond a TaskManager crash and
+a stopped or slow Redis, no soak run and no table maintenance for the Iceberg tables.
 
 ## 9. Known limits
 

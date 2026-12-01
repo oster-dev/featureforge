@@ -176,8 +176,10 @@ docker run --rm --entrypoint promtool -v "$PWD/docker/prometheus:/etc/prometheus
 
 ## Limits
 
-- No alert rules, and no runbook for the serving path. The three runbooks cover the batch path.
-- No metrics of the Flink job, the materializer or the event writer.
+- Nothing notifies anyone, because there is no Alertmanager. A command that was stopped raises no
+  alert, because it has no target.
+- The Flink job exports only the built-in metrics of the reporter, none of its own, for example for
+  late events. The stores export no metrics.
 - The 422 that FastAPI returns for a body that fails validation is not counted,
   because it happens before the handler.
 - No metrics of Redis or Cassandra themselves.
