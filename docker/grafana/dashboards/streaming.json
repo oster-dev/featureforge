@@ -173,7 +173,7 @@
         },
         "overrides": []
       },
-      "description": "Grows only when the consumer loop hangs. A healthy loop polls every second."
+      "description": "A healthy command shows up to about 6 seconds here, the scrape interval plus the poll timeout. A hung loop keeps growing."
     },
     {
       "id": 5,
