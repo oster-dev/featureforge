@@ -174,3 +174,106 @@ tests:
         description: The process is saturated or blocked. One process saturated at about 4,600 to 4,900 requests per second
           with Redis on one laptop.
         runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/feature-service-slow.md
+- interval: 15s
+  input_series:
+  - series: up{job="flink-jobmanager",instance="jobmanager:9249"}
+    values: 0+0x80
+  - series: up{job="flink-taskmanager",instance="taskmanager:9249"}
+    values: 1+0x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: FlinkTargetDown
+    exp_alerts:
+    - exp_labels:
+        job: flink-jobmanager
+        instance: jobmanager:9249
+        severity: critical
+      exp_annotations:
+        summary: A Flink target is down
+        description: Prometheus cannot scrape the JobManager or the TaskManager of the streaming stack. The job does not run, or the Prometheus reporter is not loaded.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/flink-target-down.md
+- interval: 15s
+  input_series:
+  - series: up{job="flink-jobmanager",instance="jobmanager:9249"}
+    values: 1+0x80
+  - series: up{job="flink-taskmanager",instance="taskmanager:9249"}
+    values: 1+0x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: FlinkTargetDown
+    exp_alerts: []
+- interval: 15s
+  input_series:
+  - series: featureforge_stream_last_poll_timestamp_seconds{component="materializer",topic="features.test.v1"}
+    values: 0+15x80
+  - series: featureforge_stream_last_poll_timestamp_seconds{component="event_writer",topic="events.raw"}
+    values: 0+15x20 300+0x60
+  alert_rule_test:
+  - eval_time: 5m
+    alertname: StreamCommandNotPolling
+    exp_alerts: []
+  - eval_time: 15m
+    alertname: StreamCommandNotPolling
+    exp_alerts:
+    - exp_labels:
+        component: event_writer
+        topic: events.raw
+        severity: critical
+      exp_annotations:
+        summary: A streaming command stopped polling Kafka
+        description: The consumer loop of the materializer or the event writer has not polled for more than two minutes, for example because a store write hangs. A healthy loop polls every second. A command that was stopped has no target and raises nothing.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-command-stalled.md
+- interval: 15s
+  input_series:
+  - series: featureforge_stream_consumer_lag_records{component="materializer",topic="features.test.v1"}
+    values: 6000+100x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: StreamLagNotFalling
+    exp_alerts:
+    - exp_labels:
+        component: materializer
+        topic: features.test.v1
+        severity: warning
+      exp_annotations:
+        summary: A streaming command does not catch up with its topic
+        description: The lag is above 5,000 records and has not fallen for ten minutes. The threshold is a starting value, not an SLO.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-command-stalled.md
+- interval: 15s
+  input_series:
+  - series: featureforge_stream_consumer_lag_records{component="event_writer",topic="events.raw"}
+    values: 100+0x80
+  - series: featureforge_stream_consumer_lag_records{component="materializer",topic="features.test.v1"}
+    values: 20000-100x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: StreamLagNotFalling
+    exp_alerts: []
+- interval: 15s
+  input_series:
+  - series: featureforge_stream_records_total{component="event_writer",topic="events.raw",outcome="rejected_invalid_json"}
+    values: 0+1x80
+  - series: featureforge_stream_records_total{component="event_writer",topic="events.raw",outcome="appended"}
+    values: 0+10x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: StreamRecordsRejected
+    exp_alerts:
+    - exp_labels:
+        component: event_writer
+        topic: events.raw
+        severity: warning
+      exp_annotations:
+        summary: The event writer rejects records
+        description: Payloads are rejected as invalid JSON, invalid encoding, tombstones or contract violations. They are counted and not stored. A sustained rejection points to a producer that breaks the event contract.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-records-rejected.md
+- interval: 15s
+  input_series:
+  - series: featureforge_stream_records_total{component="event_writer",topic="events.raw",outcome="rejected_invalid_json"}
+    values: 0+0x80
+  - series: featureforge_stream_records_total{component="event_writer",topic="events.raw",outcome="appended"}
+    values: 0+10x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: StreamRecordsRejected
+    exp_alerts: []
