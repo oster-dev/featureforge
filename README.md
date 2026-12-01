@@ -563,6 +563,8 @@ Pick a path by the time you have:
 | [docs/DESIGN.md](docs/DESIGN.md) | Design narrative: time model, store contract, serving, known limits, comparison with Feast and Chronon |
 | [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md) | Target platform design |
 | [docs/adr/](docs/adr/) | Architecture decision records (ADR-001 to ADR-018) |
+| [SECURITY.md](SECURITY.md) | Scope and how to report a vulnerability |
+| [CHANGELOG.md](CHANGELOG.md) | Changes by release |
 | [docs/streaming-migration.md](docs/streaming-migration.md) | Streaming provenance and verification boundaries |
 | [docs/demo.md](docs/demo.md) | Reviewer walkthrough |
 | [notebooks/featureforge-tour.ipynb](notebooks/featureforge-tour.ipynb) | A tour from a spec to a measured service, runs without Docker |
