@@ -233,6 +233,7 @@ def materialize(arguments: argparse.Namespace, spec: FeatureSpec) -> Counter:
 
             while True:
                 message = consumer.poll(timeout=1.0)
+                metrics.polled()
 
                 if message is None:
                     position = start if last_offset is None else last_offset + 1

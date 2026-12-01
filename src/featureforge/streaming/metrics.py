@@ -81,6 +81,12 @@ class StreamMetrics:
             labels,
             registry=registry,
         )
+        self._last_poll = Gauge(
+            "featureforge_stream_last_poll_timestamp_seconds",
+            "Unix time of the last poll of the consumer loop. It stops growing when the loop hangs.",
+            labels,
+            registry=registry,
+        )
         self._age = Gauge(
             "featureforge_stream_record_age_seconds",
             "Age of the last record at its processing, by its Kafka timestamp.",
@@ -106,6 +112,11 @@ class StreamMetrics:
         registry = CollectorRegistry()
         start_server(port, getattr(arguments, "metrics_host", "127.0.0.1"), registry)
         return cls(component, topic, registry)
+
+    def polled(self) -> None:
+        """Note a poll of the consumer loop, whether or not it returned a record."""
+        if self.enabled:
+            self._last_poll.labels(self.component, self.topic).set(self._clock())
 
     def saw(self, message: Any) -> None:
         """Note a record that was read."""
