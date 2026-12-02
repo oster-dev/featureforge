@@ -48,6 +48,7 @@ MODULES=(
   tests/integration/test_flink_metrics.py
   tests/integration/test_stream_metrics_scrape.py
   tests/integration/test_event_writer_metrics.py
+  tests/integration/test_stream_broker_restart.py
 )
 
 wait_for_slots() {
