@@ -229,6 +229,7 @@ def test_the_event_writer_catches_up_after_a_broker_restart(tmp_path):
     assert len(ids) == len(set(ids)) == 2 * BATCH
 
 
+BROKERS_UP = "featureforge_stream_brokers_up"
 OUTAGE_SECONDS = 130
 
 
@@ -250,15 +251,19 @@ def wait_for_broker(timeout: float) -> None:
 
 def sample_outage(writer, port: int, topic: str, seconds: float):
     ages: list[float] = []
+    brokers: list[float] = []
     started = time.monotonic()
     while time.monotonic() - started < seconds:
         if writer.poll() is not None:
-            return ages, time.monotonic() - started
+            return ages, brokers, time.monotonic() - started
         stamp = metric(port, LAST_POLL, topic)
         if stamp:
             ages.append(time.time() - stamp)
+        up = metric(port, BROKERS_UP, topic)
+        if up is not None:
+            brokers.append(up)
         time.sleep(1)
-    return ages, None
+    return ages, brokers, None
 
 
 def stop_writer(writer) -> None:
@@ -291,7 +296,7 @@ def test_the_event_writer_after_an_outage_longer_than_the_poll_alert(tmp_path):
         )
 
         compose("stop", "kafka")
-        ages, ended_after = sample_outage(writer, port, topic, OUTAGE_SECONDS)
+        ages, brokers, ended_after = sample_outage(writer, port, topic, OUTAGE_SECONDS)
         compose("up", "-d", "--wait", "kafka")
         wait_for_broker(120)
 
@@ -303,6 +308,16 @@ def test_the_event_writer_after_an_outage_longer_than_the_poll_alert(tmp_path):
             writer = start_writer(topic, group_id, tmp_path, port, log)
             writers.append(writer)
 
+        gauge_wait_started = time.monotonic()
+        wait_for(
+            lambda: metric(port, BROKERS_UP, topic) == 1.0,
+            60,
+            "the gauge of the brokers",
+            writer,
+            log,
+        )
+        gauge_back_after = time.monotonic() - gauge_wait_started
+
         produce_when_possible(topic, [payload(n) for n in range(BATCH + 1, 2 * BATCH + 1)], 60)
         wait_for(
             lambda: (metric(port, COMMITTED, topic) or 0.0) >= 2 * BATCH,
@@ -312,6 +327,7 @@ def test_the_event_writer_after_an_outage_longer_than_the_poll_alert(tmp_path):
             log,
         )
         last_lines = first_log.read_text().strip().splitlines()[-1:]
+        seconds_until_zero = next((i for i, value in enumerate(brokers) if value == 0.0), None)
         measurements = {
             "outage_seconds": OUTAGE_SECONDS,
             "writer_ended": ended,
@@ -319,11 +335,18 @@ def test_the_event_writer_after_an_outage_longer_than_the_poll_alert(tmp_path):
             "returncode": returncode,
             "first_writer_last_log_line": last_lines[0][:200] if last_lines else None,
             "polls_sampled": len(ages),
+            "brokers_up_samples": len(brokers),
+            "seconds_until_zero_brokers": seconds_until_zero,
+            "gauge_back_after_seconds": round(gauge_back_after, 1),
             "max_poll_age_seconds": round(max(ages), 1) if ages else None,
             "committed_offset": metric(port, COMMITTED, topic),
             "duplicate": metric(port, RECORDS, topic, "duplicate") or 0.0,
         }
         print(json.dumps(measurements, indent=2))  # noqa: T201
+        if not ended:
+            assert seconds_until_zero is not None
+            assert seconds_until_zero < 30
+            assert all(value == 0.0 for value in brokers[seconds_until_zero:])
     finally:
         for process in writers:
             stop_writer(process)
