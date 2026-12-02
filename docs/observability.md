@@ -98,6 +98,10 @@ and a command that stays down for longer than a day is no longer reported. The d
 at [http://127.0.0.1:3000](http://127.0.0.1:3000) shows the targets, the lag, the records by outcome,
 the time since the last poll, the age of the last record and the Flink metrics.
 
+The event writer also stops when it finds an event with a known `event_id` and another payload.
+`StreamCommandStopped` reports that too, and the cause is in
+[event-identity-conflict](runbooks/event-identity-conflict.md).
+
 ## Dashboard
 
 Five panels: whether the target is up, requests per second by outcome, the

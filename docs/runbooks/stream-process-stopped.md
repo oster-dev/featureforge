@@ -13,7 +13,9 @@ The process has exited, crashed or was stopped, or its metrics port is not reach
 the topic, so its lag grows, and the store, the history or the event table receive no updates.
 Served values turn stale after their TTL, and `FeatureServiceStaleEntries` may follow.
 
-The committed offset stays where it was. A restart resumes there and loses nothing.
+The committed offset stays where it was. A restart resumes there and loses nothing. The exception is an identity conflict of the event
+writer: a restart fails at the same batch again, see
+[event-identity-conflict.md](event-identity-conflict.md).
 
 A command that was never started raises nothing, and the alert ends one day after the last
 successful scrape. A command that stays down for longer is no longer reported, so look at the
@@ -32,6 +34,9 @@ Read the log in the terminal where the command ran. Look for an exception, a fai
 Kafka or to a store, or a process that the system killed.
 
 ## What to do
+
+If the log of the event writer says that an event is already known with another payload,
+follow [event-identity-conflict.md](event-identity-conflict.md). A restart fails again.
 
 1. If the cause is outside the command, fix it first: the store, see
    [feature-service-backend-errors.md](feature-service-backend-errors.md), or Kafka.
