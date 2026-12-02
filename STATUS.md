@@ -45,7 +45,7 @@ status. Claims in the README link to the test or document that proves them.
 | Event fact store | ![delivered](https://img.shields.io/badge/delivered-2ea043?style=flat-square) | Immutable Iceberg facts, idempotent by `event_id`, read at a pinned snapshot. One writer, no retention. |
 | Online stores | ![delivered](https://img.shields.io/badge/delivered-2ea043?style=flat-square) | Redis and Cassandra behind one protocol and one contract suite. |
 | Feature serving | ![delivered](https://img.shields.io/badge/delivered-2ea043?style=flat-square) | A status per entry, a budget, metrics and measured latency on one laptop. |
-| Operations | ![in progress](https://img.shields.io/badge/in_progress-d29922?style=flat-square) | Service metrics, a dashboard, benchmark tooling and alert rules for the serving path exist. Metrics for the streaming path, further drills and a soak run do not. |
+| Operations | ![in progress](https://img.shields.io/badge/in_progress-d29922?style=flat-square) | Service metrics, a dashboard, benchmark tooling and alert rules for the serving path exist, and so do metrics, a dashboard and alert rules for the streaming path. Further drills and a soak run do not. |
 | ML workflow | ![in progress](https://img.shields.io/badge/in_progress-d29922?style=flat-square) | A Metaflow flow trains from a dataset, tracks the run with its lineage in MLflow and registers a model that beats the constant predictor, locally and on a staging stack. Simulated events only. Promotion, rollback and AWS are open. |
 | Catalog and embeddings | ![planned](https://img.shields.io/badge/planned-6e7681?style=flat-square) | Not started. See [Next](#next). |
 
