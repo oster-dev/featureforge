@@ -1,4 +1,4 @@
-"""Drill: the event writer across a restart of the Kafka broker.
+"""Drills: the stream commands across a restart and an outage of the Kafka broker.
 
 The broker restarts with its data volume kept. The drill records what the writer does and how
 long it needs to catch up. Start the broker first: docker compose up -d kafka
@@ -7,20 +7,27 @@ Run it alone, because it restarts the shared broker.
 
 import contextlib
 import json
+import os
 import socket
 import subprocess
 import sys
 import time
 import urllib.request
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
 from confluent_kafka import KafkaException, Producer
 from confluent_kafka.admin import AdminClient, NewTopic
+from redis import Redis
 
+from featureforge.spec.loader import load_spec
+from featureforge.spec.reference import evaluate_expression
+from featureforge.streaming.contracts.feature_record import parse_feature_record, stamp
 from featureforge.streaming.event_log import EventLog
 from featureforge.streaming.history import open_local_catalog
+from featureforge.streaming.spec_store import RedisSpecStore
 
 pytestmark = pytest.mark.integration
 
@@ -356,3 +363,170 @@ def test_the_event_writer_after_an_outage_longer_than_the_poll_alert(tmp_path):
     rows = EventLog(open_local_catalog(tmp_path)).table.scan().to_arrow().to_pylist()
     ids = [row["event_id"] for row in rows]
     assert len(ids) == len(set(ids)) == 2 * BATCH
+
+
+SPEC_PATH = ROOT / "feature_repo" / "specs" / "content_play_count_1h.yaml"
+REDIS_URL = os.environ.get("FEATUREFORGE_REDIS_URL", "redis://127.0.0.1:6379/0")
+OBSERVATION = datetime(2026, 1, 2, 12, tzinfo=UTC)
+
+
+def feature_record(spec, entity: str, counts: dict[str, int], *, minutes: int = 0) -> str:
+    observation = OBSERVATION + timedelta(minutes=minutes)
+    data = {
+        "feature_schema_version": "v1",
+        "feature_name": spec.name,
+        spec.keys[0]: entity,
+        "observation_time": stamp(observation),
+        "window_start_exclusive": stamp(observation - spec.window.size),
+        **counts,
+    }
+    for name, expression in spec.derived.items():
+        data[name] = evaluate_expression(expression, counts)
+    return json.dumps(data, sort_keys=True, separators=(",", ":"))
+
+
+def create_feature_topic(topic: str) -> None:
+    admin = AdminClient({"bootstrap.servers": BOOTSTRAP_SERVERS})
+    futures = admin.create_topics(
+        [
+            NewTopic(
+                topic,
+                num_partitions=1,
+                replication_factor=1,
+                config={"message.timestamp.type": "LogAppendTime"},
+            )
+        ],
+        request_timeout=15,
+        operation_timeout=15,
+    )
+    futures[topic].result(timeout=30)
+
+
+def start_materializer(topic: str, group_id: str, key_prefix: str, port: int, log: Path):
+    return subprocess.Popen(  # noqa: S603
+        [
+            sys.executable,
+            "-m",
+            "featureforge.streaming.materialize_spec",
+            "--spec",
+            str(SPEC_PATH),
+            "--bootstrap-servers",
+            BOOTSTRAP_SERVERS,
+            "--redis-url",
+            REDIS_URL,
+            "--topic",
+            topic,
+            "--group-id",
+            group_id,
+            "--key-prefix",
+            key_prefix,
+            "--commit-every",
+            "1",
+            "--metrics-port",
+            str(port),
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=log.open("w"),
+    )
+
+
+def test_the_materializer_after_a_broker_outage_longer_than_the_poll_alert(tmp_path):
+    spec = load_spec(SPEC_PATH)
+    run_id = uuid4().hex
+    topic = f"featureforge-stream.drill-broker-outage.{run_id}"
+    key_prefix = f"featureforge-stream:drill:broker-outage:{run_id}"
+    group_id = f"drill-materializer-{run_id}"
+    first_log = tmp_path / "materializer.log"
+    log = first_log
+    port = free_port()
+    after_outage = [
+        feature_record(spec, "content_000001", {"play_count": 4}, minutes=1),
+        feature_record(spec, "content_000002", {"play_count": 7}),
+    ]
+    create_feature_topic(topic)
+    produce(topic, [feature_record(spec, "content_000001", {"play_count": 1})])
+    process = start_materializer(topic, group_id, key_prefix, port, log)
+    processes = [process]
+    client = Redis.from_url(
+        REDIS_URL, decode_responses=True, socket_connect_timeout=3, socket_timeout=3
+    )
+    try:
+        wait_for(
+            lambda: (
+                (metric(port, COMMITTED, topic) or 0.0) >= 1
+                and metric(port, BROKERS_UP, topic) == 1.0
+            ),
+            90,
+            "the first record and a gauge of 1",
+            process,
+            log,
+        )
+
+        compose("stop", "kafka")
+        ages, brokers, ended_after = sample_outage(process, port, topic, OUTAGE_SECONDS)
+        compose("up", "-d", "--wait", "kafka")
+        wait_for_broker(120)
+
+        ended = process.poll() is not None
+        returncode = process.returncode
+        if ended:
+            port = free_port()
+            log = tmp_path / "materializer-restarted.log"
+            process = start_materializer(topic, group_id, key_prefix, port, log)
+            processes.append(process)
+
+        gauge_wait_started = time.monotonic()
+        wait_for(
+            lambda: metric(port, BROKERS_UP, topic) == 1.0,
+            60,
+            "the gauge of the brokers",
+            process,
+            log,
+        )
+        gauge_back_after = time.monotonic() - gauge_wait_started
+
+        produce_when_possible(topic, after_outage, 60)
+        wait_for(
+            lambda: (metric(port, COMMITTED, topic) or 0.0) >= 3,
+            120,
+            "the committed offset",
+            process,
+            log,
+        )
+
+        seconds_until_zero = next((i for i, value in enumerate(brokers) if value == 0.0), None)
+        last_lines = first_log.read_text().strip().splitlines()[-1:]
+        measurements = {
+            "component": "materializer",
+            "outage_seconds": OUTAGE_SECONDS,
+            "process_ended": ended,
+            "ended_after_seconds": None if ended_after is None else round(ended_after, 1),
+            "returncode": returncode,
+            "first_process_last_log_line": last_lines[0][:200] if last_lines else None,
+            "polls_sampled": len(ages),
+            "max_poll_age_seconds": round(max(ages), 1) if ages else None,
+            "brokers_up_samples": len(brokers),
+            "seconds_until_zero_brokers": seconds_until_zero,
+            "gauge_back_after_seconds": round(gauge_back_after, 1),
+            "committed_offset": metric(port, COMMITTED, topic),
+            "written": metric(port, RECORDS, topic, "written"),
+        }
+        print(json.dumps(measurements, indent=2))  # noqa: T201
+        if not ended:
+            assert seconds_until_zero is not None
+            assert seconds_until_zero < 30
+            assert all(value == 0.0 for value in brokers[seconds_until_zero:])
+            assert measurements["written"] == 3.0
+
+        store = RedisSpecStore(client, spec, key_prefix=key_prefix)
+        assert store.read("content_000001") == parse_feature_record(after_outage[0], spec)
+        assert store.read("content_000002") == parse_feature_record(after_outage[1], spec)
+    finally:
+        for running in processes:
+            stop_writer(running)
+        compose("up", "-d", "--wait", "kafka", check=False)
+        keys = list(client.scan_iter(match=f"{key_prefix}:*"))
+        if keys:
+            client.delete(*keys)
+        client.close()
+        delete_topic(topic)

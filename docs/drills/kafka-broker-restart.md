@@ -59,6 +59,31 @@ No event is lost or written twice.
 
 The drill samples `featureforge_stream_brokers_up` as well. It was 0 at every sample and returned to 1 within 0.5 s of the broker answering. The first sample came after `docker compose stop` returned, so the time until the gauge falls is not measured.
 
+## Materializer, outage of 130 seconds
+
+Test: `test_the_materializer_after_a_broker_outage_longer_than_the_poll_alert`. The materializer reads
+the feature topic of `content_play_count_1h` and writes to Redis. One record is read before the outage
+and two after it. The second record of `content_000001` has a later observation time and has to replace
+the first one.
+
+| Measure | Value |
+|---|---|
+| The materializer ended | no |
+| Samples of the poll age, largest age | 130, 1.0 s |
+| Samples of the broker gauge | 130 |
+| Time until the gauge fell to 0 | 4 s |
+| Gauge back at 1 after the broker answered | 1.5 s |
+| Committed offset, records written | 3, 3 |
+| Redis values | equal to the records after the outage |
+
+The materializer behaves like the event writer. It keeps polling, its gauge falls to 0 within seconds
+and stays there, and it connects again without a restart. No record is lost, and Redis holds the newer
+value of `content_000001`. The gauge was 0 for 126 of the 130 seconds, so this outage is only just
+longer than the 2 minutes of `StreamBrokerUnreachable`. The alert itself is proven by its rule test, not
+by this run.
+
+Run it alone with `-k materializer`, because the filter `outage` starts both outage tests.
+
 ## Run it
 
 ```bash
