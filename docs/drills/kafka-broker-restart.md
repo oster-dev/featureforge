@@ -28,10 +28,32 @@ far below the 2 minutes of `StreamCommandNotPolling`, so neither this alert nor
 
 ## What it does not show
 
-- An outage longer than a few seconds, and whether `StreamCommandNotPolling` fires during one. The
-  sampler of the poll age did not run while the restart command and the producer retry blocked.
+- An outage of several minutes or a broker that does not come back. The second drill lasts 130 s.
 - Events that arrive while the broker is down. The second batch was written after the broker answered.
 - The materializer, a broker with several nodes and a lost data volume.
+
+## Outage of 130 seconds
+
+Test: `test_the_event_writer_after_an_outage_longer_than_the_poll_alert`. The broker is stopped with
+`docker compose stop kafka` for 130 s, which is longer than the 2 minutes of `StreamCommandNotPolling`,
+and then started again.
+
+| Measure | Value |
+|---|---|
+| The event writer ended | no |
+| Samples of the poll age during the outage | 130 |
+| Largest age of the last poll | 1.0 s |
+| Committed offset after the second batch | 100 |
+| Duplicates | 0 |
+| Rows in the event table | 100 different `event_id` |
+
+### What it shows
+
+The writer keeps polling while the broker is down, so `featureforge_stream_last_poll_timestamp_seconds`
+stays fresh. `StreamCommandNotPolling` does not fire, `StreamCommandStopped` does not fire because the
+process runs, and no other alert looks at the broker. An outage of the broker raises no alert. The lag
+does not grow either, because it comes from the end offset that the consumer cached with its last fetch.
+No event is lost or written twice.
 
 ## Run it
 

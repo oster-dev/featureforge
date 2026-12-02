@@ -17,7 +17,9 @@ Prometheus and Grafana run in the Compose stack next to the feature service.
 > [!NOTE]
 > The alert rules cover the serving path and the streaming path (the Flink targets and the two
 > streaming commands). The stores export no metrics, nothing notifies anyone, and a command that was
-> never started raises nothing. See [Streaming alerts](#streaming-alerts).
+> never started raises nothing. A broker that is down raises nothing either, because the
+> commands keep polling ([drill](drills/kafka-broker-restart.md)). See
+> [Streaming alerts](#streaming-alerts).
 
 ```mermaid
 flowchart LR
