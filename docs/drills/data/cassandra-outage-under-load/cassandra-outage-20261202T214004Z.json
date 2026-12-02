@@ -1,0 +1,70 @@
+{
+  "generated_at": "2026-12-02T21:51:43.767465+00:00",
+  "setup": {
+    "backend": "cassandra",
+    "keyspace": "ff_drill",
+    "rate": 1000,
+    "entities": 20000,
+    "budget_ms": 50.0,
+    "baseline_s": 60,
+    "outage_s": 180,
+    "recovery_s": 420,
+    "recovery_limit_s": 180
+  },
+  "events_s": {
+    "store_stopped": 60.28541120805312,
+    "store_stop_returned": 65.21542670798954,
+    "store_started": 245.33463533304166
+  },
+  "stop_command_took_s": 4.930015499936417,
+  "first_backend_error_after_stop_s": 4.930018124985509,
+  "back_to_ok_after_start_s": 90.74703295901418,
+  "alert": {
+    "pending_s": 70.23741995799355,
+    "firing_s": 190.97572904196568,
+    "resolved_s": 462.6481396249728
+  },
+  "phases": {
+    "baseline": {
+      "entries": 442090.0,
+      "by_status": {
+        "backend_error": 0.0,
+        "missing": 0.0,
+        "stale": 0.0,
+        "ok": 442090.0
+      },
+      "share_backend_error": 0.0,
+      "p99_seconds": 0.0070783168316831315
+    },
+    "outage": {
+      "entries": 1740890.0,
+      "by_status": {
+        "backend_error": 1740890.0,
+        "missing": 0.0,
+        "stale": 0.0,
+        "ok": 0.0
+      },
+      "share_backend_error": 1.0,
+      "p99_seconds": 0.0008910746460746449
+    },
+    "after_recovery": {
+      "entries": 3527770.0,
+      "by_status": {
+        "backend_error": 300.0,
+        "missing": 0.0,
+        "stale": 0.0,
+        "ok": 3527470.0
+      },
+      "share_backend_error": 8.50395575675285e-05,
+      "p99_seconds": 0.007434879982854674
+    }
+  },
+  "benchmark_exit_code": 0,
+  "checks": {
+    "no_ok_or_missing_during_outage": true,
+    "backend_error_share_at_least_99_percent": true,
+    "p99_within_budget": true,
+    "alert_firing_within_60s_after_the_outage": true,
+    "back_to_ok_within_180s": true
+  }
+}

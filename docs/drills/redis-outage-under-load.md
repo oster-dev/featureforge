@@ -1,7 +1,7 @@
 # Drill: the feature service across a stop of Redis under load
 
-Date: 2026-12-02. Script: [`drill_redis_outage.py`](../../scripts/drill_redis_outage.py). Tests of its
-evaluation: [`test_drill_redis_outage.py`](../../tests/unit/test_drill_redis_outage.py). Data of both runs:
+Date: 2026-12-02. Script: [`drill_store_outage.py`](../../scripts/drill_store_outage.py) (the two runs used its first version, `drill_redis_outage.py`, which knew only Redis). Tests of its
+evaluation: [`test_drill_store_outage.py`](../../tests/unit/test_drill_store_outage.py). Data of both runs:
 [`data/redis-outage-under-load/`](data/redis-outage-under-load/).
 
 ## Setup
