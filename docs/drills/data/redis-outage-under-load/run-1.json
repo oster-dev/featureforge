@@ -1,0 +1,64 @@
+{
+  "generated_at": "2026-12-02T19:55:59.413534+00:00",
+  "setup": {
+    "rate": 1000,
+    "entities": 20000,
+    "budget_ms": 50.0,
+    "baseline_s": 60,
+    "outage_s": 180,
+    "recovery_s": 180
+  },
+  "events_s": {
+    "redis_stopped": 60.35401458304841,
+    "redis_started": 240.98419208300766
+  },
+  "first_backend_error_after_stop_s": 0.49653433298226446,
+  "back_to_ok_after_start_s": 8.267990167019889,
+  "alert": {
+    "pending_s": 70.90175399999134,
+    "firing_s": 186.6472278330475,
+    "resolved_s": 368.0992851660121
+  },
+  "phases": {
+    "baseline": {
+      "entries": 442820.0,
+      "by_status": {
+        "ok": 442820.0,
+        "stale": 0.0,
+        "backend_error": 0.0,
+        "missing": 0.0
+      },
+      "share_backend_error": 0.0,
+      "p99_seconds": 0.0024894919786096256
+    },
+    "outage": {
+      "entries": 1741020.0,
+      "by_status": {
+        "ok": 0.0,
+        "stale": 0.0,
+        "backend_error": 1741020.0,
+        "missing": 0.0
+      },
+      "share_backend_error": 1.0,
+      "p99_seconds": 0.003537761627906992
+    },
+    "after_recovery": {
+      "entries": 1510130.0,
+      "by_status": {
+        "ok": 1509760.0,
+        "stale": 0.0,
+        "backend_error": 370.0,
+        "missing": 0.0
+      },
+      "share_backend_error": 0.0002450120188328157,
+      "p99_seconds": 0.0035183878504672786
+    }
+  },
+  "checks": {
+    "no_ok_or_missing_during_outage": true,
+    "backend_error_share_at_least_99_percent": true,
+    "p99_within_budget": true,
+    "alert_firing_within_60s_after_the_outage": true,
+    "back_to_ok_within_60s": true
+  }
+}

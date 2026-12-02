@@ -287,8 +287,7 @@ setup).
   rule are in [docs/runbooks](runbooks).
 
 Alert rules cover the serving path and the streaming path, and each has a runbook. Nothing notifies
-anyone, because there is no Alertmanager. There are no recovery drills beyond a TaskManager crash and
-a stopped or slow Redis, no soak run and no table maintenance for the Iceberg tables.
+anyone, because there is no Alertmanager. There are recovery drills for a TaskManager crash, a JobManager loss, a Kafka broker restart and a stopped or slow Redis, including a stopped Redis under load. There is none for Cassandra under load or a spec upgrade, no soak run and no table maintenance for the Iceberg tables.
 
 ## 9. Known limits
 

@@ -1,0 +1,85 @@
+{
+  "generated_at": "2026-12-02T20:11:19.665530+00:00",
+  "setup": {
+    "entities": 20000,
+    "backend": "redis",
+    "redis_keys": 40001,
+    "entities_per_request": 5,
+    "features": [
+      "user_play_count_1h",
+      "user_skip_rate_24h"
+    ],
+    "access_pattern": "Zipf-like, exponent about 1",
+    "budget_ms": 50.0,
+    "warmup_s": 10.0,
+    "repeats": 1,
+    "service": "one uvicorn process, access log off"
+  },
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M4 Pro",
+    "logical_cpus": 14,
+    "memory_bytes": 25769803776,
+    "python": "3.13.9",
+    "packages": {
+      "fastapi": "0.141.1",
+      "uvicorn": "0.53.0",
+      "starlette": "1.6.0",
+      "redis": "5.3.1",
+      "pydantic": "2.13.5",
+      "numpy": "2.5.3",
+      "psutil": "7.2.2"
+    },
+    "redis_server": "7.4.12",
+    "redis_aof_enabled": true,
+    "git": {
+      "commit": "a112169cea80bf7109628a01dc5db4dd4402d2f2",
+      "dirty": true
+    }
+  },
+  "results": [
+    {
+      "target_rps": 1000,
+      "scheduled": 410000,
+      "completed": 410000,
+      "achieved_rps": 999.856834928643,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 4100000,
+      "entries_not_ok": 1868370,
+      "entry_statuses": {
+        "ok": 2231630,
+        "backend_error": 1868370
+      },
+      "entry_error_types": {
+        "ConnectionError": 1798640,
+        "TimeoutError": 130,
+        "BusyLoadingError": 69600
+      },
+      "latency_ms": {
+        "p50": 1.77333306055516,
+        "p90": 3.0407499289140105,
+        "p95": 4.986133339116348,
+        "p99": 16.59120770986196,
+        "p99.9": 74.98840374418205,
+        "max": 134.91791696287692
+      },
+      "service_ms": {
+        "p50": 1.401666086167097,
+        "p90": 2.628546115010978,
+        "p95": 4.5442520698998115,
+        "p99": 15.63189767883165,
+        "p99.9": 73.82155472704004,
+        "max": 134.67808393761516
+      },
+      "max_in_flight": 27,
+      "reconnects": 0,
+      "duration_s": 410.0,
+      "server_cpu_cores": 0.4688688232715146,
+      "client_cpu_cores": 0.1876611675449247,
+      "workers": 4,
+      "connections_per_worker": 25,
+      "repeat": 1
+    }
+  ]
+}
