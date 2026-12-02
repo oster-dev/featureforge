@@ -32,11 +32,14 @@ A `backend_error` is a timeout, a connection error or a record that fails valida
 | Pattern | Likely cause |
 |---|---|
 | Every entry is a `backend_error` | The store is down or unreachable |
+| Every entry is a `backend_error` and `redis-cli ping` answers `LOADING` | Redis restarted and loads its append-only file. Wait. It took about 7 s in the [drill](../drills/redis-outage-under-load.md) |
 | A few entries, always the same entity | A corrupt record. It fails only its own entry |
 | Bursts under high load | Timeouts at saturation, see [feature-service-slow.md](feature-service-slow.md) |
 
 `FeatureServiceRequestsFailing` fires when a feature with the policy `fail` has a `backend_error`.
 The fallback policy is part of the spec (`online.fallback`: `omit`, `default_value` or `fail`).
+
+The alert is late in both directions. In the [drill](../drills/redis-outage-under-load.md) it fired 126 s to 137 s after Redis stopped and resolved 127 s to 138 s after it was back, because the rule uses a rate window of 2 minutes.
 
 ## What to do
 
@@ -50,5 +53,5 @@ Never edit Redis by hand and never weaken the record validation to make an entry
 
 ## Evidence
 
-`tests/integration/test_feature_service_faults.py`. Known timeout bursts under load are listed in
+`tests/integration/test_feature_service_faults.py` and the drill [redis-outage-under-load.md](../drills/redis-outage-under-load.md). Known timeout bursts under load are listed in
 [STATUS.md](../../STATUS.md) under Known gaps.
