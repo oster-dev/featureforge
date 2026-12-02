@@ -82,6 +82,15 @@ groups:
       summary: A streaming command stopped polling Kafka
       description: The consumer loop of the materializer or the event writer has not polled for more than two minutes, for example because a store write hangs. A healthy loop polls every second. A command that was stopped is reported by StreamCommandStopped.
       runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-command-stalled.md
+  - alert: StreamBrokerUnreachable
+    expr: featureforge_stream_brokers_up == 0
+    for: 2m
+    labels:
+      severity: critical
+    annotations:
+      summary: A streaming command has no connection to Kafka
+      description: The consumer of the materializer or the event writer reports no broker in state UP for two minutes. The command keeps running and polling, so StreamCommandNotPolling and StreamCommandStopped stay silent, and it reads no event until the broker is back.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-broker-unreachable.md
   - alert: StreamLagNotFalling
     expr: featureforge_stream_consumer_lag_records > 5000 and deriv(featureforge_stream_consumer_lag_records[10m]) >= 0
     for: 10m

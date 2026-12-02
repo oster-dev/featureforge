@@ -7,6 +7,7 @@ metrics on --metrics-port. Without the option they export nothing and cost nothi
 from __future__ import annotations
 
 import argparse
+import json
 import time
 from collections.abc import Callable, Mapping
 from typing import Any
@@ -29,6 +30,27 @@ def add_metrics_arguments(parser: argparse.ArgumentParser) -> None:
         help="Address of the metrics server. Prometheus in Docker reaches a command on the "
         "host as host.docker.internal.",
     )
+
+
+STATISTICS_INTERVAL_MS = 5000
+_BROKER_SOURCES = ("configured", "learned")
+
+
+def count_brokers_up(statistics: str) -> int | None:
+    """Count the brokers in state UP in a statistics document of librdkafka.
+
+    The logical entries mirror a real broker and are not counted. A document that cannot
+    be read is not a count, so None.
+    """
+    try:
+        brokers = json.loads(statistics)["brokers"]
+        return sum(
+            1
+            for broker in brokers.values()
+            if broker.get("state") == "UP" and broker.get("source", "configured") in _BROKER_SOURCES
+        )
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return None
 
 
 class StreamMetrics:
@@ -93,6 +115,13 @@ class StreamMetrics:
             labels,
             registry=registry,
         )
+        self._brokers_up = Gauge(
+            "featureforge_stream_brokers_up",
+            "Brokers in state UP. Zero means the consumer has no connection to Kafka.",
+            labels,
+            registry=registry,
+        )
+        self._brokers_up.labels(component, topic).set(0)
 
     @classmethod
     def disabled(cls) -> StreamMetrics:
@@ -112,6 +141,21 @@ class StreamMetrics:
         registry = CollectorRegistry()
         start_server(port, getattr(arguments, "metrics_host", "127.0.0.1"), registry)
         return cls(component, topic, registry)
+
+    def broker_statistics(self, statistics: str) -> None:
+        """Callback of the consumer for its statistics. The consumer calls it from poll()."""
+        brokers_up = count_brokers_up(statistics)
+        if self.enabled and brokers_up is not None:
+            self._brokers_up.labels(self.component, self.topic).set(brokers_up)
+
+    def consumer_settings(self) -> dict[str, Any]:
+        """Settings that make a consumer report its broker states to this object."""
+        if not self.enabled:
+            return {}
+        return {
+            "statistics.interval.ms": STATISTICS_INTERVAL_MS,
+            "stats_cb": self.broker_statistics,
+        }
 
     def polled(self) -> None:
         """Note a poll of the consumer loop, whether or not it returned a record."""

@@ -155,6 +155,7 @@ def write_events(arguments: argparse.Namespace) -> Counter[str]:
             "enable.auto.commit": False,
             "auto.offset.reset": "earliest",
             "allow.auto.create.topics": False,
+            **metrics.consumer_settings(),
         }
     )
 

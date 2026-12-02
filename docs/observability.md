@@ -17,9 +17,8 @@ Prometheus and Grafana run in the Compose stack next to the feature service.
 > [!NOTE]
 > The alert rules cover the serving path and the streaming path (the Flink targets and the two
 > streaming commands). The stores export no metrics, nothing notifies anyone, and a command that was
-> never started raises nothing. A broker that is down raises nothing either, because the
-> commands keep polling ([drill](drills/kafka-broker-restart.md)). See
-> [Streaming alerts](#streaming-alerts).
+> never started raises nothing. A broker that is down is reported by `StreamBrokerUnreachable`.
+> See [Streaming alerts](#streaming-alerts).
 
 ```mermaid
 flowchart LR
@@ -90,6 +89,7 @@ not a delay of the pipeline. The server listens on 127.0.0.1 unless `--metrics-h
 |---|---|---|---|
 | `FlinkTargetDown` | critical | the JobManager or the TaskManager cannot be scraped for 2 minutes | [flink-target-down](runbooks/flink-target-down.md) |
 | `StreamCommandNotPolling` | critical | a command has not polled Kafka for more than 2 minutes | [stream-command-stalled](runbooks/stream-command-stalled.md) |
+| `StreamBrokerUnreachable` | critical | a command reports no Kafka broker in state UP for 2 minutes | [stream-broker-unreachable](runbooks/stream-broker-unreachable.md) |
 | `StreamCommandStopped` | critical | a command could be scraped within the last day and cannot be scraped for 2 minutes | [stream-process-stopped](runbooks/stream-process-stopped.md) |
 | `StreamLagNotFalling` | warning | the lag is above 5,000 records and has not fallen for 10 minutes | [stream-command-stalled](runbooks/stream-command-stalled.md) |
 | `StreamRecordsRejected` | warning | the event writer rejects records for 10 minutes | [stream-records-rejected](runbooks/stream-records-rejected.md) |

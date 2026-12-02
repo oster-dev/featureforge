@@ -46,14 +46,18 @@ and then started again.
 | Committed offset after the second batch | 100 |
 | Duplicates | 0 |
 | Rows in the event table | 100 different `event_id` |
+| Samples of the broker gauge | 130, all 0 |
+| Gauge back at 1 after the broker answered | 0.5 s |
 
 ### What it shows
 
 The writer keeps polling while the broker is down, so `featureforge_stream_last_poll_timestamp_seconds`
 stays fresh. `StreamCommandNotPolling` does not fire, `StreamCommandStopped` does not fire because the
-process runs, and no other alert looks at the broker. An outage of the broker raises no alert. The lag
+process runs, and no other alert looked at the broker. That was a gap, and `StreamBrokerUnreachable` closes it. The lag
 does not grow either, because it comes from the end offset that the consumer cached with its last fetch.
 No event is lost or written twice.
+
+The drill samples `featureforge_stream_brokers_up` as well. It was 0 at every sample and returned to 1 within 0.5 s of the broker answering. The first sample came after `docker compose stop` returned, so the time until the gauge falls is not measured.
 
 ## Run it
 

@@ -164,6 +164,7 @@ def materialize(arguments: argparse.Namespace, spec: FeatureSpec) -> Counter:
                 "enable.auto.commit": False,
                 "auto.offset.reset": "earliest",
                 "allow.auto.create.topics": False,
+                **metrics.consumer_settings(),
             }
         )
 
