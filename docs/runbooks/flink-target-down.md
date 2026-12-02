@@ -34,8 +34,35 @@ loaded. Check `metrics.reporters: prom` in `FLINK_PROPERTIES` of both services i
    `docker compose up -d jobmanager taskmanager`.
 2. If the reporter is not loaded, restore the properties and run
    `docker compose up -d --build jobmanager taskmanager`.
-3. After the restart, check `curl -s http://127.0.0.1:8081/jobs/overview`. Submit the job again if
-   it did not recover from its checkpoint.
+3. After a restart of the TaskManager, check `curl -s http://127.0.0.1:8081/jobs/overview`. The
+   job resumes on its own from its checkpoint. After a restart of the JobManager nothing runs,
+   because the stack has no HA service. Submit the job again from its checkpoint, see below.
+
+## After the loss of the JobManager
+
+The checkpoints of the job are on the volume `flink-savepoints`, so they survive the JobManager. The
+job does not continue on its own. Find the newest finished checkpoint, which has a `_metadata` file:
+
+```bash
+docker compose exec -T jobmanager sh -c 'ls -t $(find /opt/flink/savepoints/checkpoints -name _metadata) | head -5'
+```
+
+The directory above `chk-N` is the ID of the lost job. If several jobs ran, take the one of the job
+that was lost. Then submit the job again with the command that started it and add the path of the
+checkpoint after `run`:
+
+```bash
+docker compose exec -T jobmanager /opt/flink/bin/flink run --detached -s file:/opt/flink/savepoints/checkpoints/<job-id>/chk-<n> ...
+```
+
+Check that the new job restored it:
+
+```bash
+curl -s http://127.0.0.1:8081/jobs/<new-job-id>/checkpoints | grep -o '"restored":[^}]*'
+```
+
+A job that is submitted without `-s` starts with empty state. It counts events again and forgets
+which events it has seen. The drill [jobmanager-loss.md](../drills/jobmanager-loss.md) shows this path.
 
 ## What not to do
 

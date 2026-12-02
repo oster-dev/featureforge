@@ -209,12 +209,14 @@ def submit(
     input_topic: str,
     feature_topic: str,
     late_topic: str,
+    restore_from: str | None = None,
 ) -> str:
     """Submit the generic job with the cluster restart strategy (no --no-restart)."""
     completed = run_flink(
         [
             "run",
             "--detached",
+            *(["-s", restore_from] if restore_from is not None else []),
             "--parallelism",
             "1",
             "--python",
@@ -350,6 +352,166 @@ def test_generic_job_recovers_from_taskmanager_crash_with_checkpoint_state():
                 feature_consumer.close()
             if late_consumer is not None:
                 late_consumer.close()
+            with contextlib.suppress(Exception):
+                for future in admin.delete_topics(topics, operation_timeout=15).values():
+                    future.result(timeout=30)
+
+
+CHECKPOINT_ROOT = "/opt/flink/savepoints/checkpoints"
+
+
+def test_generic_job_is_resubmitted_from_a_retained_checkpoint_after_the_jobmanager_is_lost():
+    run_id = uuid4().hex
+    input_topic = f"featureforge-stream.integration.jobmanager-loss.input.{run_id}"
+    feature_topic = f"featureforge-stream.integration.jobmanager-loss.features.{run_id}"
+    late_topic = f"featureforge-stream.integration.jobmanager-loss.late.{run_id}"
+    topics = [input_topic, feature_topic, late_topic]
+
+    user_id = f"jobmanager_user_{run_id}"
+    progress_user = f"progress_user_{run_id}"
+    noon = "2026-01-01T12:00:00Z"
+
+    admin = AdminClient({"bootstrap.servers": BOOTSTRAP_SERVERS})
+    feature_consumer = None
+    late_consumer = None
+    running_jobs: list[str] = []
+    job_ids: list[str] = []
+
+    try:
+        futures = admin.create_topics(
+            [
+                NewTopic(
+                    topic,
+                    num_partitions=1,
+                    replication_factor=1,
+                    config={"message.timestamp.type": "LogAppendTime"},
+                )
+                for topic in topics
+            ],
+            request_timeout=15,
+            operation_timeout=15,
+        )
+        for future in futures.values():
+            future.result(timeout=30)
+
+        feature_consumer = make_consumer(feature_topic)
+        late_consumer = make_consumer(late_topic)
+
+        wait_for_free_slot()
+        job_id = submit(
+            run_id=run_id,
+            input_topic=input_topic,
+            feature_topic=feature_topic,
+            late_topic=late_topic,
+        )
+        running_jobs.append(job_id)
+        job_ids.append(job_id)
+        wait_for_job_running(job_id)
+
+        original = make_event(user_id, 11, 30)
+        publish(input_topic, [original, make_event(progress_user, 12, 11)])
+        before = wait_for_record(
+            feature_consumer,
+            lambda record: is_window(record, user_id=user_id, observation_time=noon),
+            description="noon window before the loss of the JobManager",
+        )
+        assert before["play_count"] == 1, before
+
+        triggered = checkpoint_info(job_id)["counts"]["total"]
+        covering_checkpoint = wait_for_checkpoint_after(job_id, triggered)
+        completed = checkpoint_info(job_id)["latest"]["completed"]
+        retained = completed["external_path"]
+        assert completed["id"] >= covering_checkpoint, completed
+        assert job_id in retained and CHECKPOINT_ROOT in retained, retained
+
+        killed_at = time.monotonic()
+        compose("kill", "jobmanager")
+
+        correction = make_event(user_id, 11, 30)
+        assert correction.event_id != original.event_id
+        publish(
+            input_topic,
+            [redelivered(original), correction, make_event(progress_user, 12, 11)],
+        )
+
+        compose("up", "-d", "--wait", "jobmanager")
+        wait_for_free_slot()
+        overview = flink_api("jobs/overview")["jobs"]
+        assert not any(job["state"] == "RUNNING" for job in overview), (
+            f"Without a HA service the job must not continue on its own: {overview}"
+        )
+
+        running_jobs.clear()
+        resubmitted = submit(
+            run_id=run_id,
+            input_topic=input_topic,
+            feature_topic=feature_topic,
+            late_topic=late_topic,
+            restore_from=retained,
+        )
+        running_jobs.append(resubmitted)
+        job_ids.append(resubmitted)
+
+        restored = wait_for_restore(resubmitted)
+        assert restored["id"] >= covering_checkpoint, (
+            f"Restored checkpoint {restored['id']} is older than the checkpoint "
+            f"{covering_checkpoint} that holds the state: {restored}"
+        )
+        wait_for_job_running(resubmitted)
+        running_after = time.monotonic() - killed_at
+
+        after = wait_for_record(
+            feature_consumer,
+            lambda record: is_window(
+                record, user_id=user_id, observation_time=noon, minimum_count=2
+            ),
+            description="noon window with a count of at least 2 after the resubmission",
+        )
+        assert after["play_count"] == 2, (
+            "Expected 2 (original once, correction once). 3 means the dedupe state "
+            f"was lost. Got: {after}"
+        )
+
+        low, high = late_consumer.get_watermark_offsets(
+            TopicPartition(late_topic, 0), timeout=10, cached=False
+        )
+        assert low == high, f"Unexpected late events: offsets {low}..{high}"
+
+        print(  # noqa: T201
+            json.dumps(
+                {
+                    "retained_checkpoint": retained,
+                    "checkpoint_id": completed["id"],
+                    "restored_checkpoint_id": restored["id"],
+                    "restored_is_savepoint": restored.get("is_savepoint"),
+                    "job_running_again_after_seconds": round(running_after, 1),
+                    "noon_play_count_after": after["play_count"],
+                },
+                indent=2,
+            )
+        )
+    finally:
+        try:
+            compose("up", "-d", "--wait", "jobmanager", check=False)
+            compose("up", "-d", "taskmanager", check=False)
+            for running in running_jobs:
+                run_flink(["cancel", running])
+                wait_for_job_terminal(running)
+        finally:
+            if feature_consumer is not None:
+                feature_consumer.close()
+            if late_consumer is not None:
+                late_consumer.close()
+            for finished in job_ids:
+                compose(
+                    "exec",
+                    "-T",
+                    "jobmanager",
+                    "rm",
+                    "-rf",
+                    f"{CHECKPOINT_ROOT}/{finished}",
+                    check=False,
+                )
             with contextlib.suppress(Exception):
                 for future in admin.delete_topics(topics, operation_timeout=15).values():
                     future.result(timeout=30)
