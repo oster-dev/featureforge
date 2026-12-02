@@ -227,3 +227,109 @@ def test_the_event_writer_catches_up_after_a_broker_restart(tmp_path):
     rows = EventLog(open_local_catalog(tmp_path)).table.scan().to_arrow().to_pylist()
     ids = [row["event_id"] for row in rows]
     assert len(ids) == len(set(ids)) == 2 * BATCH
+
+
+OUTAGE_SECONDS = 130
+
+
+def compose(*arguments: str, check: bool = True) -> None:
+    subprocess.run(  # noqa: S603
+        ["docker", "compose", *arguments],  # noqa: S607
+        cwd=ROOT,
+        check=check,
+        timeout=180,
+    )
+
+
+def wait_for_broker(timeout: float) -> None:
+    deadline = time.monotonic() + timeout
+    while not broker_answers():
+        assert time.monotonic() < deadline, "the broker does not answer"
+        time.sleep(1)
+
+
+def sample_outage(writer, port: int, topic: str, seconds: float):
+    ages: list[float] = []
+    started = time.monotonic()
+    while time.monotonic() - started < seconds:
+        if writer.poll() is not None:
+            return ages, time.monotonic() - started
+        stamp = metric(port, LAST_POLL, topic)
+        if stamp:
+            ages.append(time.time() - stamp)
+        time.sleep(1)
+    return ages, None
+
+
+def stop_writer(writer) -> None:
+    if writer.poll() is None:
+        writer.terminate()
+        try:
+            writer.wait(30)
+        except subprocess.TimeoutExpired:
+            writer.kill()
+
+
+def test_the_event_writer_after_an_outage_longer_than_the_poll_alert(tmp_path):
+    run_id = uuid4().hex
+    topic = f"events.drill-broker-outage.{run_id}"
+    group_id = f"drill-{run_id}"
+    first_log = tmp_path / "writer.log"
+    port = free_port()
+    create_topic(topic)
+    produce(topic, [payload(n) for n in range(1, BATCH + 1)])
+    writer = start_writer(topic, group_id, tmp_path, port, first_log)
+    writers = [writer]
+    log = first_log
+    try:
+        wait_for(
+            lambda: (metric(port, COMMITTED, topic) or 0.0) >= BATCH,
+            90,
+            "the first batch",
+            writer,
+            log,
+        )
+
+        compose("stop", "kafka")
+        ages, ended_after = sample_outage(writer, port, topic, OUTAGE_SECONDS)
+        compose("up", "-d", "--wait", "kafka")
+        wait_for_broker(120)
+
+        ended = writer.poll() is not None
+        returncode = writer.returncode
+        if ended:
+            port = free_port()
+            log = tmp_path / "writer-restarted.log"
+            writer = start_writer(topic, group_id, tmp_path, port, log)
+            writers.append(writer)
+
+        produce_when_possible(topic, [payload(n) for n in range(BATCH + 1, 2 * BATCH + 1)], 60)
+        wait_for(
+            lambda: (metric(port, COMMITTED, topic) or 0.0) >= 2 * BATCH,
+            120,
+            "the committed offset",
+            writer,
+            log,
+        )
+        last_lines = first_log.read_text().strip().splitlines()[-1:]
+        measurements = {
+            "outage_seconds": OUTAGE_SECONDS,
+            "writer_ended": ended,
+            "writer_ended_after_seconds": None if ended_after is None else round(ended_after, 1),
+            "returncode": returncode,
+            "first_writer_last_log_line": last_lines[0][:200] if last_lines else None,
+            "polls_sampled": len(ages),
+            "max_poll_age_seconds": round(max(ages), 1) if ages else None,
+            "committed_offset": metric(port, COMMITTED, topic),
+            "duplicate": metric(port, RECORDS, topic, "duplicate") or 0.0,
+        }
+        print(json.dumps(measurements, indent=2))  # noqa: T201
+    finally:
+        for process in writers:
+            stop_writer(process)
+        compose("up", "-d", "--wait", "kafka", check=False)
+        delete_topic(topic)
+
+    rows = EventLog(open_local_catalog(tmp_path)).table.scan().to_arrow().to_pylist()
+    ids = [row["event_id"] for row in rows]
+    assert len(ids) == len(set(ids)) == 2 * BATCH
