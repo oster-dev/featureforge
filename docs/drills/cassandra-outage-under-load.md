@@ -17,10 +17,10 @@ container again and keeps the load on for 420 s or 480 s more.
 
 The limit for the time until the entries are `ok` again, 180 s, was set before the first run from the health
 check of the container (60 s start period, then up to 18 tries every 10 s). It is not a service level objective.
-`open_session` sets no reconnection policy, so the driver uses its documented default: exponential delays from
+During these five runs `open_session` set no reconnection policy, so the driver used its documented default: exponential delays from
 1 s up to 600 s, each with a random share of up to 15 percent.
 
-## Result
+## Result before the fix
 
 | Measure | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 |
 |---|---|---|---|---|---|
@@ -59,14 +59,40 @@ This is an explanation that fits five runs and not a proof, because the driver w
 The alert fired 131 s to 141 s after the stop. It resolved 118 s to 132 s after the entries were `ok` again, so after
 a long outage it stays up for minutes after the store is back, 176 s to 389 s after the start.
 
+## After the fix
+
+`open_session` now passes `ExponentialReconnectionPolicy(1.0, 5.0, max_attempts=None)`: a delay of 1 s, doubling up to 5 s, and no end. The default of the driver stops after 64 attempts, so a fixed delay with that default would have been worse. The four runs below use the same drill with `--recovery 240 --recovery-limit 30`. The limit and the expectation of 12 s to 25 s (Cassandra ready after about 10 s plus at most one delay of 5 s) were written down before the runs. Data: [`data/cassandra-reconnect-fix/`](data/cassandra-reconnect-fix/), time stamps 20261202T224347Z (run A), 20261202T225406Z (run B), 20261202T230428Z (run C) and 20261202T232047Z (run D).
+
+| Measure | Run A | Run B | Run C | Run D |
+|---|---|---|---|---|
+| Outage | 280 s | 280 s | 180 s | 280 s |
+| Entries during the outage | 2,746,300 | 2,747,010 | 1,741,000 | 2,746,480 |
+| Of them `backend_error` | 100 % | 100 % | 100 % | 100 % |
+| `ok` or `missing` during the outage | 0 | 0 | 0 | 0 |
+| p99 inside the service, before the outage | 6.4 ms | 7.7 ms | 8.3 ms | 7.4 ms |
+| p99 inside the service, during the outage | 0.9 ms | 0.9 ms | 0.9 ms | 0.9 ms |
+| p99 inside the service, after the recovery | 6.8 ms | 7.6 ms | 6.7 ms | 7.8 ms |
+| Entries `ok` again, after the start | 16.4 s | 17.3 s | 18.4 s | 17.4 s |
+| Limit of 30 s | met | met | met | met |
+| Alert firing, after the stop | 130.7 s | 140.8 s | 135.9 s | 130.9 s |
+| Alert resolved, after the start | 147.1 s | 137.1 s | 146.9 s | 142.1 s |
+| `backend_error` before the outage | 0 | 0 | 80 | 0 |
+| `backend_error` after the recovery | 600 | 130 | 0 | 0 |
+| `missing` after the recovery | 877,278 | 0 | 0 | 0 |
+
+The entries were `ok` again 16 s to 18 s after the start, inside the expectation, and for an outage of 180 s as well as 280 s. Before the fix it took 55 s to 91 s and 221 s to 257 s. The same time for both outage lengths is what a capped delay predicts and a growing delay does not, so the explanation survived a prediction that could have failed. The alert behaves as before: it fires 131 s to 141 s after the stop and resolves 137 s to 147 s after the start, because of the rate window of 2 minutes.
+
+Run A has a flaw of the benchmark and not of the service. The seed marker lived 300 s less than the shortest `online.ttl` of the specs (2 h), but the run lasted 610 s. The rows of the 2 h feature expired 439 s into the run, and half of the entries turned `missing` from then on (877,278 entries, 175 s). The recovery time of run A was measured at about 362 s, before the expiry, and is valid. Its phase after the recovery is not. The benchmark now reuses a seed only if it outlives warm-up, all repeats and a reserve of 300 s, and run D repeated run A with the same parameters.
+
 ## What it does not show
 
-- A fix. The report shows the state before it, and the recovery after 280 s misses the limit of 180 s in both runs.
+- That the default policy is the cause. The four runs after the change fit it, but the driver was not instrumented.
+
 - An outage longer than 280 s. The delay between attempts grows up to 10 minutes.
 - Whether a restart of the service shortens the recovery. That was not drilled.
 - Several nodes, replication, a crashed Cassandra (the stop is a clean shutdown) and other consistency levels.
 - The cause of the late errors. Three of five runs had 30 to 300 entries with `OperationTimedOut`, 24 s to 325 s
   after the recovery and without a fixed offset. They have the type of the known timeout bursts under load (see
-  [STATUS.md](../../STATUS.md)). No run without an outage was made to compare.
+  [STATUS.md](../../STATUS.md)). After the fix, one run had 80 entries of this type in its baseline, before any outage, so they do not depend on an outage or a recovery. Their cause is not known.
 - Numbers for a service level objective. Five runs on one laptop (Apple M4 Pro) are not a basis for it. The p99
   before the outage varied between 5.8 ms and 14.5 ms, and the cause of the 14.5 ms in run 1 was not examined.

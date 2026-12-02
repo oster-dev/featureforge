@@ -33,7 +33,7 @@ A `backend_error` is a timeout, a connection error or a record that fails valida
 |---|---|
 | Every entry is a `backend_error` | The store is down or unreachable |
 | Every entry is a `backend_error` and `redis-cli ping` answers `LOADING` | Redis restarted and loads its append-only file. Wait. It took about 7 s in the [drill](../drills/redis-outage-under-load.md) |
-| Every entry is a `backend_error` with `error_type` `NoHostAvailable` and Cassandra answers again | The driver of the service reconnects with growing delays. In the [drill](../drills/cassandra-outage-under-load.md) the entries were `ok` again 55 s to 91 s after an outage of 180 s and 221 s to 257 s after an outage of 280 s. Wait. A restart of the service was not drilled |
+| Every entry is a `backend_error` with `error_type` `NoHostAvailable` and Cassandra answers again | The driver of the service retries every 1 s to 5 s. In the [drill](../drills/cassandra-outage-under-load.md) the entries were `ok` again 16 s to 18 s after Cassandra had started, after outages of 180 s and 280 s. Wait about 20 s. A restart of the service was not drilled |
 | A few entries, always the same entity | A corrupt record. It fails only its own entry |
 | Bursts under high load | Timeouts at saturation, see [feature-service-slow.md](feature-service-slow.md) |
 
