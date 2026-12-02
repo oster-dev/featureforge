@@ -1,14 +1,16 @@
 #!/usr/bin/env python
-"""Drill: a stopped Redis under constant load on the feature service (ADR-016).
+"""Drill: a stopped online store under constant load on the feature service (ADR-016).
 
-    python scripts/drill_redis_outage.py --dry-run
-    python scripts/drill_redis_outage.py
+    python scripts/drill_store_outage.py --dry-run
+    python scripts/drill_store_outage.py
+    python scripts/drill_store_outage.py --backend cassandra --recovery 420
 
-The script starts scripts/benchmark_feature_serving.py (its own service on port 18080 and Redis
-database 1), keeps a constant rate on it, stops the Redis container and starts it again. It reads
-the metrics of the service once per second and asks Prometheus for the state of the alert
+The script starts scripts/benchmark_feature_serving.py (its own service on port 18080), keeps a
+constant rate on it, stops the container of the store and starts it again. It reads the metrics of
+the service once per second and asks Prometheus for the state of the alert
 FeatureServiceBackendErrors. The report goes to output/drills/. Run it alone: it stops the shared
-Redis and with it the feature service in Compose.
+store and with it the feature service in Compose. With Cassandra it uses its own keyspace, so the
+data of the record runs stays.
 """
 
 from __future__ import annotations
@@ -33,6 +35,9 @@ PROMETHEUS = "http://127.0.0.1:9090"
 ALERT = "FeatureServiceBackendErrors"
 WARMUP = 10
 GRACE = 5
+STOP_ALLOWANCE = 30
+PROFILE_ARGUMENTS = {"redis": [], "cassandra": ["--profile", "cassandra"]}
+RECOVERY_LIMIT = {"redis": 60, "cassandra": 180}
 
 SAMPLE = re.compile(
     r"^(?P<name>[A-Za-z_:][A-Za-z0-9_:]*)(?:\{(?P<labels>[^}]*)\})?\s+(?P<value>\S+)"
@@ -73,9 +78,13 @@ def alert_state() -> str:
     return "firing" if "firing" in states else "pending" if "pending" in states else "inactive"
 
 
-def compose(*arguments: str, check: bool = True) -> None:
+def compose(backend: str, *arguments: str, check: bool = True) -> None:
     subprocess.run(
-        ["docker", "compose", *arguments], cwd=ROOT, check=check, capture_output=True, text=True
+        ["docker", "compose", *PROFILE_ARGUMENTS[backend], *arguments],
+        cwd=ROOT,
+        check=check,
+        capture_output=True,
+        text=True,
     )
 
 
@@ -168,15 +177,23 @@ def wait_for_load(process: subprocess.Popen[bytes], timeout: float = 240.0) -> f
     raise RuntimeError("the load did not start")
 
 
-def preflight() -> None:
+def preflight(backend: str) -> None:
     running = subprocess.run(
-        ["docker", "compose", "ps", "--services", "--status", "running"],
+        [
+            "docker",
+            "compose",
+            *PROFILE_ARGUMENTS[backend],
+            "ps",
+            "--services",
+            "--status",
+            "running",
+        ],
         cwd=ROOT,
         check=True,
         capture_output=True,
         text=True,
     ).stdout.split()
-    missing = {"redis", "prometheus"} - set(running)
+    missing = {"prometheus", backend} - set(running)
     if missing:
         raise SystemExit(f"Start these Compose services first: {', '.join(sorted(missing))}")
     try:
@@ -188,11 +205,19 @@ def preflight() -> None:
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--backend", choices=("redis", "cassandra"), default="redis")
+    parser.add_argument("--keyspace", default="ff_drill", help="Cassandra only")
     parser.add_argument("--rate", type=int, default=1000)
     parser.add_argument("--entities", type=int, default=20_000)
     parser.add_argument("--baseline", type=int, default=60)
     parser.add_argument("--outage", type=int, default=180)
     parser.add_argument("--recovery", type=int, default=180)
+    parser.add_argument(
+        "--recovery-limit",
+        type=int,
+        default=None,
+        help="seconds until the entries are ok again, default 60 for Redis and 180 for Cassandra",
+    )
     parser.add_argument("--budget-ms", type=float, default=50.0)
     parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args(argv)
@@ -200,19 +225,24 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    store = args.backend
+    limit = args.recovery_limit if args.recovery_limit is not None else RECOVERY_LIMIT[store]
     total = args.baseline + args.outage + args.recovery
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    benchmark_report = OUTPUT_DIR / f"redis-outage-{stamp}-benchmark.json"
+    prefix = f"{store}-outage-{stamp}"
+    benchmark_report = OUTPUT_DIR / f"{prefix}-benchmark.json"
     command = [
         sys.executable,
         str(BENCHMARK),
+        "--backend",
+        store,
         "--entities",
         str(args.entities),
         "--rates",
         str(args.rate),
         "--duration",
-        str(total - WARMUP),
+        str(total - WARMUP + STOP_ALLOWANCE),
         "--repeats",
         "1",
         "--warmup",
@@ -222,13 +252,16 @@ def main(argv: list[str] | None = None) -> int:
         "--output",
         str(benchmark_report),
     ]
+    if store == "cassandra":
+        command += ["--cassandra-keyspace", args.keyspace]
     print(
-        f"Plan: {args.baseline} s load, Redis stopped for {args.outage} s, {args.recovery} s after."
+        f"Plan: {args.baseline} s load, {store} stopped for {args.outage} s, "
+        f"{args.recovery} s after, back to ok within {limit} s."
     )
     print("Benchmark:", " ".join(command))
     if args.dry_run:
         return 0
-    preflight()
+    preflight(store)
 
     timeline: Timeline = []
     alerts: list[tuple[float, str]] = []
@@ -239,16 +272,17 @@ def main(argv: list[str] | None = None) -> int:
         last_alert = -10.0
         while process.poll() is None:
             now = time.monotonic() - t0
-            if "redis_stopped" not in events and now >= args.baseline:
-                events["redis_stopped"] = now
-                compose("stop", "redis")
-            if (
-                "redis_stopped" in events
-                and "redis_started" not in events
-                and (now >= args.baseline + args.outage)
+            if "store_stopped" not in events and now >= args.baseline:
+                events["store_stopped"] = now
+                compose(store, "stop", "-t", "60", store)
+                events["store_stop_returned"] = time.monotonic() - t0
+            elif (
+                "store_stop_returned" in events
+                and "store_started" not in events
+                and now >= events["store_stop_returned"] + args.outage
             ):
-                events["redis_started"] = now
-                compose("start", "redis")
+                events["store_started"] = now
+                compose(store, "start", store)
             now = time.monotonic() - t0
             try:
                 timeline.append((now, scrape()))
@@ -262,17 +296,20 @@ def main(argv: list[str] | None = None) -> int:
         if process.poll() is None:
             process.terminate()
             process.wait(timeout=30)
-        compose("start", "redis", check=False)
-    if "redis_stopped" not in events or "redis_started" not in events or len(timeline) < 10:
+        compose(store, "start", store, check=False)
+    if "store_stopped" not in events or "store_started" not in events or len(timeline) < 10:
         print("The drill did not run through. See the benchmark output.", file=sys.stderr)
         return 1
 
-    stopped, started = events["redis_stopped"], events["redis_started"]
+    stopped = events["store_stopped"]
+    returned = events["store_stop_returned"]
+    started = events["store_started"]
     end = timeline[-1][0]
-    baseline = window(timeline, WARMUP + GRACE, stopped - 1)
-    outage = window(timeline, stopped + GRACE, started - 1)
-    after = window(timeline, started + 30, end)
     recovered = recovery_time(timeline, started)
+    baseline = window(timeline, WARMUP + GRACE, stopped - 1)
+    outage = window(timeline, returned + GRACE, started - 1)
+    after_begin = started + max(30.0, (recovered or 0.0) + 5.0)
+    after = window(timeline, after_begin, end)
     first_error = first_error_after(timeline, stopped)
     pending = first_state(alerts, "pending", stopped)
     firing = first_state(alerts, "firing", stopped)
@@ -288,35 +325,38 @@ def main(argv: list[str] | None = None) -> int:
         "backend_error_share_at_least_99_percent": share is not None and share >= 0.99,
         "p99_within_budget": p99 is not None and p99 <= args.budget_ms / 1000,
         "alert_firing_within_60s_after_the_outage": firing is not None and firing <= started + 60,
-        "back_to_ok_within_60s": recovered is not None and recovered <= 60,
+        f"back_to_ok_within_{limit}s": recovered is not None and recovered <= limit,
     }
     report = {
         "generated_at": datetime.now(UTC).isoformat(),
         "setup": {
+            "backend": store,
+            "keyspace": args.keyspace if store == "cassandra" else None,
             "rate": args.rate,
             "entities": args.entities,
             "budget_ms": args.budget_ms,
             "baseline_s": args.baseline,
             "outage_s": args.outage,
             "recovery_s": args.recovery,
+            "recovery_limit_s": limit,
         },
         "events_s": events,
+        "stop_command_took_s": returned - stopped,
         "first_backend_error_after_stop_s": first_error,
         "back_to_ok_after_start_s": recovered,
         "alert": {"pending_s": pending, "firing_s": firing, "resolved_s": resolved},
         "phases": {"baseline": baseline, "outage": outage, "after_recovery": after},
+        "benchmark_exit_code": process.returncode,
         "checks": checks,
     }
-    (OUTPUT_DIR / f"redis-outage-{stamp}.json").write_text(json.dumps(report, indent=2))
-    with (OUTPUT_DIR / f"redis-outage-{stamp}.csv").open("w", newline="") as handle:
+    (OUTPUT_DIR / f"{prefix}.json").write_text(json.dumps(report, indent=2))
+    with (OUTPUT_DIR / f"{prefix}.csv").open("w", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(["t_s", "ok", "missing", "stale", "backend_error"])
         for (_, left), (t, right) in zip(timeline, timeline[1:], strict=False):
             counts = delta(left, right)
-            writer.writerow(
-                [round(t, 1)]
-                + [counts.get(k, 0.0) for k in ("ok", "missing", "stale", "backend_error")]
-            )
+            row = [counts.get(k, 0.0) for k in ("ok", "missing", "stale", "backend_error")]
+            writer.writerow([round(t, 1), *row])
     print(json.dumps(report, indent=2))
     return 0 if all(checks.values()) else 1
 

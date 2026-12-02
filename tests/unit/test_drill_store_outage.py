@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "drill_redis_outage.py"
-_spec = importlib.util.spec_from_file_location("drill_redis_outage", SCRIPT)
+SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "drill_store_outage.py"
+_spec = importlib.util.spec_from_file_location("drill_store_outage", SCRIPT)
 assert _spec is not None and _spec.loader is not None
 drill = importlib.util.module_from_spec(_spec)
-sys.modules["drill_redis_outage"] = drill
+sys.modules["drill_store_outage"] = drill
 _spec.loader.exec_module(drill)
 
 INF = float("inf")
@@ -102,3 +102,28 @@ def test_first_state_finds_the_next_matching_state():
     assert drill.first_state(alerts, "firing", 11) == 15
     assert drill.first_state(alerts, "pending", 6) is None
     assert drill.first_state(alerts, "inactive", 10) == 20
+
+
+def test_compose_adds_the_profile_for_cassandra_only(monkeypatch):
+    calls = []
+    monkeypatch.setattr(drill.subprocess, "run", lambda command, **kwargs: calls.append(command))
+    drill.compose("cassandra", "stop", "cassandra")
+    drill.compose("redis", "stop", "redis")
+    assert calls == [
+        ["docker", "compose", "--profile", "cassandra", "stop", "cassandra"],
+        ["docker", "compose", "stop", "redis"],
+    ]
+
+
+def test_the_recovery_limit_defaults_follow_the_backend():
+    assert drill.RECOVERY_LIMIT == {"redis": 60, "cassandra": 180}
+    args = drill.parse_args([])
+    assert (args.backend, args.recovery_limit, args.keyspace) == ("redis", None, "ff_drill")
+
+
+def test_the_dry_run_names_the_keyspace_for_cassandra_only(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(drill, "OUTPUT_DIR", tmp_path)
+    assert drill.main(["--backend", "cassandra", "--dry-run"]) == 0
+    assert "--cassandra-keyspace ff_drill" in capsys.readouterr().out
+    assert drill.main(["--dry-run"]) == 0
+    assert "--cassandra-keyspace" not in capsys.readouterr().out
