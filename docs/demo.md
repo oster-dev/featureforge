@@ -164,6 +164,7 @@ against the reference result.
 | Replay and duplicates do not change results | `test_user_play_count_replay_idempotency.py` |
 | A job resumed from a savepoint keeps its dedupe and window state | `test_generic_job_recovery.py` |
 | A job recovers from a TaskManager crash with its dedupe and window state | `test_generic_job_checkpoint_recovery.py` |
+| A job is submitted again from a retained checkpoint after the JobManager is lost, with its dedupe and window state | `test_generic_job_checkpoint_recovery.py` |
 | The dedupe state expires after its TTL (shortened TTL, play-count spec) | `test_generic_job_dedupe_ttl.py` |
 | Exact window boundaries are respected | `test_user_skip_rate_job.py` |
 | Stale and conflicting online writes are rejected | `test_redis_skip_rate_store.py` |
@@ -189,7 +190,7 @@ request.
 
 ### What this demo does not prove
 
-- JobManager failure is not covered, and dedupe expiry is shown only with a
+- Automatic recovery from a JobManager failure is not covered, and dedupe expiry is shown only with a
   shortened TTL. Resuming from a savepoint, recovering from a TaskManager crash
   and dedupe expiry are covered by `test_generic_job_recovery.py`,
   `test_generic_job_checkpoint_recovery.py` and `test_generic_job_dedupe_ttl.py`.
@@ -423,12 +424,18 @@ the restored window, and the late topic stays empty:
 
 ```bash
 docker compose up -d --build
-pytest -v -m integration tests/integration/test_generic_job_checkpoint_recovery.py   # 1 passed
+pytest -v -m integration tests/integration/test_generic_job_checkpoint_recovery.py -k taskmanager   # 1 passed
 ```
 
-The test restarts the TaskManager in its cleanup. The JobManager keeps running
-and holds the checkpoints in memory, so this does not show recovery from a
-JobManager failure.
+The test restarts the TaskManager in its cleanup. The JobManager keeps running, so this does not show recovery from a JobManager failure.
+
+To see a JobManager loss, run the drill. It kills the JobManager, checks that no job runs, submits the job again from its retained checkpoint and checks the count of the window:
+
+```bash
+pytest -v -m integration tests/integration/test_generic_job_checkpoint_recovery.py -k jobmanager -s   # 1 passed
+```
+
+The [drill report](drills/jobmanager-loss.md) has the measures and the limits.
 
 ### 7. Run a feature defined by YAML alone from events to Redis
 
@@ -480,8 +487,7 @@ python -m featureforge.streaming.materialize_spec \
 - The generic job is verified on the golden fixtures, late corrections, replay
   and the Redis path for both original features, and resumes from a savepoint
   and recovers from a TaskManager crash for the play-count spec, and its dedupe
-  state expires after a shortened TTL. JobManager failure and the production TTL
-  values are not proven for it.
+  state expires after a shortened TTL. It is submitted again by hand after a JobManager loss, and the production TTL values are not proven for it.
 - The two original features run on the spec-driven store and materializer
   through thin wrappers. The path is proven end to end from events to Redis by
   its own test for `content_play_count_1h`. A Spark backfill from a spec covers every aggregation of the spec language (`backfill-spec`),

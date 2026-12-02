@@ -400,10 +400,14 @@ the restored window, and that the late topic stays empty. The Kafka sinks are
 `AT_LEAST_ONCE`, so the test waits for a window value of at least 2 and
 checks it, instead of counting emissions.
 
-The JobManager keeps running. The checkpoints live in JobManager memory, so
-this does not cover JobManager loss or checkpoints on a shared volume. The
-test restarts the TaskManager in its cleanup and runs in its own CI module, so
+The JobManager keeps running, so this does not cover JobManager loss, which the next test covers. The test restarts the TaskManager in its cleanup and runs in its own CI module, so
 the next module starts from a fresh TaskManager anyway.
+
+### JobManager loss
+
+The second test in the same module starts the job, waits for a finished checkpoint after the first event and reads its path from the REST interface. It kills the JobManager, publishes a redelivery, a correction and an event of another user while the cluster is down, and starts the JobManager again.
+
+Without a HA service no job runs after that, and the test requires it. It then submits the job again with `-s` and the path of the retained checkpoint. It requires that a checkpoint is restored which is not older than the one holding the state, that the window ends at 2 (the redelivery does not count, the correction counts once) and that the late topic stays empty. The cleanup restarts the JobManager and the TaskManager and removes the checkpoint directories of the test. The [drill report](drills/jobmanager-loss.md) has the measures, and the [runbook](runbooks/flink-target-down.md) the steps for an operator.
 
 ### Dedupe expiry
 
@@ -637,7 +641,7 @@ The unified interface reads the skip rate next to the play count. A missing key,
 | Rejected-event routing, late correction, too-late routing, skip-rate corrections, duplicates, replay of retained output | Verified locally and in CI |
 | Savepoint stop and resume | Verified for the play-count spec on the generic job: dedupe and window state survive |
 | Checkpoint recovery after a TaskManager crash | Verified for the play-count spec on the generic job: dedupe and window state survive |
-| JobManager failure and checkpoints on a shared volume | **Not verified.** Checkpoints are held in JobManager memory |
+| Loss of the JobManager | Verified for the play-count spec: the job submitted again from a retained checkpoint on the shared volume keeps its dedupe and window state. **Not verified:** an automatic failover, which needs a HA service |
 | Dedupe expiry after the TTL | Verified for the play-count spec with a shortened TTL (30 s): a redelivery after expiry is counted again. The production values of 24 h and 48 h are not exercised |
 | Multiple Kafka partitions | **Not verified.** Topics are single-partition |
 | Sustained operation and performance targets of the streaming path | **Not verified.** There is no soak run and no throughput number for the Flink job or the materializer |

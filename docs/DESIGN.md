@@ -294,8 +294,7 @@ a stopped or slow Redis, no soak run and no table maintenance for the Iceberg ta
 
 The full list is in [STATUS.md](../STATUS.md). The ones that shape the design:
 
-- Recovery is shown for a TaskManager crash and a planned stop with a savepoint. JobManager failure is
-  not proven, and checkpoints live in JobManager memory.
+- Recovery is shown for a TaskManager crash, a planned stop with a savepoint and a JobManager loss. After a JobManager loss the job has to be submitted again from a retained checkpoint, because the stack has no HA service.
 - Topics have one partition. Scaling over partitions is not demonstrated.
 - The Flink job and the Spark backfill support every aggregation of the spec language and one entity key. `published_as_of` needs one entity key.
 - A `last_k` is stored under `window_replace` and served as a JSON array, and `approx_distinct` is computed by the Flink job and the Spark backfill, and its estimate is parsed and stored as a plain integer. `sum`, `min` and `max`, and `avg` as a derived value, are served with `componentwise_monotonic`.

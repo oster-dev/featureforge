@@ -48,6 +48,8 @@ services:
         restart-strategy.type: fixed-delay
         restart-strategy.fixed-delay.attempts: 30
         restart-strategy.fixed-delay.delay: 3s
+        state.checkpoints.dir: file:///opt/flink/savepoints/checkpoints
+        execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
         python.client.executable: /opt/pyflink/bin/python
         python.executable: /opt/pyflink/bin/python
         metrics.reporters: prom
@@ -87,6 +89,8 @@ services:
         restart-strategy.type: fixed-delay
         restart-strategy.fixed-delay.attempts: 30
         restart-strategy.fixed-delay.delay: 3s
+        state.checkpoints.dir: file:///opt/flink/savepoints/checkpoints
+        execution.checkpointing.externalized-checkpoint-retention: RETAIN_ON_CANCELLATION
         python.client.executable: /opt/pyflink/bin/python
         python.executable: /opt/pyflink/bin/python
         metrics.reporters: prom

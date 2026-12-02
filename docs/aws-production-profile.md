@@ -224,9 +224,7 @@ What stays unverified:
   creates a system snapshot when an application is stopped or updated
   ([fault tolerance](https://docs.aws.amazon.com/managed-flink/latest/java/how-fault.html),
   [settings](https://docs.aws.amazon.com/managed-flink/latest/java/reference-flink-settings.title.html)).
-  The local suite verifies a savepoint stop and resume and recovery from a
-  TaskManager crash for the play-count spec, but not JobManager failure and not
-  checkpoints on shared storage (see
+  The local suite verifies a savepoint stop and resume, recovery from a TaskManager crash and a manual resubmission from a retained checkpoint after a JobManager loss for the play-count spec. It does not test an automatic failover, because the Compose stack has no HA service, and its checkpoints are on a local volume, not on S3 (see
   [ARCHITECTURE.md](../ARCHITECTURE.md#known-limits)). The managed runtime itself
   is not tested.
 - Whether to adopt Glue Schema Registry. The current contracts are Pydantic

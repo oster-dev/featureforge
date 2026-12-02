@@ -201,10 +201,10 @@ The restart strategy of the cluster (fixed delay, 30 attempts) restarts the same
 job. It restores the latest checkpoint, which the test requires to have been
 triggered after the first event was processed and which is not a savepoint. A
 redelivered event is not counted again, and a late correction lands in the
-restored window. The JobManager keeps running and holds the checkpoints in
-memory, so this does not cover JobManager loss. Kafka sinks are
-`AT_LEAST_ONCE`, so the test checks the final value per window, not the number
-of emissions.
+restored window. The JobManager keeps running, so this does not cover JobManager loss. Kafka sinks are
+`AT_LEAST_ONCE`, so the test checks the final value per window, not the number of emissions.
+
+**JobManager loss.** The cluster has no HA service and writes its checkpoints to the shared volume. The drill kills the JobManager, restarts it and shows that no job runs. The test then submits the job again with the path of the retained checkpoint. The job restores it, a redelivered event is not counted again, and a correction published during the outage counts once. This is a manual step ([runbook](docs/runbooks/flink-target-down.md), [drill](docs/drills/jobmanager-loss.md)). A HA service would make it automatic, and the Compose stack does not have one.
 
 ### Contracts
 
@@ -676,11 +676,9 @@ Planned and **not implemented**: a list default for the fallback, a notification
 - Local reference implementation: Docker Compose, synthetic data, no production
   scale claim. AWS (S3, DynamoDB, managed Kafka and Flink) is documented in
   [aws-production-profile.md](docs/aws-production-profile.md), not deployed.
-- Replay tests cover fresh bounded executions. Stop with a savepoint and resume,
-  and recovery from a TaskManager crash, are verified for the play-count spec on
-  the generic job. Dedupe expiry after the TTL is verified for the play-count
+- Replay tests cover fresh bounded executions. Stop with a savepoint and resume, recovery from a TaskManager crash, and resubmission from a retained checkpoint after a JobManager loss are verified for the play-count spec on the generic job. Dedupe expiry after the TTL is verified for the play-count
   spec with a shortened TTL: a redelivery after expiry is counted again.
-  **Not** verified: JobManager failure, the production TTL values of 24 h and
+  **Not** verified: an automatic continuation after a JobManager failure (no HA service), the production TTL values of 24 h and
   48 h, multi-partition Kafka.
 - Flink Kafka sinks use `AT_LEAST_ONCE`. Idempotency comes from dedupe and
   guarded store writes, not from end-to-end exactly-once. Kafka, the online store and Iceberg
