@@ -1,0 +1,50 @@
+# Runbook: a streaming command stopped
+
+Alert: `StreamCommandStopped` (critical).
+
+## Symptom
+
+Prometheus cannot scrape the materializer (port 9101) or the event writer (port 9102), and it could
+within the last day. The label `job` of the alert names the command.
+
+## What it means
+
+The process has exited, crashed or was stopped, or its metrics port is not reachable. Nothing reads
+the topic, so its lag grows, and the store, the history or the event table receive no updates.
+Served values turn stale after their TTL, and `FeatureServiceStaleEntries` may follow.
+
+The committed offset stays where it was. A restart resumes there and loses nothing.
+
+A command that was never started raises nothing, and the alert ends one day after the last
+successful scrape. A command that stays down for longer is no longer reported, so look at the
+Targets page of Prometheus when in doubt.
+
+## First checks
+
+```bash
+pgrep -fl featureforge
+curl -s http://127.0.0.1:9101/metrics | head -3
+curl -s http://127.0.0.1:9102/metrics | head -3
+docker compose exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server kafka:29092 --describe --all-groups
+```
+
+Read the log in the terminal where the command ran. Look for an exception, a failed connection to
+Kafka or to a store, or a process that the system killed.
+
+## What to do
+
+1. If the cause is outside the command, fix it first: the store, see
+   [feature-service-backend-errors.md](feature-service-backend-errors.md), or Kafka.
+2. Start the command again with the same arguments. It resumes at the committed offset. A batch is
+   committed only after its write and the writes are idempotent, so a restart repeats work and
+   loses nothing.
+3. Check that the alert ends, that `featureforge_stream_last_poll_timestamp_seconds` advances and
+   that the lag falls.
+
+## What not to do
+
+Never reset the consumer group to the latest offset to clear the lag. That skips updates silently.
+
+## See also
+
+[stream-command-stalled.md](stream-command-stalled.md)

@@ -80,7 +80,7 @@ groups:
       severity: critical
     annotations:
       summary: A streaming command stopped polling Kafka
-      description: The consumer loop of the materializer or the event writer has not polled for more than two minutes, for example because a store write hangs. A healthy loop polls every second. A command that was stopped has no target and raises nothing.
+      description: The consumer loop of the materializer or the event writer has not polled for more than two minutes, for example because a store write hangs. A healthy loop polls every second. A command that was stopped is reported by StreamCommandStopped.
       runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-command-stalled.md
   - alert: StreamLagNotFalling
     expr: featureforge_stream_consumer_lag_records > 5000 and deriv(featureforge_stream_consumer_lag_records[10m]) >= 0
@@ -100,3 +100,15 @@ groups:
       summary: The event writer rejects records
       description: Payloads are rejected as invalid JSON, invalid encoding, tombstones or contract violations. They are counted and not stored. A sustained rejection points to a producer that breaks the event contract.
       runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-records-rejected.md
+  - alert: StreamCommandStopped
+    expr: |
+      up{job=~"materializer|event-writer"} == 0
+      and on (job, instance)
+      max_over_time(up{job=~"materializer|event-writer"}[1d]) == 1
+    for: 2m
+    labels:
+      severity: critical
+    annotations:
+      summary: A streaming command stopped
+      description: Prometheus cannot scrape the materializer or the event writer, and it could be scraped within the last day. The command was stopped or it crashed. A command that was never started raises nothing, and the alert ends one day after the last successful scrape.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-process-stopped.md
