@@ -16,8 +16,8 @@ Prometheus and Grafana run in the Compose stack next to the feature service.
 
 > [!NOTE]
 > The alert rules cover the serving path and the streaming path (the Flink targets and the two
-> streaming commands). The stores export no metrics, nothing notifies anyone, and a stopped command
-> raises nothing because it has no target. See [Streaming alerts](#streaming-alerts).
+> streaming commands). The stores export no metrics, nothing notifies anyone, and a command that was
+> never started raises nothing. See [Streaming alerts](#streaming-alerts).
 
 ```mermaid
 flowchart LR
@@ -88,11 +88,13 @@ not a delay of the pipeline. The server listens on 127.0.0.1 unless `--metrics-h
 |---|---|---|---|
 | `FlinkTargetDown` | critical | the JobManager or the TaskManager cannot be scraped for 2 minutes | [flink-target-down](runbooks/flink-target-down.md) |
 | `StreamCommandNotPolling` | critical | a command has not polled Kafka for more than 2 minutes | [stream-command-stalled](runbooks/stream-command-stalled.md) |
+| `StreamCommandStopped` | critical | a command could be scraped within the last day and cannot be scraped for 2 minutes | [stream-process-stopped](runbooks/stream-process-stopped.md) |
 | `StreamLagNotFalling` | warning | the lag is above 5,000 records and has not fallen for 10 minutes | [stream-command-stalled](runbooks/stream-command-stalled.md) |
 | `StreamRecordsRejected` | warning | the event writer rejects records for 10 minutes | [stream-records-rejected](runbooks/stream-records-rejected.md) |
 
-The thresholds are starting values, not SLOs. The alerts about a command exist only while its target
-exists, so a command that was stopped raises nothing. The dashboard "FeatureForge streaming path"
+The thresholds are starting values, not SLOs. The alerts about the poll time and the lag need a running command. The alert about a stopped
+command needs a scrape within the last day, so a command that was never started raises nothing,
+and a command that stays down for longer than a day is no longer reported. The dashboard "FeatureForge streaming path"
 at [http://127.0.0.1:3000](http://127.0.0.1:3000) shows the targets, the lag, the records by outcome,
 the time since the last poll, the age of the last record and the Flink metrics.
 
@@ -176,8 +178,8 @@ docker run --rm --entrypoint promtool -v "$PWD/docker/prometheus:/etc/prometheus
 
 ## Limits
 
-- Nothing notifies anyone, because there is no Alertmanager. A command that was stopped raises no
-  alert, because it has no target.
+- Nothing notifies anyone, because there is no Alertmanager. A command that was never started raises
+  nothing, and the alert for a stopped command ends after one day.
 - The Flink job exports only the built-in metrics of the reporter, none of its own, for example for
   late events. The stores export no metrics.
 - The 422 that FastAPI returns for a body that fails validation is not counted,

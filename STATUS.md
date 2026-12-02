@@ -8,7 +8,7 @@
 
 <div align="center">
 
-**Last updated: 2026-12-01** &nbsp;·&nbsp; [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
+**Last updated: 2026-12-02** &nbsp;·&nbsp; [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
 
 [At a glance](#at-a-glance) · [Delivered](#delivered) · [In progress](#in-progress) · [Next](#next) · [Known gaps](#known-gaps) · [Out of scope](#deliberately-out-of-scope) · [Reading the evidence](#how-to-read-the-evidence)
 
@@ -235,7 +235,7 @@ profiles of change 6 used throwaway scripts), promotion and rollback of the ML w
 
 | Gap | Impact |
 |---|---|
-| **Alert rules cover serving and streaming, and nothing notifies anyone** | Ten alert rules have runbooks and `promtool` unit tests ([`alerts.yml`](docker/prometheus/alerts.yml)). There is no Alertmanager, so an alert shows in the Prometheus UI and sends nothing. Four of them cover the streaming path (a Flink target down, a command that stopped polling, a lag that does not fall, rejected events). The stores export no metrics, and a command that was stopped raises nothing because it has no target. There is no drill beyond a TaskManager crash and a stopped or slow Redis, and no soak run. |
+| **Alert rules cover serving and streaming, and nothing notifies anyone** | Eleven alert rules have runbooks and `promtool` unit tests ([`alerts.yml`](docker/prometheus/alerts.yml)). There is no Alertmanager, so an alert shows in the Prometheus UI and sends nothing. Five of them cover the streaming path (a Flink target down, a command that stopped polling, a command that was stopped, a lag that does not fall, rejected events). The stores export no metrics, and a command that was never started raises nothing. There is no drill beyond a TaskManager crash and a stopped or slow Redis, and no soak run. |
 
 <div align="right"><a href="#top">Back to top</a></div>
 

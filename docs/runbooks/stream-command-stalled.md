@@ -14,8 +14,8 @@ A healthy loop polls every second, with or without a record. A poll time that st
 that the loop is blocked, most likely in a write to the store, the history or the event table, or in
 a commit. A lag that does not fall means that the command is slower than the producer.
 
-Both alerts need a running command. A command that was stopped has no target and raises nothing, so
-check that it runs.
+Both alerts need a running command. A command that was stopped is reported by `StreamCommandStopped`, see
+[stream-process-stopped.md](stream-process-stopped.md).
 
 ## First checks
 
