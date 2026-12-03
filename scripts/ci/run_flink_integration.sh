@@ -49,6 +49,7 @@ MODULES=(
   tests/integration/test_stream_metrics_scrape.py
   tests/integration/test_event_writer_metrics.py
   tests/integration/test_stream_broker_restart.py
+  tests/integration/test_materializer_store_outage.py
 )
 
 wait_for_slots() {
