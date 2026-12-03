@@ -139,7 +139,7 @@ Before pushing, run the full suite once with the compose stack running:
 | Flink jobs, contracts, routing, materializers, savepoint or crash recovery | The full streaming selection below |
 
 <details>
-<summary><b>Full streaming selection, identical to CI (33 modules)</b></summary>
+<summary><b>Full streaming selection, identical to CI (34 modules)</b></summary>
 
 <br>
 
@@ -177,6 +177,7 @@ pytest -v -ra -m integration \
   tests/integration/test_approx_distinct_end_to_end.py \
   tests/integration/test_event_writer_kafka.py \
   tests/integration/test_flink_metrics.py \
+  tests/integration/test_prometheus_rules.py \
   tests/integration/test_stream_metrics_scrape.py \
   tests/integration/test_event_writer_metrics.py \
   tests/integration/test_stream_broker_restart.py \
