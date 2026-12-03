@@ -266,12 +266,16 @@ history start. A directory without a manifest is not a dataset. The Arrow loader
 twice as fast as `pandas.read_parquet` and adds six to nine times less peak memory (see ADR-014 for the
 setup).
 
+### ML workflow
+
+A Metaflow flow trains a model from a training dataset that `build-training-dataset` wrote ([ADR-018](adr/ADR-018-ml-workflow.md)). The split is by time and has no label leak. MLflow tracks every run with the lineage of the dataset. A gate sits before the registry: a model is registered only if it beats a constant predictor, and the registry holds it under the alias `candidate`. The flow runs locally and on a staging stack with S3-compatible storage, PostgreSQL and an MLflow server, and a CI job runs it and fails on a skipped test. The events are simulated, so the numbers prove the workflow and say nothing about the quality of a model on real data. Promotion to a serving alias and a rollback are not built.
+
 ## 8. Operations
 
 - **Metrics.** The service exports a lookup duration histogram, the entries by status, the requests
   by outcome and the event loop lag, and Prometheus and a provisioned Grafana dashboard run in the Compose stack
   ([docs/observability.md](observability.md)). The histogram measures the time inside the lookup, not the
-  HTTP layer.
+  HTTP layer. The materializer, the event writer and Flink export metrics as well, and a second dashboard shows the streaming path.
 - **Benchmarks.** One command runs the benchmark against a backend (`make bench-record`) with safety
   checks: a clean tree and only the services of that backend. A compare script reduces repeats to medians
   and marks a change only when it is at least 10 percent and the ranges of the repeats do not overlap.
@@ -279,21 +283,18 @@ setup).
 - **Clean-clone start.** `make quickstart` builds the service, writes demo values through the spec
   store and reads them back through the service. It runs locally and in a dev container. A tour
   notebook walks from a spec to the serving contract and the measurements.
-- **CI.** A baseline job (Ruff, mypy, tests without infrastructure), a compatibility job for Python 3.11
-  and 3.12, a serving integration job (Redis, Feast, history and datasets), a Cassandra job, a smoke run
-  of the benchmark against Redis, and a streaming integration job (Kafka, Flink, Redis, Cassandra). A nightly run,
-  concurrency and timeouts. Each Flink test module starts from a fresh TaskManager.
+- **CI.** Eight jobs: a baseline job (Ruff, mypy, tests without infrastructure), a compatibility job for Python 3.11 and 3.12, a serving integration job (Redis, Feast, history and datasets), a Cassandra job, a streaming integration job (Kafka, Flink, Redis, Cassandra) in two shards, an ML staging job against S3-compatible storage, PostgreSQL and an MLflow server, a job for the Prometheus alert rules (`promtool`), and a smoke run of the benchmark against Redis. The serving, the Cassandra and the ML staging job fail on a skipped test, and a unit test fails when an integration test module is in no CI list. A nightly run, concurrency and timeouts. Each Flink test module starts from a fresh TaskManager.
 - **Runbooks** for stale features, a failed backfill, a failed materialization and every alert
   rule are in [docs/runbooks](runbooks).
 
 Alert rules cover the serving path and the streaming path, and each has a runbook. Nothing notifies
-anyone, because there is no Alertmanager. There are recovery drills for a TaskManager crash, a JobManager loss, a Kafka broker restart and a stopped or slow Redis, including a stopped Redis and a stopped Cassandra under load. There is none for a spec upgrade, no soak run and no table maintenance for the Iceberg tables.
+anyone, because there is no Alertmanager. Six recovery drills have a report ([docs/drills](drills/README.md)): a JobManager loss, the loss of the TaskManager under load, a Kafka broker restart and outage, a Redis and a Cassandra stopped under load, and an online store stopped under the materializer. Each ran on one laptop with one small setup. There is none for a spec upgrade, no soak run and no table maintenance for the Iceberg tables.
 
 ## 9. Known limits
 
 The full list is in [STATUS.md](../STATUS.md). The ones that shape the design:
 
-- Recovery is shown for a TaskManager crash, a planned stop with a savepoint and a JobManager loss. After a JobManager loss the job has to be submitted again from a retained checkpoint, because the stack has no HA service.
+- Recovery is shown for a TaskManager crash, also under a constant load, a planned stop with a savepoint, a JobManager loss and a restart of the Kafka broker. After a JobManager loss the job has to be submitted again from a retained checkpoint, because the stack has no HA service.
 - Topics have one partition. Scaling over partitions is not demonstrated.
 - The Flink job and the Spark backfill support every aggregation of the spec language and one entity key. `published_as_of` needs one entity key.
 - A `last_k` is stored under `window_replace` and served as a JSON array, and `approx_distinct` is computed by the Flink job and the Spark backfill, and its estimate is parsed and stored as a plain integer. `sum`, `min` and `max`, and `avg` as a derived value, are served with `componentwise_monotonic`.
