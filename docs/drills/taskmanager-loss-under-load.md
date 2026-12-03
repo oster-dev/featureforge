@@ -64,6 +64,10 @@ running again after 25.7 s).
   sending and the lag grew.
 - The count was complete within 0.9 to 3.3 seconds after the last events were published.
 
+### How the loss was detected
+
+The JobManager log (Flink 1.20.3) reports the lost TaskManager as `no longer reachable`. The stack trace runs through `handleHeartbeatRpcFailure` and `notifyTargetUnreachable`, so a failed heartbeat call found the loss and not the 50 s heartbeat timeout. The JobMaster and the ResourceManager each have their own heartbeat monitor and reported the same loss up to 5 s apart (15:48:44 and 15:48:49 UTC in the third run). The detection time is therefore bound to the 10 s heartbeat interval, which fits the 22.6 to 28.7 s the sampler saw. The Compose files set no heartbeat option, so Flink uses its defaults (interval 10 s, timeout 50 s). The values were not changed, and a drill with shorter values has not been run.
+
 ## What it does not show
 
 - Why the loss of the TaskManager was seen only after 22.6 seconds or more. No setting for the
