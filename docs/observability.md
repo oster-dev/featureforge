@@ -1,10 +1,10 @@
 <a id="top"></a>
 
 <div align="center">
-  <img src="images/header-observability.svg" alt="FeatureForge observability: metrics and dashboard of the feature service" width="100%">
+  <img src="images/header-observability.svg" alt="FeatureForge observability: metrics, dashboards and alert rules of the serving and the streaming path" width="100%">
 </div>
 
-# Observability of the feature service
+# Observability of the serving and the streaming path
 
 <div align="center">
 
@@ -161,7 +161,8 @@ and the limits are in [benchmarks.md](benchmarks.md), "Event loop lag at saturat
 
 ## Alert rules
 
-`docker/prometheus/alerts.yml` holds six rules for the serving path. Prometheus loads them in the
+`docker/prometheus/alerts.yml` holds twelve rules: the six for the serving path below and the six of
+[Streaming alerts](#streaming-alerts). Prometheus loads them in the
 Compose stack and lists them at [http://127.0.0.1:9090/alerts](http://127.0.0.1:9090/alerts). There
 is no Alertmanager, so an alert notifies nobody. The thresholds are starting values, not SLOs.
 
@@ -181,6 +182,9 @@ which none does. Run them with `promtool`:
 docker run --rm --entrypoint promtool -v "$PWD/docker/prometheus:/etc/prometheus:ro" \
   prom/prometheus:v3.16.0 test rules /etc/prometheus/alerts_test.yml
 ```
+
+How the alerts behaved when a component was really stopped is recorded in the
+[recovery drills](drills/README.md).
 
 ## Limits
 

@@ -137,6 +137,9 @@ Before pushing, run the full suite once with the compose stack running:
 | The quickstart, the dev container or the tour notebook (`scripts/quickstart.py`, `.devcontainer/`, `notebooks/`) | `pytest tests/unit/test_quickstart.py tests/unit/test_devcontainer.py tests/unit/test_tour_notebook.py`, then `make quickstart` and `make quickstart-failure`. The notebook test needs `pip install -e ".[dev,notebook]"` and checks that the committed notebook was executed without errors and holds no local path |
 | The generic Flink job (`jobs/feature_from_spec.py`), `src/`, `docker/flink/Dockerfile`, or `docker-compose.yml` | `docker compose up -d --build`, then the full streaming selection below: the generic job is the only implementation of both streaming features |
 | Flink jobs, contracts, routing, materializers, savepoint or crash recovery | The full streaming selection below |
+| An alert rule, a runbook or the Prometheus configuration (`docker/prometheus/`) | `pytest tests/unit/test_alert_rules.py tests/unit/test_alert_docs.py tests/unit/test_docs_alert_claims.py`, then the `promtool` call in [docs/observability.md](docs/observability.md#alert-rules). A running Prometheus keeps its old rules until `docker compose restart prometheus` |
+| The metrics of the streaming commands (`streaming/metrics.py`, `--metrics-port`) | `pytest tests/unit/test_stream_metrics.py tests/unit/test_stream_metrics_wiring.py tests/unit/test_stream_metrics_config.py`, then `docker compose up -d kafka redis` and `pytest -m integration tests/integration/test_stream_metrics_scrape.py tests/integration/test_event_writer_metrics.py` |
+| A drill script or a drill report (`scripts/drill_*.py`, `docs/drills/`) | `pytest tests/unit/test_drill_reports.py tests/unit/test_drill_store_outage.py`. Run the drill itself alone on a quiet stack, because it stops containers, and record the result in its report |
 
 <details>
 <summary><b>Full streaming selection, identical to CI (34 modules)</b></summary>
@@ -496,7 +499,7 @@ flowchart LR
   from baseline tests to manufacture a green run. Skipped must never look like proven.
 - The ML staging job runs the training flow against the `ml` Compose profile and fails on a skipped test. Add a new ML integration test to its pytest call and to its report check in `.github/workflows/ci.yml`.
 - `tests/unit/test_ci_coverage.py` fails when an integration test module is in no CI list, and when a list names a module that does not exist.
-- A new alert rule needs a runbook that names it, a metric that the service exports and a case in `docker/prometheus/alerts_test.yml` where it fires. `tests/unit/test_alert_rules.py` and the `prometheus-rules` job check this.
+- A new alert rule needs a runbook that names it, a metric that the service, a streaming command or Flink exports, a row in [docs/observability.md](docs/observability.md) and a case in `docker/prometheus/alerts_test.yml` where it fires. `tests/unit/test_alert_rules.py` and the `prometheus-rules` job check this.
 - The benchmark smoke job proves that the benchmark tool runs. It is not a performance gate.
 - Failed streaming runs upload a diagnostics artifact. Download it before
   guessing: it contains the Compose logs.
@@ -526,6 +529,7 @@ Background: [ADR-004](docs/adr/ADR-004-github-actions-ci.md).
 | `make quickstart` fails with a port conflict | Another process holds port 8080 or 6379. Stop it, or stop an older stack with `docker compose down` |
 | The Cassandra tests cannot connect | The node needs about a minute to start: `docker compose --profile cassandra up -d cassandra`, then wait until `docker compose --profile cassandra ps` reports it as healthy. Set `FEATUREFORGE_CASSANDRA_HOST` if it does not run on `127.0.0.1` |
 | The contract suite passes but never ran for Cassandra | It runs for the backends in `FEATUREFORGE_STORE_BACKENDS`, and the default is `redis`. CI fails when a contract test of the Cassandra job has no `cassandra` in its name |
+| An alert rule does not show in Prometheus | The container read `alerts.yml` at its start. Run `docker compose restart prometheus` and check [http://127.0.0.1:9090/alerts](http://127.0.0.1:9090/alerts) |
 | `make bench-record` refuses to start | It needs a clean working tree and only the backend services running, so a report always names the commit that it measured. Commit or stash, stop the other containers, and run it again |
 | A benchmark comparison shows no change | `scripts/compare_benchmarks.py` marks a change only when it is at least 10 percent and the ranges of the repeats do not overlap. A smaller difference is noise on one laptop |
 
@@ -551,6 +555,9 @@ paths, gates, manifests, topics, store policies, specs, CI behavior, or setup co
 - Write an **ADR** for a durable architecture, ownership, reliability or
   security decision.
 - Write a **runbook** for a recognizable operational incident.
+- Write a **drill report** under `docs/drills/` for every drill that stops a component. It needs the
+  sections Setup, Result, What it shows and What it does not show, and a row in
+  [docs/drills/README.md](docs/drills/README.md). `tests/unit/test_drill_reports.py` checks both.
 - Do not add AWS SDK calls, credentials, S3 paths or deployment steps to local
   workflows. The AWS profile is documentation only, unless the infrastructure
   design, tests, IAM policies, cost boundaries and docs arrive in the same
@@ -578,6 +585,7 @@ bench: record the Cassandra baseline after the event-loop read
 refactor: remove the hand-written feature jobs
 test: resume the generic job from a savepoint with its state intact
 test: recover the generic job from a TaskManager crash via checkpoint
+test(ops): drill the loss of the TaskManager under load
 test: run a YAML-only feature from events to Redis on the generic stack
 ci: run the Cassandra schema, store and contract suite
 fix: preserve UTC timestamp semantics in Spark features

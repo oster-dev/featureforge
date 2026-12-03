@@ -8,7 +8,7 @@
 
 <div align="center">
 
-[Overview](#1-system-overview) · [Batch path v1](#2-batch-path-v1) · [Streaming](#3-streaming-path) · [Specs](#4-declarative-feature-specs) · [History and datasets](#5-history-event-facts-and-training-datasets) · [Online stores](#6-online-stores) · [Serving](#7-feature-serving) · [Metrics and benchmarks](#8-observability-and-benchmarks) · [CI](#9-testing-and-ci) · [Known limits](#known-limits)
+[Overview](#1-system-overview) · [Batch path v1](#2-batch-path-v1) · [Streaming](#3-streaming-path) · [Specs](#4-declarative-feature-specs) · [History and datasets](#5-history-event-facts-and-training-datasets) · [Online stores](#6-online-stores) · [Serving](#7-feature-serving) · [Observability and drills](#8-observability-and-benchmarks) · [CI](#9-testing-and-ci) · [Known limits](#known-limits)
 
 </div>
 
@@ -69,6 +69,16 @@ flowchart TB
         DS --> DSOUT
     end
 
+    subgraph ML["ML workflow"]
+        direction LR
+        FLOW[Metaflow flow<br/>time split · train · gate] --> REG[(MLflow registry<br/>alias candidate)]
+    end
+
+    subgraph Ops["Operations"]
+        direction LR
+        PROM[Prometheus and Grafana<br/>12 alert rules · runbooks] --- DRILL[Recovery drills<br/>6 reports]
+    end
+
     GEN --> PD
     EV --> VAL
     EV --> WRITER
@@ -77,6 +87,11 @@ flowchart TB
     MAT -->|evidence append| HIST
     FEAST -->|materialization| REDIS
     FEAST -->|historical retrieval| TP[Training pipeline<br/>point-in-time retrieval]
+    DSOUT --> FLOW
+    SVC -.->|metrics| PROM
+    MAT -.->|metrics| PROM
+    WRITER -.->|metrics| PROM
+    FJ -.->|metrics| PROM
 ```
 
 | Concern | Implementation |
@@ -92,7 +107,9 @@ flowchart TB
 | Event fact store | One Iceberg table of validated events, idempotent by `event_id`, read at a pinned snapshot |
 | Training datasets | Spark: features from events (`event_time`) or from a pinned history snapshot (`published_as_of`), a label from events, Parquet by UTC day and a manifest |
 | Batch path v1: retrieval and materialization | Feast, point-in-time joins |
-| Observability | Prometheus metrics of the service, a provisioned Grafana dashboard, an open-load benchmark with a compare script |
+| ML workflow | A Metaflow flow trains from a training dataset, MLflow tracks the run with the lineage of the dataset and registers a model behind a gate (ADR-018) |
+| Observability | Prometheus metrics of the service, the two streaming commands and Flink, provisioned Grafana dashboards, twelve alert rules with runbooks, an open-load benchmark with a compare script |
+| Recovery | Six recovery drills with a report each ([docs/drills/](docs/drills/README.md)) |
 | Quality | pytest, Ruff, mypy, eight CI jobs |
 
 ---
@@ -205,6 +222,17 @@ restored window. The JobManager keeps running, so this does not cover JobManager
 `AT_LEAST_ONCE`, so the test checks the final value per window, not the number of emissions.
 
 **JobManager loss.** The cluster has no HA service and writes its checkpoints to the shared volume. The drill kills the JobManager, restarts it and shows that no job runs. The test then submits the job again with the path of the retained checkpoint. The job restores it, a redelivered event is not counted again, and a correction published during the outage counts once. This is a manual step ([runbook](docs/runbooks/flink-target-down.md), [drill](docs/drills/jobmanager-loss.md)). A HA service would make it automatic, and the Compose stack does not have one.
+
+**TaskManager loss under load.** A drill script kills the TaskManager while the generic job reads a
+constant 10 events per second and starts it again after 15 s. In three kill runs the job restored a
+checkpoint, no event was lost and none counted twice, and the job ran again 25.6 to 31.8 s after the
+kill. The JobManager found the loss through a failed heartbeat call and not through the heartbeat
+timeout ([drill](docs/drills/taskmanager-loss-under-load.md)).
+
+**Broker restart and outage.** The event writer and the materializer keep polling while the Kafka
+broker restarts or stays down for 130 s, and connect again without a restart of their own. No event is
+lost or written twice. Both report the reachable brokers as `featureforge_stream_brokers_up`, which
+`StreamBrokerUnreachable` reads ([drill](docs/drills/kafka-broker-restart.md)).
 
 ### Contracts
 
@@ -564,8 +592,11 @@ partition.
 ```mermaid
 flowchart LR
     SVC[Feature service<br/>/metrics] -->|scrape every 5 s| PROM[Prometheus]
+    CMD[Materializer and event writer<br/>--metrics-port] -->|lag · last poll · brokers| PROM
+    FLINK[Flink JobManager<br/>and TaskManager] -->|built-in metrics| PROM
     BENCH[Benchmark service<br/>port 18080] -->|job feature-service-benchmark| PROM
-    PROM --> GRAF[Grafana dashboard<br/>five panels]
+    PROM --> GRAF[Grafana dashboards<br/>service · streaming]
+    PROM --> RULES[12 alert rules<br/>each with a runbook]
     LOAD[Open-load benchmark] --> BENCH
     LOAD --> REP[(Report per run<br/>commit, machine, raw data)]
     REP --> CMP[Compare script<br/>a change must exceed the noise]
@@ -574,7 +605,8 @@ flowchart LR
 The service exports four metrics: the lookup duration, the entries by status, the requests by
 outcome and the event loop lag ([docs/observability.md](docs/observability.md)). The benchmark
 sends requests at a fixed rate whether or not earlier ones have returned, so a slow service
-cannot hide its own queue.
+cannot hide its own queue. The materializer and the event writer serve their lag, the time of their
+last poll and the number of reachable brokers, and Prometheus scrapes the built-in metrics of Flink.
 
 | Serving backend | Highest measured rate with p99 at most 25 ms | p99 at that rate | Saturation of one process | CPU per request |
 |---|---|---|---|---|
@@ -586,6 +618,25 @@ cannot hide its own queue.
 > Desktop, 1,000,000 users with 2 features each, 5 entities per request, one uvicorn process, 3
 > runs of 30 s per rate. These are local measurements and no production numbers, and p99 at most
 > 25 ms is a target, not an SLO. Setup, raw data and every limit: [docs/benchmarks.md](docs/benchmarks.md).
+
+### Alert rules
+
+Twelve rules in [`alerts.yml`](docker/prometheus/alerts.yml): six for the serving path (down, backend
+errors, failing requests, stale entries, latency, event loop lag) and six for the streaming path (a
+Flink target down, a broker that cannot be reached, a command that stopped polling, a command that was
+stopped, a lag that does not fall, rejected events). Each names a runbook under `docs/runbooks/` and
+fires in a `promtool` unit test. There is no Alertmanager, so an alert notifies nobody.
+
+### Recovery drills
+
+| Drill | Result on one laptop |
+|---|---|
+| [JobManager loss](docs/drills/jobmanager-loss.md) | No HA service, so no job runs. Submitted again from the retained checkpoint, running 45.7 s after the kill, state restored |
+| [TaskManager loss under load](docs/drills/taskmanager-loss-under-load.md) | 10 events per second. Checkpoint restored, running again after 25.6 to 31.8 s, no event lost or counted twice |
+| [Kafka broker restart and outage](docs/drills/kafka-broker-restart.md) | Event writer and materializer reconnect by themselves after a restart and a 130 s outage, no duplicate |
+| [Redis stopped under load](docs/drills/redis-outage-under-load.md) | 1,000 requests per second for 180 s: only `backend_error`, `ok` again after 7.3 to 8.3 s |
+| [Cassandra stopped under load](docs/drills/cassandra-outage-under-load.md) | Only `backend_error`. `ok` again after 55 to 257 s before a reconnection fix, after 16 to 18 s with it |
+| [Store stopped under the materializer](docs/drills/materializer-store-outage.md) | Exit code 1 after 0.2 s, nothing committed beyond the last write, a second run resumes with no key missing |
 
 ---
 
@@ -610,7 +661,7 @@ flowchart LR
 | Python 3.11 and 3.12 | The tests marked not `integration` on two more supported versions |
 | Serving integration | Generate, backfill, apply, materialize, online parity, Redis store tests, the contract suite on Redis, the feature service on a real, a stopped and a slow Redis, history, published-as-of join and training dataset tests. Fails on a skipped test |
 | Cassandra | The node, the table schema, the contract suite on Cassandra and the Cassandra serving reader. Fails on a skipped test |
-| Streaming integration | Full Compose stack with the Cassandra profile, 31 modules (two parallel shards) of joined Kafka, Flink, Redis and Cassandra tests, including the generic spec-driven job |
+| Streaming integration | Full Compose stack with the Cassandra profile, 34 modules (two parallel shards) of joined Kafka, Flink, Redis and Cassandra tests, including the generic spec-driven job |
 | ML staging | The training flow runs against the ml Compose profile (S3-compatible storage, PostgreSQL, an MLflow server). Fails on a skipped test |
 | Prometheus rules | `promtool` checks the configuration and runs the unit tests of the alert rules |
 | Benchmark smoke | The benchmark tool runs against Redis. It is not a performance gate |
@@ -646,7 +697,7 @@ flowchart LR
         direction TB
         B1[Spec engine<br/>composite keys,<br/>float components]:::wip
         B2[History and datasets<br/>Iceberg offline store]:::wip
-        B3[Operations<br/>alerts, drills, soak run]:::wip
+        B3[Operations<br/>alerts and six drills,<br/>open: spec upgrade, soak run]:::wip
         B4[ML workflow<br/>training, registry, staging stack<br/>simulated data]:::wip
     end
     subgraph Plan["Planned"]
@@ -702,8 +753,8 @@ Planned and **not implemented**: a list default for the fallback, a notification
 - Serving is measured on one laptop with one service process. The budget is a socket timeout
   and not a deadline over the whole request. Rare bursts of `backend_error` from timeouts
   appeared with both backends, and the cause is open ([docs/benchmarks.md](docs/benchmarks.md)).
-- Alert rules exist, but nothing notifies anyone. There is no recovery drill beyond a TaskManager
-  crash and no soak run.
+- Alert rules exist, but nothing notifies anyone. Six recovery drills ran on one laptop with one
+  small setup each. A spec upgrade is not drilled, and there is no soak run.
 - The TaskManager instability seen in CI is isolated, not explained.
 
 ## Decisions

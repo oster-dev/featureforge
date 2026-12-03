@@ -70,9 +70,9 @@ The JobManager log (Flink 1.20.3) reports the lost TaskManager as `no longer rea
 
 ## What it does not show
 
-- Why the loss of the TaskManager was seen only after 22.6 seconds or more. No setting for the
-  heartbeat exists in the Compose files, so this is not explained, and it is the first thing to look at
-  for a faster recovery.
+- Whether shorter heartbeat values shorten the recovery. The loss was found by a failed heartbeat
+  call (see above), and the Compose files keep the defaults. A drill with shorter values has not been
+  run, and it is the first thing to look at for a faster recovery.
 - Anything with more than one partition, a higher parallelism or a large state. The state is small:
   five keys, 120 events each.
 - A recovery time of a production cluster. The time includes the restart of a container on one laptop.
