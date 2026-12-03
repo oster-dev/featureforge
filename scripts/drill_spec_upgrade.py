@@ -67,8 +67,12 @@ LATENESS = {1: "10s", 2: "20s"}
 
 def compose(*arguments: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     done = subprocess.run(
-        ["docker", "compose", *arguments], cwd=ROOT, check=False, text=True,
-        capture_output=True, timeout=180,
+        ["docker", "compose", *arguments],
+        cwd=ROOT,
+        check=False,
+        text=True,
+        capture_output=True,
+        timeout=180,
     )
     if check and done.returncode != 0:
         raise RuntimeError(f"docker compose {arguments} failed:\n{done.stdout}\n{done.stderr}")
@@ -142,14 +146,28 @@ def delete_topics(names: list[str]) -> None:
 
 def submit_job(run: str, version: int) -> str:
     done = compose(
-        "exec", "-T", "jobmanager", "/opt/flink/bin/flink", "run", "--detached",
-        "--parallelism", "1", "--python", "/opt/flink/jobs/feature_from_spec.py",
-        "--spec", f"{CONTAINER_DIR}/{NAME}_v{version}.yaml",
-        "--input-topic", topic_for(run, 0, "input"),
-        "--feature-topic", topic_for(run, version, "features"),
-        "--late-topic", topic_for(run, version, "late"),
-        "--group-id", f"drill-upgrade-job-v{version}-{run}",
-        "--job-name", f"drill-upgrade-v{version}-{run}",
+        "exec",
+        "-T",
+        "jobmanager",
+        "/opt/flink/bin/flink",
+        "run",
+        "--detached",
+        "--parallelism",
+        "1",
+        "--python",
+        "/opt/flink/jobs/feature_from_spec.py",
+        "--spec",
+        f"{CONTAINER_DIR}/{NAME}_v{version}.yaml",
+        "--input-topic",
+        topic_for(run, 0, "input"),
+        "--feature-topic",
+        topic_for(run, version, "features"),
+        "--late-topic",
+        topic_for(run, version, "late"),
+        "--group-id",
+        f"drill-upgrade-job-v{version}-{run}",
+        "--job-name",
+        f"drill-upgrade-v{version}-{run}",
     )
     match = re.search(r"JobID\s+([0-9a-fA-F]{32})", f"{done.stdout}\n{done.stderr}")
     if match is None:
@@ -165,11 +183,24 @@ def start_materializer(spec: Path, run: str, version: int, logs: Path) -> subpro
     )
     log_path = logs / f"materializer_v{version}.log"
     process = subprocess.Popen(
-        [sys.executable, "-m", "featureforge.streaming.materialize_spec", "--spec", str(spec),
-         "--bootstrap-servers", BOOTSTRAP, "--redis-url", REDIS,
-         "--topic", topic_for(run, version, "features"),
-         "--group-id", f"drill-upgrade-mat-v{version}-{run}"],
-        cwd=ROOT, stdout=log_path.open("w"), stderr=subprocess.STDOUT,
+        [
+            sys.executable,
+            "-m",
+            "featureforge.streaming.materialize_spec",
+            "--spec",
+            str(spec),
+            "--bootstrap-servers",
+            BOOTSTRAP,
+            "--redis-url",
+            REDIS,
+            "--topic",
+            topic_for(run, version, "features"),
+            "--group-id",
+            f"drill-upgrade-mat-v{version}-{run}",
+        ],
+        cwd=ROOT,
+        stdout=log_path.open("w"),
+        stderr=subprocess.STDOUT,
     )
     time.sleep(5)
     if process.poll() is not None:
@@ -180,9 +211,21 @@ def start_materializer(spec: Path, run: str, version: int, logs: Path) -> subpro
 def start_service(specs_dir: Path, logs: Path, label: str) -> subprocess.Popen:
     executable = Path(sys.executable).parent / "featureforge-serve"
     return subprocess.Popen(
-        [str(executable), "--host", "127.0.0.1", "--port", str(SERVICE_PORT),
-         "--redis-url", REDIS, "--specs-dir", str(specs_dir), "--quiet"],
-        cwd=ROOT, stdout=(logs / f"service_{label}.log").open("w"), stderr=subprocess.STDOUT,
+        [
+            str(executable),
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(SERVICE_PORT),
+            "--redis-url",
+            REDIS,
+            "--specs-dir",
+            str(specs_dir),
+            "--quiet",
+        ],
+        cwd=ROOT,
+        stdout=(logs / f"service_{label}.log").open("w"),
+        stderr=subprocess.STDOUT,
     )
 
 
@@ -205,7 +248,9 @@ def topic_has_records(topic: str) -> bool:
         }
     )
     try:
-        low, high = consumer.get_watermark_offsets(TopicPartition(topic, 0), timeout=5, cached=False)
+        low, high = consumer.get_watermark_offsets(
+            TopicPartition(topic, 0), timeout=5, cached=False
+        )
         return high > low
     except Exception:
         return False
@@ -215,6 +260,7 @@ def topic_has_records(topic: str) -> bool:
 
 def sender(users: list[str], topic: str, rate: float, stop: threading.Event) -> None:
     from confluent_kafka import Producer
+
     from featureforge.streaming.contracts.events import InteractionEventV1
 
     producer = Producer({"bootstrap.servers": BOOTSTRAP})
@@ -222,9 +268,15 @@ def sender(users: list[str], topic: str, rate: float, stop: threading.Event) -> 
     while not stop.is_set():
         moment = datetime.now(UTC)
         event = InteractionEventV1(
-            event_id=uuid4(), event_time=moment, ingested_at=moment,
-            user_id=users[count % len(users)], content_id=f"content_{uuid4().hex}",
-            event_type="play", play_seconds=0, source="web", schema_version="v1",
+            event_id=uuid4(),
+            event_time=moment,
+            ingested_at=moment,
+            user_id=users[count % len(users)],
+            content_id=f"content_{uuid4().hex}",
+            event_type="play",
+            play_seconds=0,
+            source="web",
+            schema_version="v1",
         )
         producer.produce(topic, partition=0, value=event.model_dump_json().encode())
         producer.poll(0)
@@ -240,8 +292,14 @@ def load_loop(users, rate, t0, rows, stop) -> None:
         result = lookup([{"name": NAME}], users[index % len(users)])
         index += 1
         entry = result["entries"][0] if result["entries"] else {}
-        rows.append({"t": time.monotonic() - t0, "code": result["code"],
-                     "version": entry.get("version"), "status": entry.get("status")})
+        rows.append(
+            {
+                "t": time.monotonic() - t0,
+                "code": result["code"],
+                "version": entry.get("version"),
+                "status": entry.get("status"),
+            }
+        )
         due += 1 / rate
         stop.wait(max(0.0, due - time.monotonic()))
 
@@ -251,8 +309,15 @@ def probe_loop(user, t0, rows, stop) -> None:
         one = lookup([{"name": NAME, "version": 1}], user)
         two = lookup([{"name": NAME, "version": 2}], user)
         first = one["entries"][0] if one["entries"] else {}
-        rows.append({"t": time.monotonic() - t0, "v1": tag(one), "v2": tag(two),
-                     "v1_values": first.get("values"), "v1_defaulted": first.get("defaulted")})
+        rows.append(
+            {
+                "t": time.monotonic() - t0,
+                "v1": tag(one),
+                "v2": tag(two),
+                "v1_values": first.get("values"),
+                "v1_defaulted": first.get("defaulted"),
+            }
+        )
         stop.wait(1.0)
 
 
@@ -328,7 +393,8 @@ def main() -> int:
         ).start()
         wait_for(
             lambda: bool(probe_rows) and probe_rows[-1]["v1"] == OK_STATUS,
-            "version 1 served", 120,
+            "version 1 served",
+            120,
         )
         marks["v1_serving"] = time.monotonic() - t0
         time.sleep(args.warmup)
@@ -353,7 +419,8 @@ def main() -> int:
         marks["service_ready"] = time.monotonic() - t0
         wait_for(
             lambda: any(r["version"] == 2 for r in load_rows if r["t"] > marks["restart_begin"]),
-            "first unversioned answer from version 2", 60,
+            "first unversioned answer from version 2",
+            60,
         )
         marks["first_v2_answer"] = min(
             r["t"] for r in load_rows if r["t"] > marks["restart_begin"] and r["version"] == 2
@@ -364,9 +431,9 @@ def main() -> int:
         processes[0].terminate()
         marks["v1_retired"] = time.monotonic() - t0
         wait_for(
-            lambda: probe_rows[-1]["t"] > marks["v1_retired"]
-            and probe_rows[-1]["v1"] != OK_STATUS,
-            "version 1 to expire", TTL_SECONDS + EXPIRY_ALLOWANCE + 30,
+            lambda: probe_rows[-1]["t"] > marks["v1_retired"] and probe_rows[-1]["v1"] != OK_STATUS,
+            "version 1 to expire",
+            TTL_SECONDS + EXPIRY_ALLOWANCE + 30,
         )
         marks["v1_expired"] = probe_rows[-1]["t"]
         expired = probe_rows[-1]
@@ -375,29 +442,28 @@ def main() -> int:
         before = [r for r in load_rows if r["code"] == 200 and r["t"] < marks["restart_begin"]]
         after = [r for r in load_rows if r["code"] == 200 and r["t"] > marks["first_v2_answer"]]
         window = [
-            r["t"] for r in load_rows
+            r["t"]
+            for r in load_rows
             if r["code"] == 200
             and marks["restart_begin"] - 2 <= r["t"] <= marks["first_v2_answer"] + 2
         ]
-        gap = max((b - a for a, b in zip(window, window[1:])), default=float("inf"))
+        gap = max((b - a for a, b in zip(window, window[1:], strict=False)), default=float("inf"))
         expiry = marks["v1_expired"] - marks["v1_retired"]
         late_probes = [r for r in probe_rows if r["t"] > marks["first_v2_answer"] + 5]
         limit = TTL_SECONDS + EXPIRY_ALLOWANCE
         checks = {
-            "unversioned served version 1 before the switch":
-                {r["version"] for r in before} == {1},
+            "unversioned served version 1 before the switch": {r["version"] for r in before} == {1},
             "explicit version 2 refused before the restart (422)": "http_422" in pre_switch_v2,
             "version 2 caught up before the switch": "v2_caught_up" in marks,
-            "unversioned stayed on version 1 while version 2 data existed":
-                parallel_versions == {1},
-            "unversioned served only version 2 after the switch":
-                {r["version"] for r in after} == {2},
+            "unversioned stayed on version 1 while version 2 data existed": parallel_versions
+            == {1},
+            "unversioned served only version 2 after the switch": {r["version"] for r in after}
+            == {2},
             f"restart gap {gap:.1f}s within {args.gap_limit}s": gap <= args.gap_limit,
-            "version 2 stayed ok after the switch":
-                all(r["v2"] == OK_STATUS for r in late_probes),
+            "version 2 stayed ok after the switch": all(r["v2"] == OK_STATUS for r in late_probes),
             f"version 1 expired {expiry:.0f}s after the stop (limit {limit}s)": expiry <= limit,
-            "expired version 1 gave no invented value":
-                expired["v1_values"] is None or bool(expired["v1_defaulted"]),
+            "expired version 1 gave no invented value": expired["v1_values"] is None
+            or bool(expired["v1_defaulted"]),
         }
         ok = all(checks.values())
         OUTPUT.mkdir(parents=True, exist_ok=True)
