@@ -333,12 +333,39 @@ def reference_time() -> str:
     return (OBSERVATION + min(spec.freshness_slo for spec in specs) / 2).isoformat()
 
 
+SEED_RESERVE_SECONDS = 300
+
+
+def seed_marker(entities: int, started: float, ttls: list[int]) -> str:
+    """The marker of a seed: how many users, and when its first row expires."""
+    return json.dumps({"entities": entities, "expires_at": started + min(ttls)})
+
+
+def seed_is_valid(marker: str | bytes | None, entities: int, needed: float, now: float) -> bool:
+    """A seed is reused when it has the right size and outlives the run plus a reserve.
+
+    A marker without `expires_at` comes from an older version and is replaced.
+    """
+    if marker is None:
+        return False
+    data = json.loads(marker)
+    if data.get("entities") != entities or "expires_at" not in data:
+        return False
+    return data["expires_at"] - now >= needed + SEED_RESERVE_SECONDS
+
+
+def needed_seconds(rates: list[int], warmup: float, duration: float, repeats: int) -> float:
+    """How long the data has to live: a warm-up and all repeats for every rate."""
+    return len(rates) * (warmup + repeats * duration)
+
+
 def seed(client: Any, entities: int, batch: int = 10_000) -> str:
     """Write one valid record per user and feature, and return the reference time."""
     from featureforge.spec.reference import evaluate_expression
     from featureforge.streaming.contracts.feature_record import parse_feature_record, stamp
     from featureforge.streaming.spec_store import RedisSpecStore
 
+    started = time.time()
     templates = []
     for spec in load_specs():
         counts = {a.name: 3 for a in spec.aggregations}
@@ -363,8 +390,10 @@ def seed(client: Any, entities: int, batch: int = 10_000) -> str:
             for key, payload, ttl in templates:
                 pipeline.set(key.replace(TOKEN, entity), payload.replace(TOKEN, entity), ex=ttl)
         pipeline.execute()
-    marker_ttl = min(ttl for _, _, ttl in templates) - 300
-    client.set("loadtest:seed", json.dumps({"entities": entities}), ex=marker_ttl)
+    ttls = [ttl for _, _, ttl in templates]
+    client.set(
+        "loadtest:seed", seed_marker(entities, started, ttls), ex=min(ttls) - SEED_RESERVE_SECONDS
+    )
     return reference_time()
 
 
@@ -410,7 +439,7 @@ def write_cassandra_specs(directory: Path) -> Path:
     return directory
 
 
-def cassandra_seeded_entities(session: Any, keyspace: str) -> int | None:
+def cassandra_seed_marker(session: Any, keyspace: str) -> str | None:
     from featureforge.streaming.cassandra_schema import TABLE
 
     row = session.execute(
@@ -418,7 +447,7 @@ def cassandra_seeded_entities(session: Any, keyspace: str) -> int | None:
         "WHERE entity_key = %s AND entity_value = %s AND feature = %s",
         ("loadtest", "seed", "marker"),
     ).one()
-    return None if row is None else int(json.loads(row.payload)["entities"])
+    return None if row is None else str(row.payload)
 
 
 def seed_cassandra(session: Any, keyspace: str, entities: int, concurrency: int = 64) -> str:
@@ -427,6 +456,7 @@ def seed_cassandra(session: Any, keyspace: str, entities: int, concurrency: int 
 
     from featureforge.streaming.cassandra_schema import TABLE
 
+    started = time.time()
     templates = [
         (
             spec.keys[0],
@@ -449,11 +479,12 @@ def seed_cassandra(session: Any, keyspace: str, entities: int, concurrency: int 
     ):
         if not success:
             raise result
-    marker_ttl = min(template[3] for template in templates) - 300
+    ttls = [template[3] for template in templates]
+    marker_ttl = min(ttls) - SEED_RESERVE_SECONDS
     session.execute(
         f"INSERT INTO {keyspace}.{TABLE} (entity_key, entity_value, feature, payload) "
         f"VALUES (%s, %s, %s, %s) USING TTL {marker_ttl}",
-        ("loadtest", "seed", "marker", json.dumps({"entities": entities})),
+        ("loadtest", "seed", "marker", seed_marker(entities, started, ttls)),
     )
     return reference_time()
 
@@ -576,8 +607,9 @@ def main_cassandra(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory() as directory, open_session(args.cassandra_host) as session:
         specs_dir = write_cassandra_specs(Path(directory))
         ensure_schema(session, keyspace)
-        seeded = cassandra_seeded_entities(session, keyspace)
-        if args.reseed or seeded != args.entities:
+        marker = cassandra_seed_marker(session, keyspace)
+        needed = needed_seconds(rates, args.warmup, args.duration, args.repeats)
+        if args.reseed or not seed_is_valid(marker, args.entities, needed, time.time()):
             print(f"Seeding {args.entities} users in keyspace {keyspace} ...", file=sys.stderr)
             session.execute(f"TRUNCATE {keyspace}.{TABLE}", timeout=300)
             started = time.time()
@@ -662,7 +694,8 @@ def main(argv: list[str] | None = None) -> int:
     rates = [int(value) for value in args.rates.split(",")]
     client = Redis.from_url(args.redis_url)
     marker = client.get("loadtest:seed")
-    if args.reseed or marker is None or json.loads(marker)["entities"] != args.entities:
+    needed = needed_seconds(rates, args.warmup, args.duration, args.repeats)
+    if args.reseed or not seed_is_valid(marker, args.entities, needed, time.time()):
         print(f"Seeding {args.entities} users in {args.redis_url} ...", file=sys.stderr)
         client.flushdb()
         started = time.time()

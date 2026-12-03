@@ -1,0 +1,88 @@
+{
+  "generated_at": "2026-12-02T23:13:06.493131+00:00",
+  "setup": {
+    "backend": "cassandra",
+    "entities": 20000,
+    "cassandra_keyspace": "ff_drill",
+    "cassandra_rows_expected": 40000,
+    "read_consistency": "LOCAL_QUORUM",
+    "entities_per_request": 5,
+    "features": [
+      "user_play_count_1h",
+      "user_skip_rate_24h"
+    ],
+    "access_pattern": "Zipf-like, exponent about 1",
+    "budget_ms": 50.0,
+    "warmup_s": 10.0,
+    "repeats": 1,
+    "service": "one uvicorn process, access log off"
+  },
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M4 Pro",
+    "logical_cpus": 14,
+    "memory_bytes": 25769803776,
+    "python": "3.13.9",
+    "packages": {
+      "fastapi": "0.141.1",
+      "uvicorn": "0.53.0",
+      "starlette": "1.6.0",
+      "redis": "5.3.1",
+      "pydantic": "2.13.5",
+      "numpy": "2.5.3",
+      "psutil": "7.2.2",
+      "cassandra-driver": "3.30.1"
+    },
+    "redis_server": null,
+    "redis_aof_enabled": false,
+    "git": {
+      "commit": "a1f640a80d10896384225ffded1c536a95feaf60",
+      "dirty": false
+    },
+    "cassandra_server": "5.0.9"
+  },
+  "results": [
+    {
+      "target_rps": 1000,
+      "scheduled": 500000,
+      "completed": 500000,
+      "achieved_rps": 999.8976823860219,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 5000000,
+      "entries_not_ok": 2030310,
+      "entry_statuses": {
+        "ok": 2969690,
+        "backend_error": 2030310
+      },
+      "entry_error_types": {
+        "OperationTimedOut": 80,
+        "NoHostAvailable": 2030230
+      },
+      "latency_ms": {
+        "p50": 2.021874999627471,
+        "p90": 3.277834039181471,
+        "p95": 3.8447911385446787,
+        "p99": 10.740046956343582,
+        "p99.9": 25.904891099781562,
+        "max": 101.79362504277378
+      },
+      "service_ms": {
+        "p50": 1.7510419711470604,
+        "p90": 3.0148331774398685,
+        "p95": 3.563457983545959,
+        "p99": 10.062669459730389,
+        "p99.9": 24.328902131180637,
+        "max": 72.45770806912333
+      },
+      "max_in_flight": 26,
+      "reconnects": 0,
+      "duration_s": 500.0,
+      "server_cpu_cores": 0.5874796135685469,
+      "client_cpu_cores": 0.1351642039494934,
+      "workers": 4,
+      "connections_per_worker": 25,
+      "repeat": 1
+    }
+  ]
+}
