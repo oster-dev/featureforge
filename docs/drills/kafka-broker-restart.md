@@ -30,7 +30,7 @@ far below the 2 minutes of `StreamCommandNotPolling`, so neither this alert nor
 
 - An outage of several minutes or a broker that does not come back. The second drill lasts 130 s.
 - Events that arrive while the broker is down. The second batch was written after the broker answered.
-- The materializer, a broker with several nodes and a lost data volume.
+- The materializer across a restart (its outage of 130 s is below), a broker with several nodes and a lost data volume.
 
 ## Outage of 130 seconds
 

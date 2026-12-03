@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 200" width="1280" height="200" role="img" aria-labelledby="t d">
-<title id="t">Metrics for the feature service</title>
-<desc id="d">Prometheus and Grafana for the serving path, and what each number measures.</desc>
+<title id="t">Metrics and alerts for both paths</title>
+<desc id="d">Serving and streaming: Prometheus, Grafana and twelve alert rules with runbooks.</desc>
 <defs>
   <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" stop-color="#0d1117"/><stop offset="1" stop-color="#161b22"/>
@@ -36,6 +36,6 @@
   <circle cx="34" cy="9" r="2.2" fill="#ffd08a"><animate attributeName="opacity" values="1;0.25;1" dur="2.4s" repeatCount="indefinite"/></circle>
 </g>
 <text x="110" y="68" font-family="ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace" font-size="14" letter-spacing="1.5" fill="#e3b341">FEATUREFORGE · OBSERVABILITY</text>
-<text x="56" y="124" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="42" font-weight="800" letter-spacing="-1" fill="#e6edf3">Metrics for the feature service</text>
-<text x="56" y="158" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="17" fill="#9da7b3">Prometheus and Grafana for the serving path, and what each number measures.</text>
+<text x="56" y="124" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="42" font-weight="800" letter-spacing="-1" fill="#e6edf3">Metrics and alerts for both paths</text>
+<text x="56" y="158" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="17" fill="#9da7b3">Serving and streaming: Prometheus, Grafana and twelve alert rules with runbooks.</text>
 </svg>
