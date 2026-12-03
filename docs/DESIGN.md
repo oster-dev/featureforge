@@ -288,7 +288,7 @@ A Metaflow flow trains a model from a training dataset that `build-training-data
   rule are in [docs/runbooks](runbooks).
 
 Alert rules cover the serving path and the streaming path, and each has a runbook. Nothing notifies
-anyone, because there is no Alertmanager. Six recovery drills have a report ([docs/drills](drills/README.md)): a JobManager loss, the loss of the TaskManager under load, a Kafka broker restart and outage, a Redis and a Cassandra stopped under load, and an online store stopped under the materializer. Each ran on one laptop with one small setup. There is none for a spec upgrade, no soak run and no table maintenance for the Iceberg tables.
+anyone, because there is no Alertmanager. Seven recovery drills have a report ([docs/drills](drills/README.md)): a JobManager loss, the loss of the TaskManager under load, a Kafka broker restart and outage, a Redis and a Cassandra stopped under load, an online store stopped under the materializer, and a spec upgrade with a second version beside the first. Each ran on one laptop with one small setup. There is no soak run and no table maintenance for the Iceberg tables.
 
 ## 9. Known limits
 

@@ -14,3 +14,4 @@ Every report names the setup, the result, what it shows and what it does not sho
 | [redis-outage-under-load.md](redis-outage-under-load.md) | Redis | Feature service under constant load |
 | [cassandra-outage-under-load.md](cassandra-outage-under-load.md) | Cassandra | Feature service under load, before and after the reconnect fix |
 | [materializer-store-outage.md](materializer-store-outage.md) | Redis or Cassandra | Materializer and the alert `StreamCommandStopped` |
+| [spec-upgrade.md](spec-upgrade.md) | Nothing; a second spec version runs beside the first | Feature service restart under constant load, old version leaves through its TTL |

@@ -19,9 +19,9 @@ All notable changes, by topic. The delivery status and every known limit are in
   registry gate, and a staging stack with S3-compatible storage and PostgreSQL (ADR-018).
 - Observability for the streaming path: metrics of the materializer, the event writer and Flink, a
   Grafana dashboard, and twelve alert rules with a runbook and a `promtool` test each.
-- Six recovery drills with a report each: a JobManager loss, a TaskManager loss under load, a Kafka
+- Seven recovery drills with a report each: a JobManager loss, a TaskManager loss under load, a Kafka
   broker restart and outage, Redis and Cassandra stopped under load, and an online store stopped
-  under the materializer.
+  under the materializer, and a spec upgrade with two versions side by side.
 - A reconnection delay for the Cassandra connection: the serving entries are `ok` again 16 to 18 s
   after Cassandra starts, before 55 to 257 s.
 - Eight CI jobs, with an ML staging job, a Prometheus rules job and a test that fails when an

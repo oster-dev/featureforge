@@ -81,7 +81,7 @@ flowchart TB
     end
 
     OBS1["Service and streaming metrics,<br/>dashboards, alert rules,<br/>benchmarks"]:::done
-    OBS2["Notification, soak run,<br/>a spec-upgrade drill"]:::plan
+    OBS2["Notification, soak run"]:::plan
     ML["Metaflow, MLflow and registry delivered locally,<br/>promotion and rollback planned"]:::wip
 
     SPEC --> STREAM
@@ -347,7 +347,7 @@ flowchart LR
 | Corrections and historical publication | Skip rate and late corrections. Spec model, exact reference and one generic Flink job for all features, hand-written jobs removed. Spec-driven store and materializer, proven end to end for a YAML-only feature. History, evidence append, published-as-of retrieval and its parity with Redis over a bounded replay (ADR-010, ADR-011). Event fact table (ADR-015) | gap detection inside the history | In progress |
 | Online stores and feature serving | `OnlineStore` protocol with one contract suite for Redis and Cassandra (ADR-013). Feature serving service with a status per value, a reader per backend, and drills for a stopped and a slow Redis and for a stopped Redis and a stopped Cassandra under load (ADR-016) | Several Cassandra nodes, a deadline over the whole request, an asynchronous Cassandra reader | In progress |
 | Mixed-feature ML workflow | Label specs (ADR-012), training datasets in two modes (ADR-014), the `build-training-dataset` command, the dataset loader and the Arrow batch loader, a Metaflow flow with MLflow tracking and a registry gate on a staging stack (ADR-018) | Label audit of the source, batch-only against batch-plus-stream comparison, model-backed inference, promotion and rollback | In progress |
-| Operations and application release | Service and streaming metrics, dashboards, alert rules with runbooks, six recovery drills, benchmarks with a runner and a compare script, clean-clone quickstart, dev container, tour notebook | A notification channel for the alert rules, a spec-upgrade drill, a soak run, a reproducible release | In progress |
+| Operations and application release | Service and streaming metrics, dashboards, alert rules with runbooks, seven recovery drills, benchmarks with a runner and a compare script, clean-clone quickstart, dev container, tour notebook | A notification channel for the alert rules, a soak run, a reproducible release | In progress |
 
 Bounded later extensions: cloud staging deployment and embedding retrieval. The Metaflow flow, MLflow tracking and the registry gate are delivered locally ([ADR-018](adr/ADR-018-ml-workflow.md)). Promotion and rollback are not.
 
