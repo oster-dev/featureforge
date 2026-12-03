@@ -5,6 +5,9 @@ fast it ends and how, and what the next run does with the offset that was commit
 Start Kafka and the store first: docker compose up -d kafka redis, or
 docker compose --profile cassandra up -d cassandra.
 Run it alone, because it stops the shared store.
+Set FEATUREFORGE_DRILL_ALERT=1 to run the materializer on the scrape port 9101 of Prometheus and to
+measure when StreamCommandStopped fires. The alert then stays active for a day, because it ends
+one day after the last scrape.
 """
 
 import contextlib
@@ -13,6 +16,8 @@ import os
 import subprocess
 import sys
 import time
+import urllib.parse
+import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
@@ -41,6 +46,9 @@ COMMIT_EVERY = 100
 BEFORE = 650
 AFTER = 400
 ENDS_WITHIN = 60.0
+PROMETHEUS_URL = os.environ.get("FEATUREFORGE_PROMETHEUS_URL", "http://127.0.0.1:9090")
+SCRAPE_PORT = 9101
+ALERT_WAIT = 300
 
 
 def record_json(spec, entity):
@@ -86,6 +94,25 @@ def produce(topic, payloads):
         producer.produce(topic, value=value.encode("utf-8"), on_delivery=on_delivery)
     assert producer.flush(15) == 0, "Kafka producer still has pending messages"
     assert not errors, f"Kafka delivery failed: {errors}"
+
+
+def prometheus(path):
+    with urllib.request.urlopen(f"{PROMETHEUS_URL}{path}", timeout=5) as response:  # noqa: S310
+        return json.load(response)["data"]
+
+
+def scraped_up():
+    query = urllib.parse.quote('up{job="materializer"}')
+    result = prometheus(f"/api/v1/query?query={query}")["result"]
+    return any(item["value"][1] == "1" for item in result)
+
+
+def stopped_alert_state():
+    alerts = prometheus("/api/v1/alerts")["alerts"]
+    states = [a["state"] for a in alerts if a["labels"].get("alertname") == "StreamCommandStopped"]
+    if "firing" in states:
+        return "firing"
+    return "pending" if states else None
 
 
 class Store:
@@ -208,16 +235,31 @@ def test_the_materializer_ends_at_a_stopped_store_and_resumes_at_its_offset(back
         keyspace,
     ]
     store = Store(backend, spec, keyspace)
+    measure_alert = bool(os.environ.get("FEATUREFORGE_DRILL_ALERT"))
+    first_arguments = (
+        [*arguments, "--metrics-port", str(SCRAPE_PORT), "--metrics-host", "0.0.0.0"]  # noqa: S104
+        if measure_alert
+        else arguments
+    )
     process = None
     try:
         store.connect()
         create_topic(topic)
         produce(topic, [record_json(spec, entity) for entity in entities[:BEFORE]])
         process = subprocess.Popen(  # noqa: S603
-            arguments, stdout=subprocess.DEVNULL, stderr=log.open("w")
+            first_arguments, stdout=subprocess.DEVNULL, stderr=log.open("w")
         )
         wait_until(lambda: store.present(entities[BEFORE - 1]), 90, "the first batch", process, log)
 
+        if measure_alert:
+            wait_until(scraped_up, 90, "Prometheus to scrape the materializer", process, log)
+            wait_until(
+                lambda: stopped_alert_state() is None,
+                60,
+                "the alert from earlier runs to resolve",
+                process,
+                log,
+            )
         store.stop()
         stopped = time.monotonic()
         produce(topic, [record_json(spec, entity) for entity in entities[BEFORE:]])
@@ -227,6 +269,18 @@ def test_the_materializer_ends_at_a_stopped_store_and_resumes_at_its_offset(back
         assert process.poll() is not None, "the materializer still runs 120 s after the stop"
         assert process.returncode != 0
         assert "Materialization failed" in log.read_text()
+        alert = {}
+        if measure_alert:
+            while time.monotonic() - stopped < ALERT_WAIT:
+                state = stopped_alert_state()
+                if state is not None and state not in alert:
+                    alert[state] = round(time.monotonic() - stopped, 1)
+                if state == "firing":
+                    break
+                time.sleep(2)
+            assert "firing" in alert, (
+                f"StreamCommandStopped did not fire in {ALERT_WAIT} s: {alert}"
+            )
 
         store.start()
         started = time.monotonic()
@@ -254,6 +308,7 @@ def test_the_materializer_ends_at_a_stopped_store_and_resumes_at_its_offset(back
                     "store_back_s": round(store_back, 1),
                     "second_run": results,
                     "replays_expected": BEFORE % COMMIT_EVERY,
+                    "alert_after_stop_s": alert,
                     "missing": len(missing),
                 }
             )
