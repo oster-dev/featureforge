@@ -7,7 +7,7 @@ Test: `test_generic_job_is_resubmitted_from_a_retained_checkpoint_after_the_jobm
 `tests/integration/test_generic_job_checkpoint_recovery.py`. Local development machine, Docker
 Compose, Flink 1.20.3, one JobManager and one TaskManager.
 
-## Set-up
+## Setup
 
 The cluster writes its checkpoints to the volume `flink-savepoints` (`state.checkpoints.dir`) and keeps
 them when a job ends (`RETAIN_ON_CANCELLATION`). Without a directory Flink keeps the checkpoints in the
@@ -28,7 +28,7 @@ There is no HA service, so the job does not continue on its own. It has to be su
 then it resumes from the retained checkpoint and from the committed Kafka offsets. The redelivery must
 not count, and the correction must count once.
 
-## Observed
+## Result
 
 | Measure | Value |
 |---|---|
@@ -42,6 +42,12 @@ not count, and the correction must count once.
 The count of 2 means the state of the dedupe and the window survived. A 3 would mean the dedupe state
 was lost. The events published while the JobManager was down were read after the resubmission, and
 none was lost or counted twice.
+
+## What it shows
+
+- With the JobManager gone, no job runs, and the generic job resumes only after it is submitted again from the retained checkpoint.
+- The state of the dedupe and of the window survives the loss: the redelivered event does not count, and the late correction counts once (count of 2).
+- The events published while the JobManager was down are read after the resubmission, none is lost and none is counted twice.
 
 ## What it does not show
 
