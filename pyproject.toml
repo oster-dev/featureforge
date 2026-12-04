@@ -36,7 +36,7 @@ dependencies = [
   "pandas>=2.2,<3.0",
   "pyarrow>=17,<20",
   "pydantic>=2.8,<3.0",
-  "PyYAML>=6.0,<7.0",
+  "PyYAML>=6.0.4,<7.0",
   "rich>=13.7,<14.0",
 ]
 
