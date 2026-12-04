@@ -8,7 +8,7 @@
 
 <div align="center">
 
-**Last updated: 2026-12-03** &nbsp;·&nbsp; [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
+**Last updated: 2026-12-04** &nbsp;·&nbsp; [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
 
 [At a glance](#at-a-glance) · [Delivered](#delivered) · [In progress](#in-progress) · [Next](#next) · [Known gaps](#known-gaps) · [Out of scope](#deliberately-out-of-scope) · [Reading the evidence](#how-to-read-the-evidence)
 
@@ -176,7 +176,8 @@ profiles of change 6 used throwaway scripts).
 |---|---|
 | **Recovery is not automatic after a JobManager loss** | The stack has no HA service. After the JobManager is lost no job runs until it is submitted again from a retained checkpoint ([runbook](docs/runbooks/flink-target-down.md)). The drill shows this for one small state, with 45.7 s from the kill to a running job in a local run. A crash during the write of a checkpoint and a large state are not tested. The recovery tests cover the play-count spec only. |
 | **Dedupe expiry is shown with a shortened TTL (30 s) for the play-count spec, not at 24 h or 48 h** | The production values are configuration. A redelivery after expiry is counted again, so replay protection is bounded by the TTL. |
-| **Single-partition Kafka topics only** | Partition scaling is not demonstrated. |
+| **Single-partition Kafka topics, except for the generic Flink job** | The generic job scales over partitions: one watermark per partition and 1.60 times the throughput at parallelism 2 and 2.56 times at 4, on one laptop with one TaskManager ([ADR-019](docs/adr/ADR-019-per-partition-watermarks-and-source-parallelism.md), [benchmarks](docs/benchmarks-streaming.md)). The materializer, the event writer and the validation job read one partition, and the feature topic has one. |
+| **`approx_distinct` under parallelism is not verified for Flink** | ADR-017 records different sketch merges for Spark. The Flink result at a parallelism above 1 is not measured. |
 | **Flink Kafka sinks are `AT_LEAST_ONCE`** | No exactly-once claim. |
 | **The TaskManager loss under load is drilled at one small setting** | One partition, parallelism 1, 10 events per second, five keys and the default heartbeat values. A higher rate, a large state, a crash during a checkpoint and shorter heartbeat values are not drilled ([report](docs/drills/taskmanager-loss-under-load.md)). |
 | **TaskManager failure in long CI runs is isolated, not explained** | A fresh TaskManager per module isolates it. The metaspace is logged per module to test a class-loading-leak hypothesis. Root cause open. |

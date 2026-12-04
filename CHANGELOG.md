@@ -8,6 +8,9 @@ All notable changes, by topic. The delivery status and every known limit are in
 - Spec-driven streaming: one generic Flink job, a spec-driven store and materializer, and the
   operators count, sum, avg, min, max, ratio, `last_k` and `approx_distinct`
   (ADR-008, ADR-009, ADR-017).
+- Per-partition watermarks and one source subtask per partition in the generic Flink job, so
+  `--parallelism` takes effect, and a throughput benchmark at parallelism 1, 2 and 4
+  (ADR-019).
 - Time model, publication history and published-as-of retrieval (ADR-010, ADR-011).
 - Label specs and training datasets in two modes, with an Arrow batch loader (ADR-012, ADR-014).
 - An Iceberg event fact store with an idempotent writer (ADR-015).
