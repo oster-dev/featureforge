@@ -57,6 +57,9 @@ dev = [
   "types-PyYAML>=6.0,<7.0",
   "pandas-stubs>=2.2",
   "fastapi>=0.115,<1.0",
+  # opentelemetry-api 1.46.0 breaks the native telemetry of FastAPI 0.142+: every request
+  # fails in get_logger(). Remove the limit when FastAPI or OpenTelemetry fixes it.
+  "opentelemetry-api<1.46",
   "httpx>=0.27,<1.0",
   "uvicorn>=0.30,<1.0",
   "psutil>=5.9,<8",
@@ -74,6 +77,9 @@ notebook = [
 
 serve = [
   "fastapi>=0.115,<1.0",
+  # opentelemetry-api 1.46.0 breaks the native telemetry of FastAPI 0.142+: every request
+  # fails in get_logger(). Remove the limit when FastAPI or OpenTelemetry fixes it.
+  "opentelemetry-api<1.46",
   "uvicorn[standard]>=0.30,<1.0",
   "redis[hiredis]>=4.2.2,<6",
   "prometheus-client>=0.20,<1.0",

@@ -40,6 +40,8 @@ left windows open. The job also called `env.set_parallelism(1)`, which hid both 
   does not fail. It shows as merged watermarks or as idle subtasks.
 - At parallelism 1 the operator that holds the windows limits the throughput: about 1,400 to
   1,600 window updates per second on the measured laptop, for 60, 6 and 2 windows per event.
-  The cost follows the windows, not the events, so the slide of a spec is a throughput setting
+  The cost follows the windows, not the events, so the slide of a spec is a throughput setting.
+  Most of the cost of an update is a blocking read of its state from the JVM, and a larger Python
+  state cache removes most of these reads: 1.2 to 1.9 times in the measured runs
   (docs/benchmarks-streaming.md).
 - Every later change to the watermark or the partitions has a test that fails without it.

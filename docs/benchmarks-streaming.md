@@ -133,8 +133,45 @@ Findings:
 - There is almost no fixed start-up part. What looks like one in a fit of two sizes of one spec is the
   writing of the output windows at the end, which depends on the spec, the users and the minutes.
 
-Not shown: where the time goes inside one window update (state access, the call into the Python
-worker, the serialization). That needs a profile inside the Python worker.
+The next section shows where the time of one window update goes.
+
+## State cache of the Python worker
+
+The window state lives in the JVM, and the Python worker reaches it through a cache. A profile of the
+worker (`python.profile.enabled`) for the 10 minute slide with 10,000 events at parallelism 1 shows
+that the default cache is too small for this job: 55,206 blocking requests for the state of 60,000
+window updates, about 285 µs each. The functions of the job are not the cost: `add` took 0.97 s for
+its 60,000 calls in the profile, and the same functions called without Flink take about 2 µs for an
+update, 4 µs for an output window and 9 µs for an event.
+
+With `python.state.cache-size=100000` the blocking requests fall to 7,942, the number of output
+windows. Reports at the same sizes as above, two runs each (the 6,000 event row of the default is the
+report of c7e6f02), with the option set through `--flink-option`:
+
+| Slide (windows per event) | Events | Default s | Cache 100000 s | Factor | Updates/s default | Updates/s cache |
+|---|---|---|---|---|---|---|
+| 1 min (60) | 3,000 | 143.6 | 84.3 | 1.70 | 1,253 | 2,136 |
+| 1 min (60) | 6,000 | 252.8 | 133.9 | 1.89 | 1,424 | 2,689 |
+| 10 min (6) | 10,000 | 41.6 | 25.8 | 1.61 | 1,441 | 2,326 |
+| 10 min (6) | 30,000 | 112.7 | 65.8 | 1.71 | 1,598 | 2,735 |
+| 30 min (2) | 20,000 | 30.0 | 24.6 | 1.22 | 1,332 | 1,624 |
+| 30 min (2) | 60,000 | 84.5 | 68.1 | 1.24 | 1,421 | 1,763 |
+
+- The gain is 1.6 to 1.9 times at 60 and 6 windows per event and 1.2 times at 2. With the cache the
+  specs with 60 and 6 windows do about the same number of window updates per second, the spec with
+  2 windows fewer, probably because the cost of an event and of an output window weighs more there.
+- The cost that remains is in state calls too: writing the changed state back at the end of every
+  bundle (`commit`, 19.5 s cumulative in the profile, more than before because more state waits in
+  the cache until then), the read when a window fires (7,942 requests, about 517 µs each) and the
+  timers (120,000 registrations, 2.0 s).
+
+Limits: the cache has to hold the live states, here 1,000 users times up to 60 windows. With many more
+entities the requests come back. The memory of the worker is not measured. The profile is one run per
+setting and its log is not in the repository. The name and the default of the option are not checked
+against the PyFlink documentation, the number of requests shows that it works.
+
+Run it with
+`python scripts/benchmark_stream_parallelism.py --flink-option python.state.cache-size=100000 --levels 1 --events 6000 --record`.
 
 ## Reproduce
 
