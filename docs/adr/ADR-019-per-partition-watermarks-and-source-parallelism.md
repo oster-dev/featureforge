@@ -30,7 +30,7 @@ left windows open. The job also called `env.set_parallelism(1)`, which hid both 
 5. **Out of scope.** The materializer, the event writer and the validation job still read one
    partition. `approx_distinct` under parallelism is not verified for Flink (ADR-017 records
    different sketch merges for Spark). A cluster with several TaskManagers is not measured.
-   Whether a shorter overlap of the windows raises the throughput is a hypothesis and not tested.
+   Where the time goes inside one window update is not measured.
 
 ## Consequences
 
@@ -38,7 +38,8 @@ left windows open. The job also called `env.set_parallelism(1)`, which hid both 
   TaskManager has two slots. The benchmark uses `docker/compose.scale.yml` with four.
 - The operator keeps the source parallelism in step with the number of partitions. A mismatch
   does not fail. It shows as merged watermarks or as idle subtasks.
-- At parallelism 1 the operator that holds the windows limits the throughput: about 1,400
-  window updates per second on the measured laptop. Whether the window overlap is the cause is
-  not tested (docs/benchmarks-streaming.md).
+- At parallelism 1 the operator that holds the windows limits the throughput: about 1,400 to
+  1,600 window updates per second on the measured laptop, for 60, 6 and 2 windows per event.
+  The cost follows the windows, not the events, so the slide of a spec is a throughput setting
+  (docs/benchmarks-streaming.md).
 - Every later change to the watermark or the partitions has a test that fails without it.

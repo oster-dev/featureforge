@@ -48,10 +48,9 @@ Limits:
 - One laptop. The 14 CPUs are shared by Flink, Kafka, Redis and the other containers.
 - One TaskManager. A cluster with several TaskManagers and a network between them is not
   described.
-- The run time contains a fixed part (start of the Python workers, closing the windows at the end
-  of the bounded input). It is not separated. A test run with 3,000 events at parallelism 4 (not in
-  the report) took 58.2 s, which hints at a fixed part of roughly 15 to 20 s. This is an estimate
-  from two points, so the speedup in steady state may be higher than in the table.
+- The events per second depend on the size of the run, because the output windows do not grow with
+  the events. See the section on the window overlap. The factors of the parallelism compare equal
+  loads.
 - A bounded read of a filled topic. A live producer, a backlog and a recovery are not measured.
 - Only the source parallelism equal to the number of partitions was measured, and only this spec.
 - Kafka, the materializer and the stores are not part of the measurement.
@@ -91,9 +90,51 @@ Findings:
 - Kafka averages 10 to 12% of a CPU and peaks at about one CPU. Cassandra and the other
   containers use less.
 
-Not shown: where the time goes inside the windows and sink operator, and whether the window
-overlap is the cause. Both need a profile inside the Python worker or a spec with a smaller
-overlap.
+Not shown: where the time goes inside the windows and sink operator. The next section shows that
+the cost follows the number of windows.
+
+## Window overlap
+
+The same job with two variants of the spec: a slide of 10 minutes (6 windows per event) and of 30
+minutes (2) instead of 1 minute (60). The specs are `fixtures/specs/user_play_count_1h_slide10m.yaml`
+and `..._slide30m.yaml`, for example
+`python scripts/benchmark_stream_parallelism.py --spec-file fixtures/specs/user_play_count_1h_slide10m.yaml --levels 1 --events 30000 --record`.
+Parallelism 1, two runs per size at commit ed6b0eb. The row with 6,000 events is from the report at
+c7e6f02 (three runs). The load keeps 1,000 users and 30 minutes of event time, so the number of
+output windows does not grow with the number of events. Every run passed the check of the sum.
+
+| Slide (windows per event) | Events | Output windows | Run time s | Events/s | Window updates/s |
+|---|---|---|---|---|---|
+| 1 min (60) | 3,000 | 69,648 | 143.6 | 20.9 | 1,253 |
+| 1 min (60) | 6,000 | 79,954 | 252.8 | 23.7 | 1,424 |
+| 10 min (6) | 10,000 | 7,942 | 41.6 | 240.2 | 1,441 |
+| 10 min (6) | 30,000 | 8,017 | 112.7 | 266.3 | 1,598 |
+| 30 min (2) | 20,000 | 2,012 | 30.0 | 665.9 | 1,332 |
+| 30 min (2) | 60,000 | 2,034 | 84.5 | 710.4 | 1,421 |
+
+Findings:
+
+- At the largest size of each spec the job does 1,424, 1,598
+  and 1,421 window updates per second, although the windows per event differ by a
+  factor of 30. The cost follows the windows, not the events. The slide of a spec is a throughput
+  setting: 266 events per second at 10 minutes and 710 at 30
+  minutes, against 23.7 at 1 minute.
+- A fit of the run time to the start, the events, the window updates and the output windows gives
+  0.6 s, 0.26 ms per event, 0.56 ms per window update and
+  0.61 ms per output window, with a largest deviation of 1.1 s over the six
+  points. Six points for four parameters leave two degrees of freedom, and the update and the output
+  both grow with the number of windows. Only their sum (about 1.2 ms per
+  window) is reliable.
+- The events per second depend on the size of the run: 20.9 at 3,000 events and
+  23.7 at 6,000 for the same spec, because the output windows
+  (69,648 and 79,954) hardly grow with the events. The window update is
+  the unit that carries over to other loads. The factors of the parallelism above compare equal loads
+  and are not affected.
+- There is almost no fixed start-up part. What looks like one in a fit of two sizes of one spec is the
+  writing of the output windows at the end, which depends on the spec, the users and the minutes.
+
+Not shown: where the time goes inside one window update (state access, the call into the Python
+worker, the serialization). That needs a profile inside the Python worker.
 
 ## Reproduce
 
