@@ -189,9 +189,9 @@ pytest -v -ra -m integration \
 ```
 
 `make test-streaming` rebuilds the default stack and runs the same modules as CI does, each
-against a fresh TaskManager, through
+against a fresh TaskManager unless it runs no Flink job, through
 [`scripts/ci/run_flink_integration.sh`](scripts/ci/run_flink_integration.sh). Set
-`COMPOSE_PROFILES=cassandra` for it as the CI job does. CI runs the modules in two shards (`FLINK_SHARD=0` and `FLINK_SHARDS=2` select the first half), and `FLINK_DRY_RUN=1` prints the modules of a shard without running them.
+`COMPOSE_PROFILES=cassandra` for it as the CI job does. CI runs the modules in three shards (`FLINK_SHARD=0` and `FLINK_SHARDS=3` select the first third), and `FLINK_DRY_RUN=1` prints the modules of a shard without running them. A module whose source never mentions `flink`, `jobmanager` or `taskmanager` runs without a TaskManager restart.
 
 </details>
 
@@ -464,8 +464,9 @@ Rules:
 Running many PyFlink jobs on one long-lived TaskManager became unstable in CI
 after roughly 7 to 8 jobs. Tests that start Flink jobs therefore recreate the
 TaskManager first (`fresh_taskmanager()`), start jobs with `--parallelism 1`,
-and wait for a terminal job state after cancelling. The underlying cause is
-still open, so treat this as isolation, not a fix.
+and wait for a terminal job state after cancelling. The one exception is
+`test_generic_job_partitions.py`, which also runs jobs with parallelism 2. The underlying
+cause is still open, so treat this as isolation, not a fix.
 
 When a Flink test fails, read the root cause from the Flink REST API
 (`/jobs/<id>/exceptions`) before changing timeouts or retries. Submit

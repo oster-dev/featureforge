@@ -48,3 +48,11 @@ def test_the_status_date_is_not_older_than_the_newest_adr():
     updated = date.fromisoformat(match.group(1))
 
     assert updated >= newest, f"STATUS.md says {updated}, but {newest_name} is from {newest}"
+
+
+def test_the_status_header_links_every_adr_from_adr_008_on():
+    status = (ROOT / "STATUS.md").read_text()
+    expected = [path.name for path in _adr_files() if int(path.name[4:7]) >= 8]
+    missing = [name for name in expected if f"docs/adr/{name}" not in status]
+
+    assert not missing, f"ADRs missing in the STATUS header: {missing}"

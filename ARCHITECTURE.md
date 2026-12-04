@@ -109,7 +109,7 @@ flowchart TB
 | Batch path v1: retrieval and materialization | Feast, point-in-time joins |
 | ML workflow | A Metaflow flow trains from a training dataset, MLflow tracks the run with the lineage of the dataset and registers a model behind a gate (ADR-018) |
 | Observability | Prometheus metrics of the service, the two streaming commands and Flink, provisioned Grafana dashboards, twelve alert rules with runbooks, an open-load benchmark with a compare script |
-| Recovery | Six recovery drills with a report each ([docs/drills/](docs/drills/README.md)) |
+| Recovery | Seven recovery drills with a report each ([docs/drills/](docs/drills/README.md)) |
 | Quality | pytest, Ruff, mypy, eight CI jobs |
 
 ---
@@ -661,7 +661,7 @@ flowchart LR
 | Python 3.11 and 3.12 | The tests marked not `integration` on two more supported versions |
 | Serving integration | Generate, backfill, apply, materialize, online parity, Redis store tests, the contract suite on Redis, the feature service on a real, a stopped and a slow Redis, history, published-as-of join and training dataset tests. Fails on a skipped test |
 | Cassandra | The node, the table schema, the contract suite on Cassandra and the Cassandra serving reader. Fails on a skipped test |
-| Streaming integration | Full Compose stack with the Cassandra profile, 35 modules (two parallel shards) of joined Kafka, Flink, Redis and Cassandra tests, including the generic spec-driven job |
+| Streaming integration | Full Compose stack with the Cassandra profile, 35 modules (three parallel shards) of joined Kafka, Flink, Redis and Cassandra tests, including the generic spec-driven job |
 | ML staging | The training flow runs against the ml Compose profile (S3-compatible storage, PostgreSQL, an MLflow server). Fails on a skipped test |
 | Prometheus rules | `promtool` checks the configuration and runs the unit tests of the alert rules |
 | Benchmark smoke | The benchmark tool runs against Redis. It is not a performance gate |
@@ -697,7 +697,7 @@ flowchart LR
         direction TB
         B1[Spec engine<br/>composite keys,<br/>float components]:::wip
         B2[History and datasets<br/>Iceberg offline store]:::wip
-        B3[Operations<br/>alerts and six drills,<br/>open: spec upgrade, soak run]:::wip
+        B3[Operations<br/>alerts and seven drills,<br/>open: soak run]:::wip
         B4[ML workflow<br/>training, registry, staging stack<br/>simulated data]:::wip
     end
     subgraph Plan["Planned"]
@@ -713,7 +713,7 @@ flowchart LR
     classDef plan fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Planned and **not implemented**: a list default for the fallback, a notification channel for the alert rules, the remaining recovery drill (a spec upgrade) and a soak run, a catalog, embeddings, and promotion and rollback for the ML workflow. Scope and order: [STATUS.md](STATUS.md) and
+Planned and **not implemented**: a list default for the fallback, a notification channel for the alert rules, a soak run, a catalog, embeddings, and promotion and rollback for the ML workflow. Scope and order: [STATUS.md](STATUS.md) and
 [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md).
 
 ---
@@ -753,8 +753,8 @@ Planned and **not implemented**: a list default for the fallback, a notification
 - Serving is measured on one laptop with one service process. The budget is a socket timeout
   and not a deadline over the whole request. Rare bursts of `backend_error` from timeouts
   appeared with both backends, and the cause is open ([docs/benchmarks.md](docs/benchmarks.md)).
-- Alert rules exist, but nothing notifies anyone. Six recovery drills ran on one laptop with one
-  small setup each. A spec upgrade is not drilled, and there is no soak run.
+- Alert rules exist, but nothing notifies anyone. Seven recovery drills ran on one laptop with one
+  small setup each. There is no soak run.
 - The TaskManager instability seen in CI is isolated, not explained.
 
 ## Decisions
