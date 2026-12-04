@@ -1,0 +1,208 @@
+{
+  "generated_at": "2026-12-04T10:50:09.707035+00:00",
+  "setup": {
+    "events": 6000,
+    "users": 1000,
+    "span_minutes": 30,
+    "spec": "user_play_count_1h",
+    "levels": [
+      1,
+      2,
+      4
+    ],
+    "repeats": 3,
+    "order": [
+      1,
+      2,
+      4,
+      1,
+      2,
+      4,
+      1,
+      2,
+      4
+    ],
+    "method": "preloaded topic, bounded job, time from RUNNING to the end",
+    "task_slots": 4
+  },
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M4 Pro",
+    "logical_cpus": 14,
+    "memory_bytes": 25769803776,
+    "docker_cpus": 14,
+    "docker_memory_bytes": 8321150976,
+    "python": "3.13.9",
+    "flink": "1.20.3",
+    "git": {
+      "commit": "c7e6f02faca28a187a54d02d8807083454c76864",
+      "dirty": false
+    }
+  },
+  "summary": {
+    "1": {
+      "runs": 3,
+      "min": 23.7,
+      "median": 23.7,
+      "max": 23.8
+    },
+    "2": {
+      "runs": 3,
+      "min": 37.8,
+      "median": 37.9,
+      "max": 38.0
+    },
+    "4": {
+      "runs": 3,
+      "min": 60.5,
+      "median": 60.8,
+      "max": 60.8
+    }
+  },
+  "results": [
+    {
+      "parallelism": 1,
+      "events": 6000,
+      "state": "FINISHED",
+      "running_s": 252.82,
+      "events_per_s": 23.7,
+      "window_updates_per_s": 1423.9,
+      "records": 79954,
+      "windows": 79954,
+      "duplicate_records": 0,
+      "play_count_sum": 360000,
+      "late_records": 0,
+      "expected_play_count_sum": 360000,
+      "correct": true,
+      "run": 1
+    },
+    {
+      "parallelism": 2,
+      "events": 6000,
+      "state": "FINISHED",
+      "running_s": 158.67,
+      "events_per_s": 37.8,
+      "window_updates_per_s": 2268.9,
+      "records": 79954,
+      "windows": 79954,
+      "duplicate_records": 0,
+      "play_count_sum": 360000,
+      "late_records": 0,
+      "expected_play_count_sum": 360000,
+      "correct": true,
+      "run": 2
+    },
+    {
+      "parallelism": 4,
+      "events": 6000,
+      "state": "FINISHED",
+      "running_s": 98.68,
+      "events_per_s": 60.8,
+      "window_updates_per_s": 3648.2,
+      "records": 79954,
+      "windows": 79954,
+      "duplicate_records": 0,
+      "play_count_sum": 360000,
+      "late_records": 0,
+      "expected_play_count_sum": 360000,
+      "correct": true,
+      "run": 3
+    },
+    {
+      "parallelism": 1,
+      "events": 6000,
+      "state": "FINISHED",
+      "running_s": 253.25,
+      "events_per_s": 23.7,
+      "window_updates_per_s": 1421.5,
+      "records": 79954,
+      "windows": 79954,
+      "duplicate_records": 0,
+      "play_count_sum": 360000,
+      "late_records": 0,
+      "expected_play_count_sum": 360000,
+      "correct": true,
+      "run": 4
+    },
+    {
+      "parallelism": 2,
+      "events": 6000,
+      "state": "FINISHED",
+      "running_s": 158.0,
+      "events_per_s": 38.0,
+      "window_updates_per_s": 2278.5,
+      "records": 79954,
+      "windows": 79954,
+      "duplicate_records": 0,
+      "play_count_sum": 360000,
+      "late_records": 0,
+      "expected_play_count_sum": 360000,
+      "correct": true,
+      "run": 5
+    },
+    {
+      "parallelism": 4,
+      "events": 6000,
+      "state": "FINISHED",
+      "running_s": 98.67,
+      "events_per_s": 60.8,
+      "window_updates_per_s": 3648.5,
+      "records": 79954,
+      "windows": 79954,
+      "duplicate_records": 0,
+      "play_count_sum": 360000,
+      "late_records": 0,
+      "expected_play_count_sum": 360000,
+      "correct": true,
+      "run": 6
+    },
+    {
+      "parallelism": 1,
+      "events": 6000,
+      "state": "FINISHED",
+      "running_s": 251.76,
+      "events_per_s": 23.8,
+      "window_updates_per_s": 1429.9,
+      "records": 79954,
+      "windows": 79954,
+      "duplicate_records": 0,
+      "play_count_sum": 360000,
+      "late_records": 0,
+      "expected_play_count_sum": 360000,
+      "correct": true,
+      "run": 7
+    },
+    {
+      "parallelism": 2,
+      "events": 6000,
+      "state": "FINISHED",
+      "running_s": 158.29,
+      "events_per_s": 37.9,
+      "window_updates_per_s": 2274.3,
+      "records": 79954,
+      "windows": 79954,
+      "duplicate_records": 0,
+      "play_count_sum": 360000,
+      "late_records": 0,
+      "expected_play_count_sum": 360000,
+      "correct": true,
+      "run": 8
+    },
+    {
+      "parallelism": 4,
+      "events": 6000,
+      "state": "FINISHED",
+      "running_s": 99.17,
+      "events_per_s": 60.5,
+      "window_updates_per_s": 3630.1,
+      "records": 79954,
+      "windows": 79954,
+      "duplicate_records": 0,
+      "play_count_sum": 360000,
+      "late_records": 0,
+      "expected_play_count_sum": 360000,
+      "correct": true,
+      "run": 9
+    }
+  ]
+}
