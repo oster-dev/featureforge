@@ -142,7 +142,7 @@ Before pushing, run the full suite once with the compose stack running:
 | A drill script or a drill report (`scripts/drill_*.py`, `docs/drills/`) | `pytest tests/unit/test_drill_reports.py tests/unit/test_drill_store_outage.py`. Run the drill itself alone on a quiet stack, because it stops containers, and record the result in its report |
 
 <details>
-<summary><b>Full streaming selection, identical to CI (34 modules)</b></summary>
+<summary><b>Full streaming selection, identical to CI (35 modules)</b></summary>
 
 <br>
 
@@ -162,6 +162,7 @@ pytest -v -ra -m integration \
   tests/integration/test_generic_job_recovery.py \
   tests/integration/test_generic_job_checkpoint_recovery.py \
   tests/integration/test_generic_job_dedupe_ttl.py \
+  tests/integration/test_generic_job_partitions.py \
   tests/integration/test_generic_job_content_play_count.py \
   tests/integration/test_skip_rate_materialization.py \
   tests/integration/test_redis_skip_rate_store.py \
