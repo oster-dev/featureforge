@@ -34,6 +34,8 @@ SPEC = "/opt/flink/specs/user_play_count_1h.yaml"
 START = datetime(2026, 1, 1, 10, 0, tzinfo=UTC)
 WINDOWS_PER_EVENT = 60
 COMPOSE_FILES = ["-f", "docker-compose.yml", "-f", "docker/compose.scale.yml"]
+FLINK_OPTIONS: list[str] = []
+OPTION = re.compile(r"([a-z][a-z0-9.\-]*)=([A-Za-z0-9._:/\-]+)")
 
 
 def run(*arguments: str, timeout: int = 180) -> str:
@@ -49,6 +51,25 @@ def run(*arguments: str, timeout: int = 180) -> str:
 
 def compose(*arguments: str) -> str:
     return run("docker", "compose", *COMPOSE_FILES, *arguments)
+
+
+def parse_flink_options(items: list[str]) -> list[str]:
+    """Check key=value options for flink run -D and return them sorted by key."""
+    options: dict[str, str] = {}
+    for item in items:
+        match = OPTION.fullmatch(item)
+        if match is None:
+            raise ValueError(f"The Flink option must look like key=value: {item!r}")
+        key, value = match.groups()
+        if key in options:
+            raise ValueError(f"The Flink option {key} is given twice")
+        options[key] = value
+    return [f"{key}={options[key]}" for key in sorted(options)]
+
+
+def report_suffix(options: list[str]) -> str:
+    """The part of the report name that tells runs with other Flink options apart."""
+    return "".join(re.sub(r"[^A-Za-z0-9]+", "-", f"-{option}") for option in options)
 
 
 def flink_api(path: str) -> dict:
@@ -177,6 +198,7 @@ def produce(topic: str, payloads) -> None:
 def submit(parallelism: int, prefix: str, topics: dict[str, str]) -> str:
     output = compose(
         "exec", "-T", "jobmanager", "/opt/flink/bin/flink", "run", "--detached",
+        *[f"-D{option}" for option in FLINK_OPTIONS],
         "--parallelism", str(parallelism),
         "--python", "/opt/flink/jobs/feature_from_spec.py", "--spec", SPEC,
         "--input-topic", topics["input"], "--feature-topic", topics["features"],
@@ -336,7 +358,20 @@ def main() -> int:
         default="feature_repo/specs/user_play_count_1h.yaml",
         help="spec under feature_repo/specs or fixtures/specs",
     )
+    parser.add_argument(
+        "--flink-option",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="Flink option passed to flink run as -DKEY=VALUE, for example "
+        "python.state.cache-size=100000. Repeat for more options.",
+    )
     arguments = parser.parse_args()
+    try:
+        FLINK_OPTIONS[:] = parse_flink_options(arguments.flink_option)
+    except ValueError as error:
+        parser.error(str(error))
+    arguments.flink_option = list(FLINK_OPTIONS)
     spec_name = configure(arguments.spec_file)
 
     if arguments.smoke:
@@ -388,16 +423,16 @@ def main() -> int:
                 "order": order,
                 "method": "preloaded topic, bounded job, time from RUNNING to the end",
                 "task_slots": total_slots(),
+                "flink_options": arguments.flink_option,
             },
             "environment": env,
             "summary": summary,
             "results": results,
         }
+        suffix = report_suffix(arguments.flink_option)
         path = (
-            ROOT
-            / "docs"
-            / "benchmarks"
-            / f"stream-parallelism-{spec_name}-{arguments.events}-{env['git']['commit'][:7]}.json"
+            ROOT / "docs" / "benchmarks" / f"stream-parallelism-{spec_name}-{arguments.events}"
+            f"-{env['git']['commit'][:7]}{suffix}.json"
         )
         path.write_text(json.dumps(report, indent=2) + "\n")
         print(f"report: {path}")
