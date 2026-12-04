@@ -58,7 +58,7 @@ def flink_api(path: str) -> dict:
 
 def git_state() -> dict:
     commit = run("git", "rev-parse", "HEAD").strip()
-    dirty = bool(run("git", "status", "--porcelain").strip())
+    dirty = bool(run("git", "status", "--porcelain", "--", ":(exclude)docs/benchmarks").strip())
     return {"commit": commit, "dirty": dirty}
 
 
@@ -286,6 +286,40 @@ def summarize(results: list[dict]) -> dict:
     return summary
 
 
+UNITS = {"s": 1, "m": 60, "h": 3600}
+
+
+def _seconds(text: str) -> int:
+    match = re.fullmatch(r"(\d+)([smh])", text)
+    if match is None:
+        raise ValueError(f"Unsupported duration {text!r}")
+    return int(match.group(1)) * UNITS[match.group(2)]
+
+
+def configure(spec_file: str) -> str:
+    """Select the spec and derive the windows per event from its size and slide."""
+    global SPEC, WINDOWS_PER_EVENT
+    text = (ROOT / spec_file).read_text()
+    window = re.search(r"window:\s*\{\s*size:\s*(\w+)\s*,\s*slide:\s*(\w+)", text)
+    name = re.search(r"^name:\s*(\S+)", text, re.MULTILINE)
+    if window is None or name is None:
+        raise ValueError(f"No name or window found in {spec_file}")
+    size, slide = _seconds(window.group(1)), _seconds(window.group(2))
+    if size % slide:
+        raise ValueError("The window size must be a multiple of the slide")
+    for host, container in (
+        ("fixtures/specs/", "/opt/flink/fixture-specs/"),
+        ("feature_repo/specs/", "/opt/flink/specs/"),
+    ):
+        if spec_file.startswith(host):
+            SPEC = container + spec_file.removeprefix(host)
+            break
+    else:
+        raise ValueError("The spec must be under fixtures/specs or feature_repo/specs")
+    WINDOWS_PER_EVENT = size // slide
+    return name.group(1)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--events", type=int, default=6_000)
@@ -297,7 +331,13 @@ def main() -> int:
     parser.add_argument("--smoke", action="store_true", help="20,000 events, one repeat")
     parser.add_argument("--record", action="store_true", help="write docs/benchmarks/ (clean tree)")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--spec-file",
+        default="feature_repo/specs/user_play_count_1h.yaml",
+        help="spec under feature_repo/specs or fixtures/specs",
+    )
     arguments = parser.parse_args()
+    spec_name = configure(arguments.spec_file)
 
     if arguments.smoke:
         arguments.events, arguments.repeats = 20_000, 1
@@ -341,7 +381,8 @@ def main() -> int:
                 "events": arguments.events,
                 "users": arguments.users,
                 "span_minutes": arguments.span_minutes,
-                "spec": "user_play_count_1h",
+                "spec": spec_name,
+                "windows_per_event": WINDOWS_PER_EVENT,
                 "levels": levels,
                 "repeats": arguments.repeats,
                 "order": order,
@@ -352,7 +393,12 @@ def main() -> int:
             "summary": summary,
             "results": results,
         }
-        path = ROOT / "docs" / "benchmarks" / f"stream-parallelism-{env['git']['commit'][:7]}.json"
+        path = (
+            ROOT
+            / "docs"
+            / "benchmarks"
+            / f"stream-parallelism-{spec_name}-{arguments.events}-{env['git']['commit'][:7]}.json"
+        )
         path.write_text(json.dumps(report, indent=2) + "\n")
         print(f"report: {path}")
     return 1 if wrong else 0
