@@ -1,0 +1,76 @@
+{
+  "generated_at": "2026-12-04T13:36:35.497404+00:00",
+  "setup": {
+    "events": 20000,
+    "users": 1000,
+    "span_minutes": 30,
+    "spec": "user_play_count_1h_slide30m",
+    "windows_per_event": 2,
+    "levels": [
+      1
+    ],
+    "repeats": 2,
+    "order": [
+      1,
+      1
+    ],
+    "method": "preloaded topic, bounded job, time from RUNNING to the end",
+    "task_slots": 4
+  },
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M4 Pro",
+    "logical_cpus": 14,
+    "memory_bytes": 25769803776,
+    "docker_cpus": 14,
+    "docker_memory_bytes": 8321150976,
+    "python": "3.13.9",
+    "flink": "1.20.3",
+    "git": {
+      "commit": "ed6b0ebeda4c2d5480679e63f148d4c5fd854663",
+      "dirty": false
+    }
+  },
+  "summary": {
+    "1": {
+      "runs": 2,
+      "min": 665.3,
+      "median": 665.8499999999999,
+      "max": 666.4
+    }
+  },
+  "results": [
+    {
+      "parallelism": 1,
+      "events": 20000,
+      "state": "FINISHED",
+      "running_s": 30.06,
+      "events_per_s": 665.3,
+      "window_updates_per_s": 1330.7,
+      "records": 2012,
+      "windows": 2012,
+      "duplicate_records": 0,
+      "play_count_sum": 40000,
+      "late_records": 0,
+      "expected_play_count_sum": 40000,
+      "correct": true,
+      "run": 1
+    },
+    {
+      "parallelism": 1,
+      "events": 20000,
+      "state": "FINISHED",
+      "running_s": 30.01,
+      "events_per_s": 666.4,
+      "window_updates_per_s": 1332.9,
+      "records": 2012,
+      "windows": 2012,
+      "duplicate_records": 0,
+      "play_count_sum": 40000,
+      "late_records": 0,
+      "expected_play_count_sum": 40000,
+      "correct": true,
+      "run": 2
+    }
+  ]
+}
