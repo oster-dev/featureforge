@@ -520,7 +520,7 @@ All of the above run in CI on every pull request and push to `main`, plus a nigh
 | Python 3.11 and 3.12 compatibility | The infrastructure-free tests on the oldest and a middle supported version |
 | Redis and Feast serving integration | Generation → backfill → Feast apply → materialization → online parity; the history table, the published-as-of join and the training datasets; the feature service on a real Redis, with a stopped and a slow Redis behind Toxiproxy; the store contract suite |
 | Cassandra schema, store and contract suite | A real Cassandra 5.0 node: the table schema, conditional writes, the store contract suite and the serving reader |
-| Flink Kafka-to-Redis integration | Full Docker Compose streaming stack, 34 test modules in two shards, each on a fresh TaskManager, including the paths to Cassandra |
+| Flink Kafka-to-Redis integration | Full Docker Compose streaming stack, 35 test modules in two shards, each on a fresh TaskManager, including the paths to Cassandra |
 | ML staging stack | The training flow runs against S3-compatible storage, PostgreSQL and an MLflow server. The job fails on a skipped test |
 | Prometheus alert rules | `promtool` checks the configuration and runs the unit tests of the alert rules |
 | Benchmark smoke (Redis) | The serving benchmark runs end to end against Redis with a short preset |

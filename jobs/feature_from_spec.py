@@ -153,6 +153,24 @@ def parse_arguments() -> argparse.Namespace:
         action="store_true",
         help="Disable automatic job restarts for fail-fast diagnostic runs.",
     )
+    parser.add_argument(
+        "--source-parallelism",
+        type=int,
+        default=1,
+        help="Parallelism of the Kafka source and the watermark generator. Set it to the "
+        "number of partitions of the input topic, so that every subtask reads one partition "
+        "and the watermark is per partition. The rest of the job uses the parallelism of "
+        "'flink run --parallelism'.",
+    )
+    parser.add_argument(
+        "--idle-timeout-seconds",
+        type=float,
+        default=None,
+        help="Mark a source subtask idle after this many seconds without a record, so that "
+        "a subtask without a partition or data does not hold back the watermark. Off by "
+        "default: an event that arrives after the watermark moved on without its partition "
+        "is late.",
+    )
     return parser.parse_args()
 
 
@@ -176,7 +194,8 @@ def main() -> None:
 
     env = StreamExecutionEnvironment.get_execution_environment(configuration)
     env.set_runtime_mode(RuntimeExecutionMode.STREAMING)
-    env.set_parallelism(1)
+    downstream_parallelism = env.get_parallelism()
+    env.set_parallelism(arguments.source_parallelism)
     env.enable_checkpointing(10_000)
 
     source_builder = (
@@ -197,11 +216,18 @@ def main() -> None:
         "validated-interaction-events-source",
     )
 
-    timed_events = raw_events.assign_timestamps_and_watermarks(
-        WatermarkStrategy.for_bounded_out_of_orderness(
-            Duration.of_millis(plan.watermark_delay_ms)
-        ).with_timestamp_assigner(FeatureTimestampAssigner())
+    watermarks = WatermarkStrategy.for_bounded_out_of_orderness(
+        Duration.of_millis(plan.watermark_delay_ms)
     )
+    if arguments.idle_timeout_seconds is not None:
+        watermarks = watermarks.with_idleness(
+            Duration.of_millis(round(arguments.idle_timeout_seconds * 1000))
+        )
+
+    timed_events = raw_events.assign_timestamps_and_watermarks(
+        watermarks.with_timestamp_assigner(FeatureTimestampAssigner())
+    )
+    env.set_parallelism(downstream_parallelism)
 
     unique_events = (
         timed_events.key_by(lambda payload: dedupe_value(plan, payload), key_type=Types.STRING())
