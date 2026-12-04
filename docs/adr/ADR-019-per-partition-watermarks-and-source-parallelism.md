@@ -38,6 +38,7 @@ left windows open. The job also called `env.set_parallelism(1)`, which hid both 
   TaskManager has two slots. The benchmark uses `docker/compose.scale.yml` with four.
 - The operator keeps the source parallelism in step with the number of partitions. A mismatch
   does not fail. It shows as merged watermarks or as idle subtasks.
-- The throughput of the generic job is bounded by the window overlap of the spec: about 1,400
-  window updates per second at parallelism 1 on the measured laptop.
+- At parallelism 1 the operator that holds the windows limits the throughput: about 1,400
+  window updates per second on the measured laptop. Whether the window overlap is the cause is
+  not tested (docs/benchmarks-streaming.md).
 - Every later change to the watermark or the partitions has a test that fails without it.

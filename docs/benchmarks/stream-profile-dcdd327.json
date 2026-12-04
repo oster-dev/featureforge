@@ -1,0 +1,1754 @@
+{
+  "generated_at": "2026-12-04T12:20:23.250989+00:00",
+  "setup": {
+    "events": 3000,
+    "users": 1000,
+    "span_minutes": 30,
+    "interval_s": 5.0,
+    "note": "sampled with docker stats and the Flink REST API; not a throughput benchmark"
+  },
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M4 Pro",
+    "logical_cpus": 14,
+    "memory_bytes": 25769803776,
+    "docker_cpus": 14,
+    "docker_memory_bytes": 8321150976,
+    "python": "3.13.9",
+    "flink": "1.20.3",
+    "git": {
+      "commit": "dcdd327fa86ccb8bdc4b990a9250fddeb88c4177",
+      "dirty": false
+    }
+  },
+  "runs": [
+    {
+      "parallelism": 1,
+      "state": "FINISHED",
+      "samples": [
+        {
+          "t": 0.0,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 312.11,
+              "memory": "1.527GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 1.99,
+              "memory": "786.4MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 3.01,
+              "memory": "22.63MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 1.4,
+              "memory": "137.6MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.58,
+              "memory": "1.739GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.76,
+              "memory": "879.5MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.43,
+              "memory": "281.3MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.75,
+              "memory": "8.766MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "backpressured": 0.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "backpressured": 0.0,
+              "idle": 0.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "backpressured": 0.0,
+              "idle": 0.0
+            }
+          }
+        },
+        {
+          "t": 6.5,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 167.17,
+              "memory": "1.743GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.4,
+              "memory": "786.4MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.18,
+              "memory": "22.63MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.16,
+              "memory": "137.7MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.44,
+              "memory": "1.739GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.36,
+              "memory": "879.5MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.39,
+              "memory": "281.3MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.25,
+              "memory": "8.762MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "backpressured": 0.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "backpressured": 0.0,
+              "idle": 0.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "backpressured": 0.0,
+              "idle": 0.0
+            }
+          }
+        },
+        {
+          "t": 13.6,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 166.62,
+              "memory": "1.832GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.32,
+              "memory": "786.4MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.21,
+              "memory": "22.63MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.19,
+              "memory": "137.7MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 29.29,
+              "memory": "1.739GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.36,
+              "memory": "879.5MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 1.07,
+              "memory": "281.3MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.25,
+              "memory": "8.762MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 0.0,
+              "backpressured": 1000.0,
+              "idle": 2.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 992.0,
+              "idle": 13.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 887.0,
+              "backpressured": 0.0,
+              "idle": 113.0
+            }
+          }
+        },
+        {
+          "t": 20.7,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 167.91,
+              "memory": "1.839GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.32,
+              "memory": "786.4MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.18,
+              "memory": "22.63MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.28,
+              "memory": "138.1MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.51,
+              "memory": "1.739GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.53,
+              "memory": "879.5MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.53,
+              "memory": "281.3MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.81,
+              "memory": "8.773MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 0.0,
+              "backpressured": 1000.0,
+              "idle": 2.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 992.0,
+              "idle": 13.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 887.0,
+              "backpressured": 0.0,
+              "idle": 113.0
+            }
+          }
+        },
+        {
+          "t": 27.7,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 166.45,
+              "memory": "1.844GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.3,
+              "memory": "786.4MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.17,
+              "memory": "22.63MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.13,
+              "memory": "138.1MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.47,
+              "memory": "1.739GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.78,
+              "memory": "879.6MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.38,
+              "memory": "281.3MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.24,
+              "memory": "8.762MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 0.0,
+              "backpressured": 1000.0,
+              "idle": 1.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 996.0,
+              "idle": 6.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 944.0,
+              "backpressured": 0.0,
+              "idle": 56.0
+            }
+          }
+        },
+        {
+          "t": 34.5,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 180.71,
+              "memory": "2.001GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 1.28,
+              "memory": "786.4MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.17,
+              "memory": "22.64MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.99,
+              "memory": "138.7MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 28.99,
+              "memory": "1.739GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.36,
+              "memory": "879.5MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.38,
+              "memory": "281.3MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.84,
+              "memory": "8.766MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 0.0,
+              "backpressured": 1000.0,
+              "idle": 1.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 996.0,
+              "idle": 6.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 944.0,
+              "backpressured": 0.0,
+              "idle": 56.0
+            }
+          }
+        },
+        {
+          "t": 41.5,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 166.97,
+              "memory": "2.016GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.41,
+              "memory": "786.5MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.18,
+              "memory": "22.64MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.17,
+              "memory": "138.7MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.48,
+              "memory": "1.739GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.33,
+              "memory": "879.5MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.44,
+              "memory": "281.3MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.24,
+              "memory": "8.766MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 0.0,
+              "backpressured": 1000.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 32.0,
+              "backpressured": 965.0,
+              "idle": 3.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 968.0,
+              "backpressured": 0.0,
+              "idle": 32.0
+            }
+          }
+        },
+        {
+          "t": 48.6,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 168.42,
+              "memory": "2.01GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.5,
+              "memory": "786.4MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.28,
+              "memory": "22.63MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.26,
+              "memory": "138.9MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.54,
+              "memory": "1.739GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 88.93,
+              "memory": "879.6MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.61,
+              "memory": "281.3MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.24,
+              "memory": "8.762MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 0.0,
+              "backpressured": 1000.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 32.0,
+              "backpressured": 965.0,
+              "idle": 3.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 968.0,
+              "backpressured": 0.0,
+              "idle": 32.0
+            }
+          }
+        },
+        {
+          "t": 55.5,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 177.12,
+              "memory": "2.055GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 1.26,
+              "memory": "786.5MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 4.07,
+              "memory": "22.64MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.23,
+              "memory": "138.9MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 12.8,
+              "memory": "1.739GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.59,
+              "memory": "879.5MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.46,
+              "memory": "281.3MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.25,
+              "memory": "8.766MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 284.0,
+              "backpressured": 716.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 23.0,
+              "backpressured": 975.0,
+              "idle": 2.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 978.0,
+              "backpressured": 0.0,
+              "idle": 22.0
+            }
+          }
+        },
+        {
+          "t": 62.6,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 166.22,
+              "memory": "2.056GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.31,
+              "memory": "786.3MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.18,
+              "memory": "22.84MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.12,
+              "memory": "139.3MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.45,
+              "memory": "1.739GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.35,
+              "memory": "895.5MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.38,
+              "memory": "292MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.24,
+              "memory": "8.77MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 284.0,
+              "backpressured": 716.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 23.0,
+              "backpressured": 975.0,
+              "idle": 2.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 978.0,
+              "backpressured": 0.0,
+              "idle": 22.0
+            }
+          }
+        },
+        {
+          "t": 69.6,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 172.46,
+              "memory": "2.053GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 1.37,
+              "memory": "786.3MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 4.1,
+              "memory": "22.84MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.98,
+              "memory": "139.3MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.51,
+              "memory": "1.739GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 47.35,
+              "memory": "940.2MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.38,
+              "memory": "292MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.87,
+              "memory": "8.766MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 519.0,
+              "backpressured": 481.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 19.0,
+              "backpressured": 981.0,
+              "idle": 0.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            }
+          }
+        },
+        {
+          "t": 76.5,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 166.7,
+              "memory": "2.085GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.41,
+              "memory": "786.3MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.2,
+              "memory": "22.84MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.33,
+              "memory": "139.3MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.47,
+              "memory": "1.739GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.37,
+              "memory": "895.8MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.37,
+              "memory": "292MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.25,
+              "memory": "8.766MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 519.0,
+              "backpressured": 481.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 19.0,
+              "backpressured": 981.0,
+              "idle": 0.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            }
+          }
+        },
+        {
+          "t": 83.6,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 167.46,
+              "memory": "2.087GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.3,
+              "memory": "786.3MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.16,
+              "memory": "22.97MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.17,
+              "memory": "139.3MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.47,
+              "memory": "1.739GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.34,
+              "memory": "908MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.44,
+              "memory": "291.9MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.24,
+              "memory": "8.762MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 769.0,
+              "backpressured": 231.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 20.0,
+              "backpressured": 798.0,
+              "idle": 182.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            }
+          }
+        },
+        {
+          "t": 90.6,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 166.42,
+              "memory": "2.088GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.32,
+              "memory": "786.3MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.17,
+              "memory": "23.14MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.98,
+              "memory": "139.3MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.5,
+              "memory": "1.739GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.52,
+              "memory": "908MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.49,
+              "memory": "291.9MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.24,
+              "memory": "8.766MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 769.0,
+              "backpressured": 231.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 20.0,
+              "backpressured": 798.0,
+              "idle": 182.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            }
+          }
+        },
+        {
+          "t": 97.7,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 165.12,
+              "memory": "2.088GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.33,
+              "memory": "786.2MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.16,
+              "memory": "23.15MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.11,
+              "memory": "139.3MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.45,
+              "memory": "1.739GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.32,
+              "memory": "925.3MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.37,
+              "memory": "306.9MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.24,
+              "memory": "9.016MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 936.0,
+              "backpressured": 64.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 21.0,
+              "backpressured": 631.0,
+              "idle": 348.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            }
+          }
+        },
+        {
+          "t": 104.5,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 143.43,
+              "memory": "2.198GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 1.46,
+              "memory": "776.5MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.18,
+              "memory": "23.15MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 1.05,
+              "memory": "112.3MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.5,
+              "memory": "1.738GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.61,
+              "memory": "926.8MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.52,
+              "memory": "324.4MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 1.0,
+              "memory": "8.812MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 936.0,
+              "backpressured": 64.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 21.0,
+              "backpressured": 631.0,
+              "idle": 348.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            }
+          }
+        },
+        {
+          "t": 111.6,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 140.98,
+              "memory": "2.387GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.44,
+              "memory": "752.8MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 4.33,
+              "memory": "21.14MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.19,
+              "memory": "103.9MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.48,
+              "memory": "1.725GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.85,
+              "memory": "863.2MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.56,
+              "memory": "257.9MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.24,
+              "memory": "8.766MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 401.0,
+              "idle": 599.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            }
+          }
+        },
+        {
+          "t": 118.7,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 138.63,
+              "memory": "2.541GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.61,
+              "memory": "754.2MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.18,
+              "memory": "22.07MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.18,
+              "memory": "103.9MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.48,
+              "memory": "1.725GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.77,
+              "memory": "852.7MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.41,
+              "memory": "257.9MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.25,
+              "memory": "5.109MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 401.0,
+              "idle": 599.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            }
+          }
+        },
+        {
+          "t": 125.5,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 138.01,
+              "memory": "2.724GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.36,
+              "memory": "700.7MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 3.97,
+              "memory": "22.27MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.22,
+              "memory": "103.8MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.54,
+              "memory": "1.716GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 73.06,
+              "memory": "817.6MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.54,
+              "memory": "261.5MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.25,
+              "memory": "5.348MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 151.0,
+              "idle": 849.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            }
+          }
+        },
+        {
+          "t": 132.6,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 129.36,
+              "memory": "2.79GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.31,
+              "memory": "697.5MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.17,
+              "memory": "22.16MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.12,
+              "memory": "103.6MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.44,
+              "memory": "1.718GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.74,
+              "memory": "816.6MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.38,
+              "memory": "264.3MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.24,
+              "memory": "6.141MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 151.0,
+              "idle": 849.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            }
+          }
+        },
+        {
+          "t": 139.7,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 145.21,
+              "memory": "2.793GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.37,
+              "memory": "693.8MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.18,
+              "memory": "22.66MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.37,
+              "memory": "123.4MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.44,
+              "memory": "1.717GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.36,
+              "memory": "844.7MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.39,
+              "memory": "277.3MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.23,
+              "memory": "6.555MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 0.0,
+              "idle": 1000.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            }
+          }
+        }
+      ],
+      "summary": {
+        "samples": 21,
+        "container_cpu_percent": {
+          "featureforge-stream-taskmanager-1": {
+            "mean": 167.3,
+            "max": 312.1
+          },
+          "featureforge-stream-jobmanager-1": {
+            "mean": 0.6,
+            "max": 2.0
+          },
+          "featureforge-stream-feature-service-1": {
+            "mean": 1.1,
+            "max": 4.3
+          },
+          "featureforge-stream-prometheus-1": {
+            "mean": 0.4,
+            "max": 1.4
+          },
+          "featureforge-stream-cassandra-1": {
+            "mean": 3.8,
+            "max": 29.3
+          },
+          "featureforge-stream-kafka-1": {
+            "mean": 10.4,
+            "max": 88.9
+          },
+          "featureforge-stream-grafana-1": {
+            "mean": 0.5,
+            "max": 1.1
+          },
+          "featureforge-stream-redis-1": {
+            "mean": 0.4,
+            "max": 1.0
+          }
+        },
+        "operators_ms_per_second": {
+          "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+            "backpressured": 427.8,
+            "idle": 0.3,
+            "busy": 527.2
+          },
+          "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+            "backpressured": 656.2,
+            "idle": 238.3,
+            "busy": 12.1
+          },
+          "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+            "backpressured": 0.0,
+            "idle": 21.2,
+            "busy": 976.5
+          }
+        }
+      }
+    },
+    {
+      "parallelism": 4,
+      "state": "FINISHED",
+      "samples": [
+        {
+          "t": 0.0,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 527.83,
+              "memory": "1.926GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 2.04,
+              "memory": "697.7MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.38,
+              "memory": "22.66MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.32,
+              "memory": "123.5MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 20.52,
+              "memory": "1.726GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 1.2,
+              "memory": "854.2MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.5,
+              "memory": "277.5MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.25,
+              "memory": "6.555MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "backpressured": 0.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "backpressured": 0.0,
+              "idle": 0.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "backpressured": 0.0,
+              "idle": 0.0
+            }
+          }
+        },
+        {
+          "t": 6.4,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 674.89,
+              "memory": "2.29GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 5.49,
+              "memory": "702.2MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 4.48,
+              "memory": "32.79MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.89,
+              "memory": "134.7MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.63,
+              "memory": "1.726GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.72,
+              "memory": "856.9MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.65,
+              "memory": "289.9MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.27,
+              "memory": "6.555MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "backpressured": 0.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "backpressured": 0.0,
+              "idle": 0.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "backpressured": 0.0,
+              "idle": 0.0
+            }
+          }
+        },
+        {
+          "t": 13.5,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 702.64,
+              "memory": "2.482GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.39,
+              "memory": "702.9MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.29,
+              "memory": "23.72MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.15,
+              "memory": "135.5MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.57,
+              "memory": "1.724GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.49,
+              "memory": "852.3MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.65,
+              "memory": "287.8MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.28,
+              "memory": "6.566MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 997.0,
+              "backpressured": 0.0,
+              "idle": 3.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 0.0,
+              "idle": 1000.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 863.0,
+              "backpressured": 0.0,
+              "idle": 137.0
+            }
+          }
+        },
+        {
+          "t": 20.5,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 703.26,
+              "memory": "2.931GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.44,
+              "memory": "601.4MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.31,
+              "memory": "21.39MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 4.04,
+              "memory": "133.8MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.59,
+              "memory": "1.718GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 1.09,
+              "memory": "717.9MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.6,
+              "memory": "308MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.27,
+              "memory": "4.414MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 997.0,
+              "backpressured": 0.0,
+              "idle": 3.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 0.0,
+              "idle": 1000.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 863.0,
+              "backpressured": 0.0,
+              "idle": 137.0
+            }
+          }
+        },
+        {
+          "t": 27.4,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 696.56,
+              "memory": "3.261GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 1.88,
+              "memory": "601.8MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 5.05,
+              "memory": "25.62MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.25,
+              "memory": "111.1MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.56,
+              "memory": "1.716GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.5,
+              "memory": "666.8MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.52,
+              "memory": "262MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.27,
+              "memory": "4.633MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 999.0,
+              "backpressured": 0.0,
+              "idle": 1.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 0.0,
+              "idle": 1000.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 932.0,
+              "backpressured": 0.0,
+              "idle": 68.0
+            }
+          }
+        },
+        {
+          "t": 34.5,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 704.07,
+              "memory": "3.261GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.53,
+              "memory": "609MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.31,
+              "memory": "26.41MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.29,
+              "memory": "106.2MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.6,
+              "memory": "1.72GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.52,
+              "memory": "674MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 1.79,
+              "memory": "275.8MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.27,
+              "memory": "5.695MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 999.0,
+              "backpressured": 0.0,
+              "idle": 1.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 0.0,
+              "idle": 1000.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 932.0,
+              "backpressured": 0.0,
+              "idle": 68.0
+            }
+          }
+        },
+        {
+          "t": 41.6,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 643.69,
+              "memory": "3.365GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 2.36,
+              "memory": "596.6MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.4,
+              "memory": "17.09MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 1.2,
+              "memory": "111.9MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.65,
+              "memory": "1.714GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 100.58,
+              "memory": "660.5MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.72,
+              "memory": "256.1MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.27,
+              "memory": "3.719MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 999.25,
+              "backpressured": 0.0,
+              "idle": 0.75
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 0.0,
+              "idle": 1000.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 961.0,
+              "backpressured": 0.0,
+              "idle": 39.0
+            }
+          }
+        },
+        {
+          "t": 48.7,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 630.12,
+              "memory": "3.389GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.71,
+              "memory": "587.7MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.3,
+              "memory": "30.64MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.19,
+              "memory": "111.2MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.56,
+              "memory": "1.714GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 4.0,
+              "memory": "671.1MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.58,
+              "memory": "258.2MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.27,
+              "memory": "5.273MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 999.25,
+              "backpressured": 0.0,
+              "idle": 0.75
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 0.0,
+              "idle": 1000.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 961.0,
+              "backpressured": 0.0,
+              "idle": 39.0
+            }
+          }
+        },
+        {
+          "t": 55.4,
+          "containers": {
+            "featureforge-stream-taskmanager-1": {
+              "cpu_percent": 144.94,
+              "memory": "3.391GiB"
+            },
+            "featureforge-stream-jobmanager-1": {
+              "cpu_percent": 0.31,
+              "memory": "587.2MiB"
+            },
+            "featureforge-stream-feature-service-1": {
+              "cpu_percent": 0.18,
+              "memory": "18.56MiB"
+            },
+            "featureforge-stream-prometheus-1": {
+              "cpu_percent": 0.77,
+              "memory": "129.9MiB"
+            },
+            "featureforge-stream-cassandra-1": {
+              "cpu_percent": 0.49,
+              "memory": "1.709GiB"
+            },
+            "featureforge-stream-kafka-1": {
+              "cpu_percent": 0.43,
+              "memory": "663.6MiB"
+            },
+            "featureforge-stream-grafana-1": {
+              "cpu_percent": 0.41,
+              "memory": "272.2MiB"
+            },
+            "featureforge-stream-redis-1": {
+              "cpu_percent": 0.25,
+              "memory": "3.973MiB"
+            }
+          },
+          "vertices": {
+            "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+              "busy": 1000.0,
+              "backpressured": 0.0,
+              "idle": 0.0
+            },
+            "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+              "busy": 0.0,
+              "backpressured": 0.0,
+              "idle": 1000.0
+            },
+            "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+              "busy": 955.75,
+              "backpressured": 0.0,
+              "idle": 44.25
+            }
+          }
+        }
+      ],
+      "summary": {
+        "samples": 9,
+        "container_cpu_percent": {
+          "featureforge-stream-taskmanager-1": {
+            "mean": 603.1,
+            "max": 704.1
+          },
+          "featureforge-stream-jobmanager-1": {
+            "mean": 1.6,
+            "max": 5.5
+          },
+          "featureforge-stream-feature-service-1": {
+            "mean": 1.3,
+            "max": 5.0
+          },
+          "featureforge-stream-prometheus-1": {
+            "mean": 0.9,
+            "max": 4.0
+          },
+          "featureforge-stream-cassandra-1": {
+            "mean": 2.8,
+            "max": 20.5
+          },
+          "featureforge-stream-kafka-1": {
+            "mean": 12.2,
+            "max": 100.6
+          },
+          "featureforge-stream-grafana-1": {
+            "mean": 0.7,
+            "max": 1.8
+          },
+          "featureforge-stream-redis-1": {
+            "mean": 0.3,
+            "max": 0.3
+          }
+        },
+        "operators_ms_per_second": {
+          "Source: validated-interaction-events-source -> Extract-Timestamp -> Ti": {
+            "backpressured": 0.0,
+            "idle": 1.1,
+            "busy": 998.6
+          },
+          "deduplicate-by-dedupe-key, _stream_key_by_map_operator": {
+            "backpressured": 0.0,
+            "idle": 777.8,
+            "busy": 0.0
+          },
+          "user-play-count-1h-spec-windows -> (user-play-count-1h-spec-kafka-sink": {
+            "backpressured": 0.0,
+            "idle": 59.1,
+            "busy": 924.0
+          }
+        }
+      }
+    }
+  ]
+}
