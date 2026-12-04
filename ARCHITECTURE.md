@@ -779,6 +779,7 @@ Planned and **not implemented**: a list default for the fallback, a notification
 | [016](docs/adr/ADR-016-feature-serving.md) | Feature serving service |
 | [017](docs/adr/ADR-017-operators-beyond-count.md) | Operators beyond count in the engines and the stores |
 | [018](docs/adr/ADR-018-ml-workflow.md) | An ML workflow on training datasets |
+| [019](docs/adr/ADR-019-per-partition-watermarks-and-source-parallelism.md) | Per-partition watermarks and source parallelism |
 
 ## Principles
 
