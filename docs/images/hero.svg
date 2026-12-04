@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 590" width="1280" height="590" role="img" aria-labelledby="t d">
 <title id="t">FeatureForge</title>
-<desc id="d">Animated overview: one YAML feature spec drives a Flink job, a guarded materializer, an online store on Redis or Cassandra and a serving API that returns a status for every value. Validated events also go to an Iceberg event fact table, accepted updates go to an Iceberg publication history, and both feed training datasets in the modes event_time and published_as_of. A Metaflow flow trains from a dataset and registers a model in MLflow behind a gate. Prometheus and Grafana watch the service, the streaming commands and Flink with twelve alert rules, and six recovery drills have a report each.</desc>
+<desc id="d">Animated overview: one YAML feature spec drives a Flink job, a guarded materializer, an online store on Redis or Cassandra and a serving API that returns a status for every value. Validated events also go to an Iceberg event fact table, accepted updates go to an Iceberg publication history, and both feed training datasets in the modes event_time and published_as_of. A Metaflow flow trains from a dataset and registers a model in MLflow behind a gate. Prometheus and Grafana watch the service, the streaming commands and Flink with twelve alert rules, and seven recovery drills have a report each.</desc>
 <defs>
   <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" stop-color="#0d1117"/><stop offset="1" stop-color="#161b22"/>

@@ -283,7 +283,7 @@ A Metaflow flow trains a model from a training dataset that `build-training-data
 - **Clean-clone start.** `make quickstart` builds the service, writes demo values through the spec
   store and reads them back through the service. It runs locally and in a dev container. A tour
   notebook walks from a spec to the serving contract and the measurements.
-- **CI.** Eight jobs: a baseline job (Ruff, mypy, tests without infrastructure), a compatibility job for Python 3.11 and 3.12, a serving integration job (Redis, Feast, history and datasets), a Cassandra job, a streaming integration job (Kafka, Flink, Redis, Cassandra) in two shards, an ML staging job against S3-compatible storage, PostgreSQL and an MLflow server, a job for the Prometheus alert rules (`promtool`), and a smoke run of the benchmark against Redis. The serving, the Cassandra and the ML staging job fail on a skipped test, and a unit test fails when an integration test module is in no CI list. A nightly run, concurrency and timeouts. Each Flink test module starts from a fresh TaskManager.
+- **CI.** Eight jobs: a baseline job (Ruff, mypy, tests without infrastructure), a compatibility job for Python 3.11 and 3.12, a serving integration job (Redis, Feast, history and datasets), a Cassandra job, a streaming integration job (Kafka, Flink, Redis, Cassandra) in three shards, an ML staging job against S3-compatible storage, PostgreSQL and an MLflow server, a job for the Prometheus alert rules (`promtool`), and a smoke run of the benchmark against Redis. The serving, the Cassandra and the ML staging job fail on a skipped test, and a unit test fails when an integration test module is in no CI list. A nightly run, concurrency and timeouts. A module that runs a Flink job starts from a fresh TaskManager, the others run without a restart.
 - **Runbooks** for stale features, a failed backfill, a failed materialization and every alert
   rule are in [docs/runbooks](runbooks).
 
@@ -295,7 +295,11 @@ anyone, because there is no Alertmanager. Seven recovery drills have a report ([
 The full list is in [STATUS.md](../STATUS.md). The ones that shape the design:
 
 - Recovery is shown for a TaskManager crash, also under a constant load, a planned stop with a savepoint, a JobManager loss and a restart of the Kafka broker. After a JobManager loss the job has to be submitted again from a retained checkpoint, because the stack has no HA service.
-- Topics have one partition. Scaling over partitions is not demonstrated.
+- Topics have one partition, except for the input of the generic Flink job, which scales over
+  partitions with one watermark per partition and was measured at 1.60 times the throughput at
+  parallelism 2 and 2.56 times at parallelism 4 on one laptop with one TaskManager
+  ([ADR-019](adr/ADR-019-per-partition-watermarks-and-source-parallelism.md)). The materializer, the
+  event writer, the validation job and the feature topic read one partition.
 - The Flink job and the Spark backfill support every aggregation of the spec language and one entity key. `published_as_of` needs one entity key.
 - A `last_k` is stored under `window_replace` and served as a JSON array, and `approx_distinct` is computed by the Flink job and the Spark backfill, and its estimate is parsed and stored as a plain integer. `sum`, `min` and `max`, and `avg` as a derived value, are served with `componentwise_monotonic`.
 - The event table has one writer and no compaction or retention. Its append slows down with the number of

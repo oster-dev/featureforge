@@ -29,6 +29,10 @@ All notable changes, by topic. The delivery status and every known limit are in
   after Cassandra starts, before 55 to 257 s.
 - Eight CI jobs, with an ML staging job, a Prometheus rules job and a test that fails when an
   integration test module is in no CI list.
+- A profile of the sliding-window cost and the effect of the state cache (#210 to #212).
+- CI starts the integration jobs without waiting for the baseline job, runs the Flink job in three
+  shards, restarts the TaskManager only before modules that use Flink, and retries the Flink image
+  downloads with a longer delay (#213).
 
 ## 0.1.0
 
