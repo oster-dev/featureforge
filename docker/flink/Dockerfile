@@ -30,7 +30,7 @@ RUN test -f "${JAVA_HOME}/include/jni.h" \
     && java -version \
     && javac -version
 
-RUN curl --fail --show-error --location --retry 3 \
+RUN curl --fail --show-error --location --retry 6 --retry-delay 15 --retry-all-errors \
         "https://www.python.org/ftp/python/3.11.18/Python-3.11.18.tar.xz" \
         --output /tmp/python.tar.xz \
     && echo \
@@ -57,7 +57,7 @@ RUN /opt/python311/bin/python3.11 -m venv /opt/pyflink \
         "apache-flink==1.20.3" \
     && /opt/pyflink/bin/python -m pip check
 
-RUN curl --fail --show-error --location --retry 3 \
+RUN curl --fail --show-error --location --retry 6 --retry-delay 15 --retry-all-errors \
     "https://repo.maven.apache.org/maven2/org/apache/flink/flink-sql-connector-kafka/3.3.0-1.20/flink-sql-connector-kafka-3.3.0-1.20.jar" \
     --output /opt/flink/lib/flink-sql-connector-kafka-3.3.0-1.20.jar
 

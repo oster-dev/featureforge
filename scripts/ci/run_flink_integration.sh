@@ -80,6 +80,11 @@ log_taskmanager_metaspace() {
     2>/dev/null || echo unavailable)"
 }
 
+# A module that never mentions Flink needs no fresh TaskManager.
+uses_flink() {
+  grep -q -i -E "flink|jobmanager|taskmanager" "$1"
+}
+
 status=0
 index=-1
 for module in "${MODULES[@]}"; do
@@ -92,10 +97,14 @@ for module in "${MODULES[@]}"; do
     continue
   fi
   name="$(basename "$module" .py)"
-  echo "::group::Fresh TaskManager for $name"
-  docker compose restart taskmanager
-  wait_for_slots || { echo "::endgroup::"; status=1; continue; }
-  echo "::endgroup::"
+  if uses_flink "$module"; then
+    echo "::group::Fresh TaskManager for $name"
+    docker compose restart taskmanager
+    wait_for_slots || { echo "::endgroup::"; status=1; continue; }
+    echo "::endgroup::"
+  else
+    echo "No Flink in $name, the TaskManager is not restarted"
+  fi
 
   python -m pytest -v -ra -m integration "$module" \
     --durations=5 --junitxml="reports/${name}.xml" || status=1

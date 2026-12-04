@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts" / "ci" / "run_flink_integration.sh"
-SHARDS = 2
+SHARDS = 3
 
 
 def _run(**variables: str) -> subprocess.CompletedProcess[str]:
