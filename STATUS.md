@@ -212,7 +212,7 @@ profiles of change 6 used throwaway scripts).
 
 | Gap | Impact |
 |---|---|
-| **The event table has one writer and no retention** | The check and the append are not atomic, so one writer per table is the rule. Settled days can be compacted (ADR-020). Snapshot expiry, retention and several partitions are open (ADR-015, ADR-020). |
+| **The event table has one writer and no retention** | The check and the append are not atomic, so one writer per table is the rule. Settled days can be compacted, a dataset tags the snapshots it pins, and the tags are listed and removed by command (ADR-020). Snapshot expiry, retention and several partitions are open (ADR-015, ADR-020). |
 | **The writer and the Flink job read the topic independently** | An event can be online before it is in the table or the other way round, so a dataset from a snapshot can miss an event that serving used. The writer lag is not observable yet. One input with a duplicate and two invalid payloads is compared end to end (ADR-015). |
 | **Event ids are deduplicated without expiry** | The table drops a repeated `event_id` at any age, the online path only within the TTL (ADR-015). |
 | **`published_as_of` reads events from JSONL only** | `--events-root` is rejected in that mode. |

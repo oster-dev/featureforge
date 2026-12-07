@@ -178,6 +178,7 @@ def build_training_dataset(
     output: Path,
     history: Mapping[str, PinnedHistory] | None = None,
     events_snapshot: PinnedEvents | None = None,
+    pin_tag: str | None = None,
 ) -> dict[str, Any]:
     """Write the dataset as Parquet partitioned by the UTC day and return its manifest."""
     if mode not in MODES:
@@ -256,5 +257,7 @@ def build_training_dataset(
             "table": events_snapshot.table,
             "snapshot_id": events_snapshot.snapshot_id,
         }
+    if pin_tag is not None:
+        manifest["pin_tag"] = pin_tag
     (output / MANIFEST_NAME).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return manifest

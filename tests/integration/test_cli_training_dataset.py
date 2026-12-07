@@ -109,6 +109,9 @@ def test_published_as_of_pins_the_history_and_records_the_snapshot(tmp_path, cap
     assert manifest["excluded_before_history"] == 1
     assert manifest["rows"] == 2
     assert [entry["snapshot_id"] for entry in manifest["history"]] == [snapshot]
+    refs = HistoryTable(open_local_catalog(history_root), SPEC).table.refs()
+    assert refs[manifest["pin_tag"]].snapshot_id == snapshot
+    assert refs[manifest["pin_tag"]].snapshot_ref_type.value == "tag"
 
     loaded = load_training_dataset(tmp_path / "dataset")
     assert len(loaded.frame) == 2
@@ -201,8 +204,11 @@ def test_a_dataset_from_the_event_table_equals_the_dataset_from_the_same_jsonl(t
     table_manifest = read_manifest(tmp_path / "from_table")
     jsonl_manifest = read_manifest(tmp_path / "from_jsonl")
     assert "events" not in jsonl_manifest
+    assert "pin_tag" not in jsonl_manifest
     assert table_manifest["events"] == {"table": EVENT_TABLE, "snapshot_id": snapshot}
-    assert {k: v for k, v in table_manifest.items() if k != "events"} == jsonl_manifest
+    assert {
+        k: v for k, v in table_manifest.items() if k not in ("events", "pin_tag")
+    } == jsonl_manifest
     pd.testing.assert_frame_equal(
         load_training_dataset(tmp_path / "from_table").frame,
         load_training_dataset(tmp_path / "from_jsonl").frame,
@@ -317,7 +323,10 @@ def test_a_dataset_is_rebuilt_at_the_recorded_snapshot_after_the_table_grew(tmp_
     )
     assert rebuilt == 0, capsys.readouterr().out
 
-    assert read_manifest(tmp_path / "rebuilt") == read_manifest(tmp_path / "first")
+    rebuilt_manifest = read_manifest(tmp_path / "rebuilt")
+    first_manifest = read_manifest(tmp_path / "first")
+    assert rebuilt_manifest.pop("pin_tag") != first_manifest.pop("pin_tag")
+    assert rebuilt_manifest == first_manifest
     first_frame = load_training_dataset(tmp_path / "first").frame
     pd.testing.assert_frame_equal(load_training_dataset(tmp_path / "rebuilt").frame, first_frame)
     assert not load_training_dataset(tmp_path / "latest").frame.equals(first_frame)
@@ -342,3 +351,77 @@ def test_a_snapshot_id_needs_the_table_and_must_exist(tmp_path, capsys):
     assert unknown == 1
     assert "no snapshot 12345" in capsys.readouterr().out
     assert not (tmp_path / "b").exists()
+
+
+def event_tags(root):
+    table = EventLog(open_local_catalog(root)).table
+    return {
+        name: ref.snapshot_id
+        for name, ref in table.refs().items()
+        if ref.snapshot_ref_type.value == "tag"
+    }
+
+
+def test_every_dataset_tags_the_snapshot_it_reads_and_names_the_tag_in_its_manifest(
+    tmp_path, capsys
+):
+    events_path, observations_path = write_inputs(tmp_path, MOMENTS)
+    events_root = tmp_path / "events"
+    snapshot = pinned_events_snapshot_id(fill_event_table(events_root, events_path).table)
+
+    first = run_events(None, observations_path, tmp_path / "first", events_root=events_root)
+    assert first == 0, capsys.readouterr().out
+    first_tag = read_manifest(tmp_path / "first")["pin_tag"]
+    assert first_tag.startswith("dataset-")
+    assert event_tags(events_root) == {first_tag: snapshot}
+
+    second = run_events(None, observations_path, tmp_path / "second", events_root=events_root)
+    assert second == 0, capsys.readouterr().out
+    second_tag = read_manifest(tmp_path / "second")["pin_tag"]
+    assert second_tag != first_tag
+    assert event_tags(events_root) == {first_tag: snapshot, second_tag: snapshot}
+
+    from featureforge.streaming.snapshot_tags import dataset_tags, remove_dataset_tag
+
+    catalog = open_local_catalog(events_root)
+    assert dataset_tags(catalog) == sorted(
+        [(EVENT_TABLE, first_tag, snapshot), (EVENT_TABLE, second_tag, snapshot)]
+    )
+    assert remove_dataset_tag(catalog, first_tag) == [EVENT_TABLE]
+    assert event_tags(events_root) == {second_tag: snapshot}
+
+    from featureforge.streaming.snapshot_tags import main as tags_main
+
+    root = str(events_root)
+    capsys.readouterr()
+    tags_main(["list", "--root", root])
+    assert capsys.readouterr().out == f"{EVENT_TABLE}\t{second_tag}\t{snapshot}\n"
+    tags_main(["remove", "--root", root, "--tag", second_tag, "--dry-run"])
+    assert capsys.readouterr().out == f"would remove {second_tag} from {EVENT_TABLE}\n"
+    assert event_tags(events_root) == {second_tag: snapshot}
+    tags_main(["remove", "--root", root, "--tag", second_tag])
+    assert capsys.readouterr().out == f"removed {second_tag} from {EVENT_TABLE}\n"
+    assert event_tags(events_root) == {}
+    with pytest.raises(SystemExit) as stopped:
+        tags_main(["remove", "--root", root, "--tag", second_tag])
+    assert stopped.value.code == 1
+    assert "no table carries the tag" in capsys.readouterr().err
+
+
+def test_a_failed_build_leaves_no_tag_behind(tmp_path, capsys, monkeypatch):
+    from featureforge.spec import training_dataset
+
+    def fail(*args, **kwargs):
+        raise ValueError("the build failed")
+
+    events_path, observations_path = write_inputs(tmp_path, MOMENTS)
+    events_root = tmp_path / "events"
+    fill_event_table(events_root, events_path)
+    monkeypatch.setattr(training_dataset, "build_training_dataset", fail)
+
+    code = run_events(None, observations_path, tmp_path / "failed", events_root=events_root)
+
+    assert code == 1
+    assert "the build failed" in capsys.readouterr().out
+    assert event_tags(events_root) == {}
+    assert not (tmp_path / "failed").exists()

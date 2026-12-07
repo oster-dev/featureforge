@@ -34,13 +34,21 @@ set.
    number of snapshots, which grows with every flush, drives the planning cost. The values are
    revisited with the snapshots per day of the 24-hour soak.
 4. **A dataset tags the snapshots it pins.** `build-training-dataset` creates a tag
-   `dataset-<12 hex digits of the manifest hash>` on the pinned snapshot of each table after the
-   manifest is written. The tag has no maximum age, so the expiry keeps the snapshot and its files
-   until the tag is removed. The expiry must not run while a dataset is built, because the tag is
-   created after the snapshot is chosen. The error for a missing `--events-snapshot-id` says that
-   the snapshot may have expired.
-5. **Tags are listed and removed explicitly.** `--list-dataset-tags` shows each tag with its table
-   and the time of its snapshot. `--remove-dataset-tag NAME` removes one. Nothing removes a tag on
+   `dataset-<12 hex digits of a random UUID>` on the pinned snapshot of each table before the
+   dataset is built, and names it in the manifest as `pin_tag`. A failed build removes the tags
+   again. The tag has no maximum age, so the expiry keeps the snapshot and its files until the
+   tag is removed. Each dataset owns its tag: a rebuild at the same snapshot gets a tag of its
+   own, and removing one dataset does not unprotect another. The tag is set before the build,
+   because the manifest hash exists only after the manifest is written and a long build must not
+   lose its snapshot meanwhile. A tag that a crash leaves behind costs storage and is removed
+   with decision 5. The expiry must not run between the choice of the snapshot and its tag, a
+   window of milliseconds. The error for a missing `--events-snapshot-id` says that the
+   snapshot may have expired.
+5. **Tags are listed and removed explicitly.**
+   `python -m featureforge.streaming.snapshot_tags list --root ROOT` shows each dataset tag with
+   its table and snapshot id. `remove --root ROOT --tag NAME` removes one from every table that
+   carries it, and `--dry-run` names the tables and changes nothing. Both work on one catalog,
+   need no Spark and touch only tags named `dataset-<12 hex digits>`. Nothing removes a tag on
    its own, because a tag stands for a dataset that someone may still rebuild.
 6. **Orphan files go last, after a dry run.** `remove_orphan_files` runs as a dry run by default.
    The deletion needs an explicit option. `older_than` defaults to three days, as in Iceberg, and
@@ -54,10 +62,14 @@ set.
    before and after the compaction, that the current day is left alone, that `--dry-run` lists
    the settled days with enough files from the `files` metadata table and changes nothing, and
    that a writer which loaded the table before the compaction appends to a settled day afterwards
-   without loss or duplicate. The expiry follows only after `build-training-dataset` tags its
-   snapshots, because an untagged pinned snapshot would expire. The history tables, the orphan
-   removal and the commands for tags are decided here and not yet built or tested. STATUS lists
-   them as next.
+   without loss or duplicate. A second change builds the tags of `build-training-dataset` and
+   the commands for them, with `tests/unit/test_snapshot_tags.py` and tests in
+   `tests/integration/test_cli_training_dataset.py`. They check that a pinned table carries the
+   tag on the snapshot of the manifest, that two datasets at one snapshot have two tags, that a
+   failed build leaves no tag, and that the commands remove one tag and keep the others. The
+   expiry follows only after the tags, because an untagged pinned snapshot would expire. The
+   history tables and the orphan removal are decided here and not yet built or tested. STATUS
+   lists them as next.
 9. **Out of scope.** The expiry removes snapshots and never rows, so a retention of events is not
    decided here. Several writers stay excluded (ADR-015). A lookup index or a Bloom filter for the
    append follows only if the measurement after the compaction justifies it. A scheduler and
