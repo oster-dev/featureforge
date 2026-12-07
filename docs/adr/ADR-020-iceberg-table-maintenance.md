@@ -1,0 +1,83 @@
+# ADR-020: Maintenance of the Iceberg event and history tables
+
+Status: Accepted (2026-12-07)
+
+## Context
+
+The event writer appends one file and one snapshot per flush. `EventLog.append` reads the data
+files to look up the event ids, so its cost follows the number of files. ADR-011 and ADR-015 left
+compaction and retention open.
+
+A training dataset pins snapshots of the history tables and of the event table. The manifest
+records their ids, `--events-snapshot-id` reads at one of them, and the lineage of a registered
+model names them. Expiring a pinned snapshot would make a dataset impossible to rebuild.
+
+PyIceberg can expire snapshots but has no compaction and no removal of orphan files. Spark has all
+three as procedures, and the history reader already opens the tables through the Iceberg JDBC
+catalog. Iceberg keeps a snapshot that a tag points to, and a tag has no maximum age unless one is
+set.
+
+## Decisions
+
+1. **Spark does the work.** The module `featureforge.streaming.table_maintenance` opens a Spark
+   session with `spark_catalog_config` and the Iceberg SQL extension. It calls `rewrite_data_files`,
+   `expire_snapshots` and `remove_orphan_files`. The same code serves the local SQLite profile and
+   the PostgreSQL catalog of the compose profile.
+2. **Compaction rewrites settled days only.** The filter is `event_time` before the start of today
+   (UTC) for the event table and `published_at` for a history table, with `min-input-files` set to
+   2. The current day is left alone because the writer appends to it. A late event for a past day
+   is an ordinary append and can meet a rewrite. PyIceberg retries a conflicting append (four
+   attempts). A rewrite that cannot commit changes nothing and can run again.
+3. **Snapshots expire after two days, and ten stay.** `older_than` is now minus two days and
+   `retain_last` is ten. Both are options of the command. Untagged snapshots serve debugging and
+   rollback. Reproducibility comes from the tags (decision 4), so the window can be short, and the
+   number of snapshots, which grows with every flush, drives the planning cost. The values are
+   revisited with the snapshots per day of the 24-hour soak.
+4. **A dataset tags the snapshots it pins.** `build-training-dataset` creates a tag
+   `dataset-<12 hex digits of the manifest hash>` on the pinned snapshot of each table after the
+   manifest is written. The tag has no maximum age, so the expiry keeps the snapshot and its files
+   until the tag is removed. The expiry must not run while a dataset is built, because the tag is
+   created after the snapshot is chosen. The error for a missing `--events-snapshot-id` says that
+   the snapshot may have expired.
+5. **Tags are listed and removed explicitly.** `--list-dataset-tags` shows each tag with its table
+   and the time of its snapshot. `--remove-dataset-tag NAME` removes one. Nothing removes a tag on
+   its own, because a tag stands for a dataset that someone may still rebuild.
+6. **Orphan files go last, after a dry run.** `remove_orphan_files` runs as a dry run by default.
+   The deletion needs an explicit option. `older_than` defaults to three days, as in Iceberg, and
+   the command refuses a value below 24 hours.
+7. **One command, started by hand.** The command runs compaction, expiry and orphan removal in this
+   order, prints what each step did, and takes `--dry-run`. There is no scheduler.
+8. **Evidence and build order.** Feasibility was checked on 2026-12-07 outside the repository,
+   with the SQLite and the PostgreSQL catalog and a concurrent writer. This change builds the
+   compaction of the event table and adds `tests/integration/test_table_maintenance.py`, which
+   runs on the SQLite profile. The tests check that the rows and a pinned snapshot are equal
+   before and after the compaction, that the current day is left alone, that `--dry-run` lists
+   the settled days with enough files from the `files` metadata table and changes nothing, and
+   that a writer which loaded the table before the compaction appends to a settled day afterwards
+   without loss or duplicate. The expiry follows only after `build-training-dataset` tags its
+   snapshots, because an untagged pinned snapshot would expire. The history tables, the orphan
+   removal and the commands for tags are decided here and not yet built or tested. STATUS lists
+   them as next.
+9. **Out of scope.** The expiry removes snapshots and never rows, so a retention of events is not
+   decided here. Several writers stay excluded (ADR-015). A lookup index or a Bloom filter for the
+   append follows only if the measurement after the compaction justifies it. A scheduler and
+   metrics for the number of files are separate changes.
+
+## Consequences
+
+- The append cost follows the number of data files. On one MacBook, with 30 days of 10 appends
+  each (300 files, 99,900 rows, random ids), the compaction leaves 31 files, and the append of
+  1,000 new events falls from 1.19 s to 0.20 s (`scripts/benchmark_event_append.py --compact`).
+  The compaction took 6.1 s, including the start of Spark. The lookup of duplicates takes 0.12 s
+  afterwards, against 0.13 s for 30 files from one append per day, so the remaining 0.06 s of the
+  0.20 s is in the write. The cause is not measured. A day with many appends keeps its cost until
+  it is settled.
+- The compaction comes before the expiry, because the old small files stay until the snapshots
+  that use them expire. The orphan removal comes after the expiry, which releases the files.
+- The local profile supports one writer process per catalog, so the maintenance runs there with
+  the writer stopped. On the compose profile it runs next to the writer.
+- If all four attempts of an append fail, the event writer stops without committing the offset,
+  and the redelivery is absorbed by the idempotent append (ADR-010). The writer runs on the host
+  and nothing restarts it. The alert for a stopped process fires, and `stream-process-stopped.md`
+  applies.
+- Tags accumulate until they are removed, and every tag holds the files of its snapshot.

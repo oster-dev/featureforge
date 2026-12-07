@@ -1,4 +1,4 @@
-"""Benchmark: append events to the event fact table (ADR-015).
+"""Benchmark: append events to the event fact table (ADR-015, ADR-020).
 
 The script fills a table in a temporary SQLite catalog with a growing number of events,
 one append per UTC day, and measures EventLog.append for a batch of new events and for a
@@ -6,6 +6,13 @@ batch of events the table already holds. The second run is almost only the looku
 event_id, the first adds the write. It also reports how many data files the lookup reads.
 
     python scripts/benchmark_event_append.py --sizes 10000,100000,1000000 --repeats 3
+
+With --compact the script writes --appends-per-day appends for every day and measures. It then
+runs the compaction of ADR-020 (python -m featureforge.streaming.table_maintenance, which needs
+Spark and Java) on the settled days and measures again on the same table. The compaction time
+includes the start of Spark.
+
+    python scripts/benchmark_event_append.py --sizes 100000 --days 30 --appends-per-day 10 --compact
 
 The event ids are random, so the file statistics cannot prune them. The numbers describe
 one process on a local disk. Compare the growth with the table size, not the absolute time.
@@ -16,12 +23,14 @@ from __future__ import annotations
 import argparse
 import platform
 import statistics
+import subprocess
 import sys
 import tempfile
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pyarrow as pa
@@ -71,18 +80,24 @@ def fill(
     rows: int,
     days: int,
     batch: int,
+    appends_per_day: int = 1,
 ) -> tuple[int, list[InteractionEventV1]]:
     per_day = rows // days
+    chunk = per_day // appends_per_day
+    if chunk < 1:
+        raise ValueError("too few rows for the number of appends per day")
     sample: list[InteractionEventV1] = []
     for day in range(days):
         events = make_events(rng, template, per_day, BASE + timedelta(days=day))
         if day == 0:
             sample = events[:batch]
-        table = pa.Table.from_pylist(
-            [event_row(event) for event in events], schema=event_arrow_schema()
-        )
-        log.table.append(table)
-    return per_day * days, sample
+        for index in range(appends_per_day):
+            part = events[index * chunk : (index + 1) * chunk]
+            table = pa.Table.from_pylist(
+                [event_row(event) for event in part], schema=event_arrow_schema()
+            )
+            log.table.append(table)
+    return chunk * appends_per_day * days, sample
 
 
 def files(table, ids: list[str] | None = None) -> int:
@@ -90,34 +105,36 @@ def files(table, ids: list[str] | None = None) -> int:
     return len(list(scan.plan_files()))
 
 
-def measure(rows: int, days: int, batch: int, repeats: int) -> dict[str, float | int]:
-    rng = np.random.default_rng(0)
-    template = sample_event()
-    with tempfile.TemporaryDirectory() as directory:
-        log = EventLog(open_local_catalog(Path(directory)))
-        print(f"filling {rows:,} events", file=sys.stderr)
-        stored, sample = fill(log, rng, template, rows, days, batch)
-        ids = [str(event.event_id) for event in sample]
-        files_total = files(log.table)
-        files_read = files(log.table, ids)
+def phase(
+    log: EventLog,
+    rng: np.random.Generator,
+    template: InteractionEventV1,
+    sample: list[InteractionEventV1],
+    ids: list[str],
+    batch: int,
+    repeats: int,
+    day: int,
+) -> dict[str, Any]:
+    log.table.refresh()
+    files_total = files(log.table)
+    files_read = files(log.table, ids)
 
-        assert log.append(sample) == 0
-        new_times: list[float] = []
-        duplicate_times: list[float] = []
-        for _ in range(repeats):
-            fresh = make_events(rng, template, batch, BASE + timedelta(days=days))
-            start = time.perf_counter()
-            added = log.append(fresh)
-            new_times.append(time.perf_counter() - start)
-            assert added == batch
+    assert log.append(sample) == 0
+    new_times: list[float] = []
+    duplicate_times: list[float] = []
+    for _ in range(repeats):
+        fresh = make_events(rng, template, batch, BASE + timedelta(days=day))
+        start = time.perf_counter()
+        added = log.append(fresh)
+        new_times.append(time.perf_counter() - start)
+        assert added == batch
 
-            start = time.perf_counter()
-            added = log.append(sample)
-            duplicate_times.append(time.perf_counter() - start)
-            assert added == 0
+        start = time.perf_counter()
+        added = log.append(sample)
+        duplicate_times.append(time.perf_counter() - start)
+        assert added == 0
 
     return {
-        "rows": stored,
         "files_total": files_total,
         "files_read": files_read,
         "new_median": statistics.median(new_times),
@@ -129,35 +146,108 @@ def measure(rows: int, days: int, batch: int, repeats: int) -> dict[str, float |
     }
 
 
+def compact_events(root: Path, now: datetime) -> float:
+    start = time.perf_counter()
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "featureforge.streaming.table_maintenance",
+            "--events-root",
+            str(root),
+            "--now",
+            now.isoformat(),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stderr[-2000:])
+    return time.perf_counter() - start
+
+
+def measure(
+    rows: int,
+    days: int,
+    batch: int,
+    repeats: int,
+    appends_per_day: int = 1,
+    compact: bool = False,
+) -> dict[str, Any]:
+    rng = np.random.default_rng(0)
+    template = sample_event()
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        log = EventLog(open_local_catalog(root))
+        print(f"filling {rows:,} events", file=sys.stderr)
+        stored, sample = fill(log, rng, template, rows, days, batch, appends_per_day)
+        ids = [str(event.event_id) for event in sample]
+        result = phase(log, rng, template, sample, ids, batch, repeats, days)
+        result["rows"] = stored
+        if compact:
+            print("compacting", file=sys.stderr)
+            result["compaction_seconds"] = compact_events(root, BASE + timedelta(days=days + 1))
+            result["compacted"] = phase(log, rng, template, sample, ids, batch, repeats, days + 1)
+    return result
+
+
+def timing(result: dict[str, Any], name: str) -> str:
+    return f"{result[name + '_median']:.2f} ({result[name + '_min']:.2f} to {result[name + '_max']:.2f})"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else "")
     parser.add_argument("--sizes", default="10000,100000,1000000")
     parser.add_argument("--days", type=int, default=30)
     parser.add_argument("--batch", type=int, default=1000)
     parser.add_argument("--repeats", type=int, default=3)
+    parser.add_argument("--appends-per-day", type=int, default=1)
+    parser.add_argument("--compact", action="store_true")
     args = parser.parse_args()
 
     results = [
-        measure(int(size), args.days, args.batch, args.repeats) for size in args.sizes.split(",")
+        measure(int(size), args.days, args.batch, args.repeats, args.appends_per_day, args.compact)
+        for size in args.sizes.split(",")
     ]
+    if args.appends_per_day == 1:
+        layout = f"{args.days} daily appends"
+    else:
+        layout = f"{args.days} days with {args.appends_per_day} appends each"
     print(
         f"Python {platform.python_version()}, pyiceberg {pyiceberg.__version__}, "
-        f"{platform.platform()}, {args.days} daily appends, batch of {args.batch:,}, "
+        f"{platform.platform()}, {layout}, batch of {args.batch:,}, "
         f"{args.repeats} repeats"
     )
     print()
-    print(
-        f"| Rows in table | Data files | Files read by the lookup "
-        f"| New {args.batch:,} events: median s (min to max) "
-        f"| Duplicate {args.batch:,} events: median s (min to max) |"
-    )
-    print("|---:|---:|---:|---:|---:|")
-    for r in results:
+    new_header = f"New {args.batch:,} events: median s (min to max)"
+    duplicate_header = f"Duplicate {args.batch:,} events: median s (min to max)"
+    if not args.compact:
         print(
-            f"| {r['rows']:,} | {r['files_total']} | {r['files_read']} "
-            f"| {r['new_median']:.2f} ({r['new_min']:.2f} to {r['new_max']:.2f}) "
-            f"| {r['duplicate_median']:.2f} ({r['duplicate_min']:.2f} to {r['duplicate_max']:.2f}) |"
+            f"| Rows in table | Data files | Files read by the lookup "
+            f"| {new_header} | {duplicate_header} |"
         )
+        print("|---:|---:|---:|---:|---:|")
+        for r in results:
+            print(
+                f"| {r['rows']:,} | {r['files_total']} | {r['files_read']} "
+                f"| {timing(r, 'new')} | {timing(r, 'duplicate')} |"
+            )
+        return
+    print(
+        f"| Rows in table | Phase | Data files | Files read by the lookup "
+        f"| {new_header} | {duplicate_header} |"
+    )
+    print("|---:|---|---:|---:|---:|---:|")
+    for r in results:
+        for label, part in (("before compaction", r), ("after compaction", r["compacted"])):
+            print(
+                f"| {r['rows']:,} | {label} | {part['files_total']} | {part['files_read']} "
+                f"| {timing(part, 'new')} | {timing(part, 'duplicate')} |"
+            )
+    print()
+    times = ", ".join(f"{r['compaction_seconds']:.1f} s" for r in results)
+    print(f"Compaction wall time, including the start of Spark: {times}")
 
 
 if __name__ == "__main__":
