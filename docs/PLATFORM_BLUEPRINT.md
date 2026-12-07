@@ -112,7 +112,7 @@ flowchart TB
 
 A dashed arrow is a connection that does not exist yet, or one that is not the same code path.
 The event fact table is filled by its own writer from the raw topic and not by the Flink job, and
-batch features are not recorded in the publication history.
+batch features are not recorded in the publication history. The event table has a manual compaction of its settled days. Snapshot expiry, tags for datasets and the removal of orphan files are decided and not built (ADR-020).
 
 ---
 
@@ -319,7 +319,7 @@ retroactively prove an SLO.
 
 Status: measured today are the online lookup of the feature serving service (p50 to p99.9,
 saturation and CPU per request for Redis and Cassandra, [benchmarks.md](benchmarks.md)), the read
-throughput of the dataset loaders (ADR-014) and the append of the event writer (ADR-015). The
+throughput of the dataset loaders (ADR-014) and the append of the event writer, before and after the compaction of its table (ADR-015, ADR-020). The
 service exports the lookup duration, entries by status, requests by outcome and the event loop lag
 ([observability.md](observability.md)). Not measured: input rate and consumer lag, update latency,
 store write outcomes as metrics, and any behavior under sustained load.

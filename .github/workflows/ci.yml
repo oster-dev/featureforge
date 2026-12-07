@@ -249,6 +249,7 @@ jobs:
             tests/integration/test_training_dataset_published.py \
             tests/integration/test_cli_training_dataset.py \
             tests/integration/test_events_spark_read.py \
+            tests/integration/test_table_maintenance.py \
             tests/integration/test_feature_service_redis.py \
             tests/integration/test_feature_service_faults.py \
             tests/integration/test_online_store_contract.py \
@@ -274,6 +275,7 @@ jobs:
               "test_training_dataset_published",
               "test_cli_training_dataset",
               "test_events_spark_read",
+              "test_table_maintenance",
               "test_feature_service_redis",
               "test_feature_service_faults",
               "test_online_store_contract",

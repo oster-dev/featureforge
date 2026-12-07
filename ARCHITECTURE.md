@@ -454,7 +454,7 @@ snapshot instead of from a file ([ADR-015](docs/adr/ADR-015-iceberg-event-fact-s
 - **Pinned reads.** `build-training-dataset --mode event_time --events-root` reads the table at
   the snapshot that is current at the start, or at `--events-snapshot-id`, and records it in the
   manifest under `events`.
-- **Limits.** One writer per table, no compaction and no retention. The writer and the Flink job
+- **Limits.** One writer per table and no retention. A manual command compacts the settled days (ADR-020). The writer and the Flink job
   read the topic independently, so an event can be online before it is in the table or the other
   way round.
 
@@ -747,8 +747,8 @@ Planned and **not implemented**: a list default for the fallback, a notification
   code through their wrappers and are covered by their joined tests and Redis
   integration tests, including a real concurrent writer. Wrappers locate their
   spec relative to the source tree and need a repository checkout.
-- The event fact table has one writer, no compaction and no retention, and its append slows
-  down with the number of data files.
+- The event fact table has one writer and no retention, and its append slows down with the
+  number of data files. A manual command compacts the settled days (ADR-020).
 - Cassandra runs as one local node. Replication and the failure of a node are not shown.
 - Serving is measured on one laptop with one service process. The budget is a socket timeout
   and not a deadline over the whole request. Rare bursts of `backend_error` from timeouts
@@ -780,6 +780,7 @@ Planned and **not implemented**: a list default for the fallback, a notification
 | [017](docs/adr/ADR-017-operators-beyond-count.md) | Operators beyond count in the engines and the stores |
 | [018](docs/adr/ADR-018-ml-workflow.md) | An ML workflow on training datasets |
 | [019](docs/adr/ADR-019-per-partition-watermarks-and-source-parallelism.md) | Per-partition watermarks and source parallelism |
+| [020](docs/adr/ADR-020-iceberg-table-maintenance.md) | Maintenance of the Iceberg event and history tables |
 
 ## Principles
 

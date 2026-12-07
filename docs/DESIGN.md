@@ -237,6 +237,13 @@ commits the offset. A repeated `event_id` is dropped, and the same id with anoth
 writes nothing. A dataset built from the table records the snapshot id in its manifest, so the same
 snapshot gives the same rows.
 
+**Maintenance.** The writer appends one file per flush, and the append reads the data files to look up
+the event ids. `python -m featureforge.streaming.table_maintenance` rewrites the small files of every
+day before today (UTC) with Spark and removes no snapshot, so a pinned dataset stays readable.
+`--dry-run` lists the days that it would rewrite. The command is manual. Expiry of snapshots, tags
+for datasets, the history tables and the removal of orphan files are decided in
+[ADR-020](adr/ADR-020-iceberg-table-maintenance.md) and not built.
+
 The writer and the Flink job read the topic independently. An event can be online before it is in the
 table, or the other way round, so a dataset from a snapshot can miss an event that serving used. The
 writer lag is not observable yet.
@@ -302,8 +309,9 @@ The full list is in [STATUS.md](../STATUS.md). The ones that shape the design:
   event writer, the validation job and the feature topic read one partition.
 - The Flink job and the Spark backfill support every aggregation of the spec language and one entity key. `published_as_of` needs one entity key.
 - A `last_k` is stored under `window_replace` and served as a JSON array, and `approx_distinct` is computed by the Flink job and the Spark backfill, and its estimate is parsed and stored as a plain integer. `sum`, `min` and `max`, and `avg` as a derived value, are served with `componentwise_monotonic`.
-- The event table has one writer and no compaction or retention. Its append slows down with the number of
-  data files (about 4 ms per file).
+- The event table has one writer and no retention. Its append slows down with the number of
+  data files (about 4 ms per file). A manual Spark command merges the files of the settled days
+  ([ADR-020](adr/ADR-020-iceberg-table-maintenance.md)). Snapshot expiry is not built.
 - Serving is measured on one machine and one process. Single runs show short bursts of `backend_error`
   with both backends (3 of 42 Redis runs, 3 of 15 Cassandra runs). The cause is open. A longer warm-up
   does not explain them, and the event loop was late by 1 to 2 ms at saturation in a run without a burst
