@@ -622,7 +622,7 @@ Pick a path by the time you have:
 | [docs/benchmarks-streaming.md](docs/benchmarks-streaming.md) | Streaming job benchmarks: method, numbers and limits |
 | [docs/observability.md](docs/observability.md) | Prometheus and Grafana for the serving and the streaming path, the twelve alert rules |
 | [docs/drills/](docs/drills/README.md) | Seven recovery drills: setup, numbers, what each shows and what it does not |
-| [docs/runbooks/](docs/runbooks/) | Batch path: stale features, failed backfill, failed materialization. Feature service: down, backend errors, stale entries, slow lookups. Streaming path: Flink target down, broker unreachable, command stalled, process stopped, records rejected, event identity conflict |
+| [docs/runbooks/](docs/runbooks/) | Batch path: stale features, failed backfill, failed materialization. Feature service: down, backend errors, stale entries, slow lookups, slow store, spec rollback. Streaming path: Flink target down, broker unreachable, command stalled, process stopped, records rejected, event identity conflict |
 | [docs/aws-production-profile.md](docs/aws-production-profile.md) | Documented AWS mapping (S3, DynamoDB) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Local setup and test execution |
 
