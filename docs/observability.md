@@ -175,6 +175,10 @@ is no Alertmanager, so an alert notifies nobody. The thresholds are starting val
 | `FeatureServiceLatencyHigh` | warning | the p99 of the lookup duration is above 25 ms for 5 minutes | [slow](runbooks/feature-service-slow.md) |
 | `FeatureServiceEventLoopLate` | warning | the p99 of the event loop lag is above 50 ms for 5 minutes | [slow](runbooks/feature-service-slow.md) |
 
+Two runbooks have no alert of their own: [slow store](runbooks/store-slow.md) for a store that
+answers slowly, and [spec rollback](runbooks/spec-rollback.md) for going back to the previous
+version of a feature spec.
+
 `docker/prometheus/alerts_test.yml` has a case in which every rule fires and one healthy case in
 which none does. Run them with `promtool`:
 
