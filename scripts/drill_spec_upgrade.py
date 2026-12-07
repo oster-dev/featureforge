@@ -3,6 +3,7 @@
     python scripts/drill_spec_upgrade.py --dry-run
     python scripts/drill_spec_upgrade.py
     python scripts/drill_spec_upgrade.py --lookup-rate 20 --event-rate 5 --keep
+    python scripts/drill_spec_upgrade.py --rollback --retired-for 30
 
 The script writes two specs of one drill feature (version 1 and 2, window 1m, online TTL 2m),
 copies them into the Flink containers, runs version 1 end to end (generic job, materializer, own
@@ -15,6 +16,10 @@ service process on port 18081) and then:
 It reads without a version under constant load, probes version 1 and 2 explicitly once per second,
 and checks the order of events. The report goes to output/drills/. The TTL is shortened on purpose:
 with the 1h window of the real spec the online TTL cannot be below one hour.
+
+With --rollback, step 3 is replaced: the script removes version 2 from the specs directory,
+restarts the service (the rollback), optionally after version 1 was stopped for --retired-for
+seconds, and then stops version 2.
 """
 
 from __future__ import annotations
@@ -325,6 +330,17 @@ def v2_keys(client) -> int:
     return sum(1 for _ in client.scan_iter(match=f"*:v2:{NAME}:*", count=500))
 
 
+def save_report(prefix: str, probe_rows: list[dict], report: dict[str, Any]) -> None:
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    with (OUTPUT / f"{prefix}_{stamp}.csv").open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["t", "v1", "v2", "v1_values", "v1_defaulted"])
+        writer.writeheader()
+        writer.writerows(probe_rows)
+    (OUTPUT / f"{prefix}_{stamp}.json").write_text(json.dumps(report, indent=2))
+    print(json.dumps(report, indent=2))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--event-rate", type=float, default=5.0)
@@ -334,9 +350,15 @@ def main() -> int:
     parser.add_argument("--settle", type=float, default=15.0)
     parser.add_argument("--parallel", type=float, default=10.0)
     parser.add_argument("--gap-limit", type=float, default=15.0)
+    parser.add_argument("--rollback", action="store_true")
+    parser.add_argument("--retired-for", type=float, default=0.0)
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--keep", action="store_true")
     args = parser.parse_args()
+    if args.retired_for and not args.rollback:
+        parser.error("--retired-for needs --rollback")
+    if not 0 <= args.retired_for < TTL_SECONDS:
+        parser.error(f"--retired-for must be below the online TTL of {TTL_SECONDS}s")
 
     from featureforge.spec.loader import load_spec
 
@@ -426,6 +448,89 @@ def main() -> int:
             r["t"] for r in load_rows if r["t"] > marks["restart_begin"] and r["version"] == 2
         )
         time.sleep(args.settle)
+
+        if args.rollback:
+            if args.retired_for > 0:
+                compose("exec", "-T", "jobmanager", "/opt/flink/bin/flink", "cancel", jobs[1])
+                processes[0].terminate()
+                marks["v1_retired"] = time.monotonic() - t0
+                time.sleep(args.retired_for)
+            (specs_dir / spec_paths[2].name).unlink()
+            marks["rollback_begin"] = time.monotonic() - t0
+            service.terminate()
+            service.wait(timeout=30)
+            service = start_service(specs_dir, work, "v1_after_rollback")
+            wait_for(service_ready, "service ready after the rollback", 60)
+            marks["service_ready_after_rollback"] = time.monotonic() - t0
+            wait_for(
+                lambda: any(
+                    r["version"] == 1 for r in load_rows if r["t"] > marks["rollback_begin"]
+                ),
+                "first unversioned answer from version 1",
+                60,
+            )
+            marks["first_v1_answer"] = min(
+                r["t"] for r in load_rows if r["t"] > marks["rollback_begin"] and r["version"] == 1
+            )
+            time.sleep(args.settle)
+            compose("exec", "-T", "jobmanager", "/opt/flink/bin/flink", "cancel", jobs[2])
+            processes[1].terminate()
+            marks["v2_retired"] = time.monotonic() - t0
+            time.sleep(args.settle)
+
+            begin, first = marks["rollback_begin"], marks["first_v1_answer"]
+            before = [
+                r
+                for r in load_rows
+                if r["code"] == 200 and marks["first_v2_answer"] < r["t"] < begin
+            ]
+            after = [r for r in load_rows if r["code"] == 200 and r["t"] > first]
+            window = [
+                r["t"] for r in load_rows if r["code"] == 200 and begin - 2 <= r["t"] <= first + 2
+            ]
+            gap = max(
+                (b - a for a, b in zip(window, window[1:], strict=False)), default=float("inf")
+            )
+            failed = sum(1 for r in load_rows if r["code"] != 200 and begin <= r["t"] <= first)
+            statuses = {r["status"] for r in after}
+            late_probes = [r for r in probe_rows if r["t"] > first + 5]
+            checks = {
+                "unversioned served version 2 before the rollback": {r["version"] for r in before}
+                == {2},
+                "unversioned served only version 1 after the rollback": {
+                    r["version"] for r in after
+                }
+                == {1},
+                f"restart gap {gap:.1f}s within {args.gap_limit}s": gap <= args.gap_limit,
+                "explicit version 2 refused after the rollback (422)": bool(late_probes)
+                and all(r["v2"] == "http_422" for r in late_probes),
+                "no backend_error after the rollback": "backend_error" not in statuses,
+            }
+            if args.retired_for == 0:
+                checks["unversioned answers of version 1 were ok"] = statuses == {OK_STATUS}
+                checks["explicit version 1 stayed ok"] = bool(late_probes) and all(
+                    r["v1"] == OK_STATUS for r in late_probes
+                )
+            ok = all(checks.values())
+            report = {
+                "run": run,
+                "scenario": "rollback",
+                "retired_for_s": args.retired_for,
+                "marks": {k: round(v, 1) for k, v in marks.items()},
+                "restart_gap_s": round(gap, 2),
+                "failed_requests_in_restart": failed,
+                "statuses_after_rollback": sorted(str(s) for s in statuses),
+                "explicit_v1_after_rollback": sorted({str(r["v1"]) for r in late_probes}),
+                "load_requests": len(load_rows),
+                "load_errors": sum(1 for r in load_rows if r["code"] != 200),
+                "checks": checks,
+                "passed": ok,
+                "note": "TTL shortened to 2m, window 1m; the service is an own process, not the "
+                "Compose container; the rollback removes the spec file of version 2 and "
+                "restarts the process.",
+            }
+            save_report("spec_rollback", probe_rows, report)
+            return 0 if ok else 1
 
         compose("exec", "-T", "jobmanager", "/opt/flink/bin/flink", "cancel", jobs[1])
         processes[0].terminate()

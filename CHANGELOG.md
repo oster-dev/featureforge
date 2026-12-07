@@ -23,10 +23,10 @@ All notable changes, by topic. The delivery status and every known limit are in
 - Observability for the streaming path: metrics of the materializer, the event writer and Flink, a
   Grafana dashboard, and twelve alert rules with a runbook and a `promtool` test each.
 - Two runbooks without an alert of their own: a slow store, with the Redis baseline of the dev
-  stack, and a spec rollback, whose steps follow from the spec-upgrade drill and are not drilled.
+  stack, and a spec rollback, which the spec upgrade drill covers with a rollback scenario.
 - Seven recovery drills with a report each: a JobManager loss, a TaskManager loss under load, a Kafka
   broker restart and outage, Redis and Cassandra stopped under load, and an online store stopped
-  under the materializer, and a spec upgrade with two versions side by side.
+  under the materializer, and a spec upgrade with two versions side by side, with a rollback scenario.
 - A 30 h soak of the generic Flink job at a constant rate with deliberate redeliveries: the window
   sums were exact, nothing restarted, and the state stopped growing at the 24 h dedupe TTL
   (311.8 MB) (`scripts/soak_stream_job.py`, [report](docs/benchmarks/soak-stream-job.md)).
