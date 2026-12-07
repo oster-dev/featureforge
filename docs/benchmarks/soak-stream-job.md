@@ -43,7 +43,7 @@ Source: the two JSON reports listed under Artifacts. The runs differ in configur
 1. **State per event.** Growth of 3.4-3.6 kB/s at about 10 unique events/s (1,080,001 events in 30 h) is roughly 350 bytes per unique event.
 2. **TTL plateau.** Growth fell to 206 / -166 / 166 B/s at minute 1,440 (24 h). State max was 311.8 MB, predicted ~310 MB.
 3. **Heap.** The lower envelope per 10-minute bucket (state in brackets): 253 MB at 120 min (38.3 MB), 502 MB at 600 min (138.5 MB), 809 MB at 1,240 min (272.1 MB), 914 MB at 1,460 min (311.8 MB). Between 139 and 312 MB state that is ~2.4 MB heap per MB state. The sawtooth peaks (max in the table) do not describe the need.
-4. **Checkpoints.** Median stayed at ~1.2 s while state grew from 0.25 to 312 MB. One period of about 40 minutes at 1,374-1,395 ms (minutes 1,310-1,340, Dec 6 about 09:10-09:50) has no known cause.
+4. **Checkpoints.** Median stayed at ~1.2 s while the state grew from 0.25 to 312 MB. Most checkpoints take 1.1-1.2 s, some take about 0.2 s longer: 15 % of the samples in a normal window (minutes 1,200-1,300), 66 % in the slow periods. Four periods had a 10-minute median above 1,300 ms: Sat Dec 5 21:32 and Sun Dec 6 03:32 (10 minutes each), Sun 09:12-09:52 and Sun 14:52-15:12. The cause is unknown. Ruled out by measurement: GC (young pauses ~8 ms on average, ~0.3 s per 20 minutes, no old collections), the CPU load of the TaskManager (~1.5 % in all windows), task busy time, alignment time (0), start delay (+12 ms of ~170 ms), stalls of the sampler (sample spacing identical), and heap, container memory, lag, freshness and open windows (unchanged). The extra time arises after the barrier reaches the tasks, in the snapshot phase. Checkpoints go to a Docker volume (`flink-savepoints`) inside the Docker VM, not to a bind mount of macOS; I/O of the host through the VM disk is not excluded.
 5. **Container memory.** TaskManager 3.5-3.9 GiB in `docker stats`, all containers together about 5.7 GiB of 7.75 GiB at the last check. No growth in the last 4 h.
 
 ## Limitations
@@ -51,7 +51,7 @@ Source: the two JSON reports listed under Artifacts. The runs differ in configur
 - One run per configuration, one machine, fixed load of about 10 events/s.
 - The heap lower envelope is the minimum of 10 s samples per 10 minute bucket, an upper bound of the live set, not a heap dump.
 - The default TaskManager configuration was not run with a 24 h TTL. Any statement about it is an inference from these numbers.
-- The cause of the checkpoint slowdown in finding 4 was not investigated.
+- The cause of the slower checkpoint periods in finding 4 is unknown. The TaskManager logs of the run were lost when the container was recreated, and the times per checkpoint phase (sync, async, alignment per subtask) were not recorded. A future soak should poll them from the Flink REST API.
 - The RocksDB state backend was not tested.
 
 ## Restore default TaskManager
