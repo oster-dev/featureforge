@@ -109,6 +109,9 @@ def test_published_as_of_pins_the_history_and_records_the_snapshot(tmp_path, cap
     assert manifest["excluded_before_history"] == 1
     assert manifest["rows"] == 2
     assert [entry["snapshot_id"] for entry in manifest["history"]] == [snapshot]
+    refs = HistoryTable(open_local_catalog(history_root), SPEC).table.refs()
+    assert refs[manifest["pin_tag"]].snapshot_id == snapshot
+    assert refs[manifest["pin_tag"]].snapshot_ref_type.value == "tag"
 
     loaded = load_training_dataset(tmp_path / "dataset")
     assert len(loaded.frame) == 2
@@ -377,6 +380,32 @@ def test_every_dataset_tags_the_snapshot_it_reads_and_names_the_tag_in_its_manif
     second_tag = read_manifest(tmp_path / "second")["pin_tag"]
     assert second_tag != first_tag
     assert event_tags(events_root) == {first_tag: snapshot, second_tag: snapshot}
+
+    from featureforge.streaming.snapshot_tags import dataset_tags, remove_dataset_tag
+
+    catalog = open_local_catalog(events_root)
+    assert dataset_tags(catalog) == sorted(
+        [(EVENT_TABLE, first_tag, snapshot), (EVENT_TABLE, second_tag, snapshot)]
+    )
+    assert remove_dataset_tag(catalog, first_tag) == [EVENT_TABLE]
+    assert event_tags(events_root) == {second_tag: snapshot}
+
+    from featureforge.streaming.snapshot_tags import main as tags_main
+
+    root = str(events_root)
+    capsys.readouterr()
+    tags_main(["list", "--root", root])
+    assert capsys.readouterr().out == f"{EVENT_TABLE}\t{second_tag}\t{snapshot}\n"
+    tags_main(["remove", "--root", root, "--tag", second_tag, "--dry-run"])
+    assert capsys.readouterr().out == f"would remove {second_tag} from {EVENT_TABLE}\n"
+    assert event_tags(events_root) == {second_tag: snapshot}
+    tags_main(["remove", "--root", root, "--tag", second_tag])
+    assert capsys.readouterr().out == f"removed {second_tag} from {EVENT_TABLE}\n"
+    assert event_tags(events_root) == {}
+    with pytest.raises(SystemExit) as stopped:
+        tags_main(["remove", "--root", root, "--tag", second_tag])
+    assert stopped.value.code == 1
+    assert "no table carries the tag" in capsys.readouterr().err
 
 
 def test_a_failed_build_leaves_no_tag_behind(tmp_path, capsys, monkeypatch):

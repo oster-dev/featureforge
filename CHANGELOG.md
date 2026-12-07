@@ -16,6 +16,9 @@ All notable changes, by topic. The delivery status and every known limit are in
 - An Iceberg event fact store with an idempotent writer (ADR-015).
 - Compaction of the settled days of the Iceberg event table with Spark, with a dry run
   (`python -m featureforge.streaming.table_maintenance`, ADR-020).
+- Tags for training datasets: `build-training-dataset` tags the snapshots it pins and names the
+  tag in the manifest as `pin_tag`, and `python -m featureforge.streaming.snapshot_tags` lists
+  and removes the tags (ADR-020).
 - The `OnlineStore` protocol with Redis and Cassandra behind one contract suite (ADR-013).
 - A feature serving service with a status per entry, metrics, a dashboard and a benchmark tool
   (ADR-016).
