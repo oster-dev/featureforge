@@ -348,3 +348,51 @@ def test_a_snapshot_id_needs_the_table_and_must_exist(tmp_path, capsys):
     assert unknown == 1
     assert "no snapshot 12345" in capsys.readouterr().out
     assert not (tmp_path / "b").exists()
+
+
+def event_tags(root):
+    table = EventLog(open_local_catalog(root)).table
+    return {
+        name: ref.snapshot_id
+        for name, ref in table.refs().items()
+        if ref.snapshot_ref_type.value == "tag"
+    }
+
+
+def test_every_dataset_tags_the_snapshot_it_reads_and_names_the_tag_in_its_manifest(
+    tmp_path, capsys
+):
+    events_path, observations_path = write_inputs(tmp_path, MOMENTS)
+    events_root = tmp_path / "events"
+    snapshot = pinned_events_snapshot_id(fill_event_table(events_root, events_path).table)
+
+    first = run_events(None, observations_path, tmp_path / "first", events_root=events_root)
+    assert first == 0, capsys.readouterr().out
+    first_tag = read_manifest(tmp_path / "first")["pin_tag"]
+    assert first_tag.startswith("dataset-")
+    assert event_tags(events_root) == {first_tag: snapshot}
+
+    second = run_events(None, observations_path, tmp_path / "second", events_root=events_root)
+    assert second == 0, capsys.readouterr().out
+    second_tag = read_manifest(tmp_path / "second")["pin_tag"]
+    assert second_tag != first_tag
+    assert event_tags(events_root) == {first_tag: snapshot, second_tag: snapshot}
+
+
+def test_a_failed_build_leaves_no_tag_behind(tmp_path, capsys, monkeypatch):
+    from featureforge.spec import training_dataset
+
+    def fail(*args, **kwargs):
+        raise ValueError("the build failed")
+
+    events_path, observations_path = write_inputs(tmp_path, MOMENTS)
+    events_root = tmp_path / "events"
+    fill_event_table(events_root, events_path)
+    monkeypatch.setattr(training_dataset, "build_training_dataset", fail)
+
+    code = run_events(None, observations_path, tmp_path / "failed", events_root=events_root)
+
+    assert code == 1
+    assert "the build failed" in capsys.readouterr().out
+    assert event_tags(events_root) == {}
+    assert not (tmp_path / "failed").exists()
