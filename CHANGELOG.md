@@ -25,6 +25,9 @@ All notable changes, by topic. The delivery status and every known limit are in
 - Seven recovery drills with a report each: a JobManager loss, a TaskManager loss under load, a Kafka
   broker restart and outage, Redis and Cassandra stopped under load, and an online store stopped
   under the materializer, and a spec upgrade with two versions side by side.
+- A 30 h soak of the generic Flink job at a constant rate with deliberate redeliveries: the window
+  sums were exact, nothing restarted, and the state stopped growing at the 24 h dedupe TTL
+  (311.8 MB) (`scripts/soak_stream_job.py`, [report](docs/benchmarks/soak-stream-job.md)).
 - A reconnection delay for the Cassandra connection: the serving entries are `ok` again 16 to 18 s
   after Cassandra starts, before 55 to 257 s.
 - Eight CI jobs, with an ML staging job, a Prometheus rules job and a test that fails when an

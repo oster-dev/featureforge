@@ -508,8 +508,8 @@ the setup, the numbers and what it does not show.
 
 </details>
 
-Not yet built: a notification channel, metrics of the stores and a soak
-run. See [STATUS.md](STATUS.md).
+Not yet built: a notification channel, metrics of the stores and a soak of the whole stack. A 30 h soak of the generic Flink job
+passed ([report](docs/benchmarks/soak-stream-job.md)). See [STATUS.md](STATUS.md).
 
 ### Continuous integration
 
