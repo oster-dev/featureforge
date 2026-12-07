@@ -697,7 +697,7 @@ flowchart LR
         direction TB
         B1[Spec engine<br/>composite keys,<br/>float components]:::wip
         B2[History and datasets<br/>Iceberg offline store]:::wip
-        B3[Operations<br/>alerts and seven drills,<br/>open: soak run]:::wip
+        B3[Operations<br/>alerts and seven drills,<br/>open: soak of the whole stack]:::wip
         B4[ML workflow<br/>training, registry, staging stack<br/>simulated data]:::wip
     end
     subgraph Plan["Planned"]
@@ -713,7 +713,7 @@ flowchart LR
     classDef plan fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Planned and **not implemented**: a list default for the fallback, a notification channel for the alert rules, a soak run, a catalog, embeddings, and promotion and rollback for the ML workflow. Scope and order: [STATUS.md](STATUS.md) and
+Planned and **not implemented**: a list default for the fallback, a notification channel for the alert rules, a soak of the whole stack, a catalog, embeddings, and promotion and rollback for the ML workflow. Scope and order: [STATUS.md](STATUS.md) and
 [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md).
 
 ---
@@ -754,7 +754,7 @@ Planned and **not implemented**: a list default for the fallback, a notification
   and not a deadline over the whole request. Rare bursts of `backend_error` from timeouts
   appeared with both backends, and the cause is open ([docs/benchmarks.md](docs/benchmarks.md)).
 - Alert rules exist, but nothing notifies anyone. Seven recovery drills ran on one laptop with one
-  small setup each. There is no soak run.
+  small setup each. A 30 h soak of the generic Flink job passed ([report](docs/benchmarks/soak-stream-job.md)). There is no soak of the whole stack.
 - The TaskManager instability seen in CI is isolated, not explained.
 
 ## Decisions
