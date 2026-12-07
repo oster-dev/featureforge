@@ -22,6 +22,8 @@ All notable changes, by topic. The delivery status and every known limit are in
   registry gate, and a staging stack with S3-compatible storage and PostgreSQL (ADR-018).
 - Observability for the streaming path: metrics of the materializer, the event writer and Flink, a
   Grafana dashboard, and twelve alert rules with a runbook and a `promtool` test each.
+- Two runbooks without an alert of their own: a slow store, with the Redis baseline of the dev
+  stack, and a spec rollback, whose steps follow from the spec-upgrade drill and are not drilled.
 - Seven recovery drills with a report each: a JobManager loss, a TaskManager loss under load, a Kafka
   broker restart and outage, Redis and Cassandra stopped under load, and an online store stopped
   under the materializer, and a spec upgrade with two versions side by side.
