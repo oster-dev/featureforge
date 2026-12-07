@@ -201,8 +201,11 @@ def test_a_dataset_from_the_event_table_equals_the_dataset_from_the_same_jsonl(t
     table_manifest = read_manifest(tmp_path / "from_table")
     jsonl_manifest = read_manifest(tmp_path / "from_jsonl")
     assert "events" not in jsonl_manifest
+    assert "pin_tag" not in jsonl_manifest
     assert table_manifest["events"] == {"table": EVENT_TABLE, "snapshot_id": snapshot}
-    assert {k: v for k, v in table_manifest.items() if k != "events"} == jsonl_manifest
+    assert {
+        k: v for k, v in table_manifest.items() if k not in ("events", "pin_tag")
+    } == jsonl_manifest
     pd.testing.assert_frame_equal(
         load_training_dataset(tmp_path / "from_table").frame,
         load_training_dataset(tmp_path / "from_jsonl").frame,
@@ -317,7 +320,10 @@ def test_a_dataset_is_rebuilt_at_the_recorded_snapshot_after_the_table_grew(tmp_
     )
     assert rebuilt == 0, capsys.readouterr().out
 
-    assert read_manifest(tmp_path / "rebuilt") == read_manifest(tmp_path / "first")
+    rebuilt_manifest = read_manifest(tmp_path / "rebuilt")
+    first_manifest = read_manifest(tmp_path / "first")
+    assert rebuilt_manifest.pop("pin_tag") != first_manifest.pop("pin_tag")
+    assert rebuilt_manifest == first_manifest
     first_frame = load_training_dataset(tmp_path / "first").frame
     pd.testing.assert_frame_equal(load_training_dataset(tmp_path / "rebuilt").frame, first_frame)
     assert not load_training_dataset(tmp_path / "latest").frame.equals(first_frame)

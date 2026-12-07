@@ -967,6 +967,7 @@ def run_build_training_dataset_command(
             pinned_snapshot_id,
             read_history,
         )
+        from featureforge.streaming.snapshot_tags import new_pin_tag, tag_pins, untag_pins
     except ImportError:
         console.print(
             "[red]✗[/red] PySpark is not installed. Run: "
@@ -985,6 +986,7 @@ def run_build_training_dataset_command(
     else:
         session = create_local_session()
     try:
+        pins: list[tuple[object, int]] = []
         histories = None
         if history_root is not None:
             catalog = open_catalog(history_root, history_catalog_url)
@@ -992,7 +994,9 @@ def run_build_training_dataset_command(
             for feature in features:
                 if not catalog.table_exists(table_name(feature)):
                     raise ValueError(f"no history table for {feature.name} under {history_root}")
-                snapshot_id = pinned_snapshot_id(HistoryTable(catalog, feature))
+                history_table = HistoryTable(catalog, feature)
+                snapshot_id = pinned_snapshot_id(history_table)
+                pins.append((history_table.table, snapshot_id))
                 histories[feature.name] = PinnedHistory(
                     read_history(session, feature, snapshot_id), snapshot_id
                 )
@@ -1000,22 +1004,32 @@ def run_build_training_dataset_command(
         if events_root is not None:
             event_table = open_event_table(open_catalog(events_root, events_catalog_url))
             event_snapshot = require_events_snapshot(event_table, events_snapshot_id)
+            pins.append((event_table, event_snapshot))
             pinned_events = PinnedEvents(EVENT_TABLE, event_snapshot)
             events_frame = read_events(session, event_snapshot)
         else:
             events_frame = events_to_frame(session, events)
-        manifest = build_training_dataset(
-            session,
-            features,
-            label,
-            events_frame,
-            label_observations_to_frame(session, label, pairs),
-            mode=mode,
-            data_end=moment,
-            output=output_path,
-            history=histories,
-            events_snapshot=pinned_events,
-        )
+        pin_tag = new_pin_tag() if pins else None
+        if pin_tag is not None:
+            tag_pins(pins, pin_tag)
+        try:
+            manifest = build_training_dataset(
+                session,
+                features,
+                label,
+                events_frame,
+                label_observations_to_frame(session, label, pairs),
+                mode=mode,
+                data_end=moment,
+                output=output_path,
+                history=histories,
+                events_snapshot=pinned_events,
+                pin_tag=pin_tag,
+            )
+        except BaseException:
+            if pin_tag is not None:
+                untag_pins([table for table, _ in pins], pin_tag)
+            raise
     except (
         ValueError,
         TypeError,
