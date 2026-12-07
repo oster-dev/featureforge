@@ -70,7 +70,7 @@ flowchart LR
 ```
 
 The language is bounded on purpose. It is not a general SQL or streaming compiler. The Flink job and the Spark backfill support every aggregation of the spec language and one
-entity key. Other operators fail with an explicit error instead of being computed
+entity key ([ADR-017](adr/ADR-017-operators-beyond-count.md)). Other operators fail with an explicit error instead of being computed
 wrongly.
 
 The same semantics exist in several implementations: an exact **spec reference**, the generic Flink

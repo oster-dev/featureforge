@@ -59,7 +59,7 @@ deployment lifecycle.
 
 ```mermaid
 flowchart TB
-    SPEC["Feature specs<br/>count, sum, min, max and ratio delivered,<br/>more operators and a catalog planned"]:::wip
+    SPEC["Feature specs<br/>all operators delivered,<br/>a catalog planned"]:::wip
 
     subgraph Compute
         BATCH["Pandas reference<br/>PySpark backfill"]:::done
@@ -130,7 +130,8 @@ Python reference (ADR-008), hand-calculated golden fixtures for both streaming
 features, and one generic Flink job that is the only implementation of both
 streaming features. It is verified on the golden fixtures, late corrections,
 replay and the Redis path. A spec-driven Redis store and materializer (ADR-009)
-serve count and ratio features. `content_play_count_1h`, a feature defined by a
+serve the operators of ADR-017: count, ratio, sum, avg, min, max and `last_k`, and
+`approx_distinct` on the Redis path. `content_play_count_1h`, a feature defined by a
 YAML spec alone, is proven from events to Redis without a new Python file. A history table
 records publication evidence (ADR-010, ADR-011), `published_as_of` answers what
 serving held, label specs fix the label window (ADR-012), and training datasets
@@ -162,7 +163,7 @@ the source actually generates.
 
 | Component | Owns | Rule |
 |---|---|---|
-| Contracts and catalog | Feature identity, entity, schema, version, window semantics, quality and freshness rules | Small typed spec with a **bounded operator set**. No universal SQL-to-Flink compiler. Today: spec model, validation, an exact reference and a generic Flink job for count and ratio features, running all streaming features, plus a spec-driven store and materializer for count and ratio features on Redis or Cassandra. No catalog. The stores and materializers of the two original features are thin wrappers over the spec-driven ones |
+| Contracts and catalog | Feature identity, entity, schema, version, window semantics, quality and freshness rules | Small typed spec with a **bounded operator set**. No universal SQL-to-Flink compiler. Today: spec model, validation, an exact reference and a generic Flink job and a Spark backfill for every operator of the spec language ([ADR-017](adr/ADR-017-operators-beyond-count.md)), running all streaming features, plus a spec-driven store and materializer on Redis or Cassandra (`approx_distinct` is proven end to end on the Redis path). No catalog. The stores and materializers of the two original features are thin wrappers over the spec-driven ones |
 | Batch computation | Pandas references, PySpark, backfills, offline publication | A later backfill must not rewrite the recorded availability of an earlier online value |
 | Streaming computation | Validation, Flink jobs, late routing, finite-horizon dedupe, output contracts | Correction policies are declared per feature in the spec. Append-only and componentwise ordering are not general revision support |
 | Storage | Offline tables, online stores, publication history, event facts | Online stores hold current accepted values behind one protocol, and a second backend must pass the same contract suite. History retains the versions needed for declared retrieval. Event facts are immutable and idempotent by `event_id`. None of them is assumed to update atomically with another |

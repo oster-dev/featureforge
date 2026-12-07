@@ -56,3 +56,12 @@ def test_the_status_header_links_every_adr_from_adr_008_on():
     missing = [name for name in expected if f"docs/adr/{name}" not in status]
 
     assert not missing, f"ADRs missing in the STATUS header: {missing}"
+
+
+def test_the_design_documents_name_every_adr_from_adr_008_on():
+    expected = [path.name[:7] for path in _adr_files() if int(path.name[4:7]) >= 8]
+    for document in ("docs/DESIGN.md", "docs/PLATFORM_BLUEPRINT.md"):
+        text = (ROOT / document).read_text()
+        missing = [name for name in expected if name not in text]
+
+        assert not missing, f"ADRs missing in {document}: {missing}"

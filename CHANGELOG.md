@@ -35,6 +35,9 @@ All notable changes, by topic. The delivery status and every known limit are in
 - Eight CI jobs, with an ML staging job, a Prometheus rules job and a test that fails when an
   integration test module is in no CI list.
 - A profile of the sliding-window cost and the effect of the state cache (#210 to #212).
+- A limit `opentelemetry-api<1.46` in `pyproject.toml`. Version 1.46.0 breaks the native
+  telemetry of FastAPI 0.142 and later, and every request fails in `get_logger()`. Remove the
+  limit when FastAPI or OpenTelemetry fixes it.
 - CI starts the integration jobs without waiting for the baseline job, runs the Flink job in three
   shards, restarts the TaskManager only before modules that use Flink, and retries the Flink image
   downloads with a longer delay (#213).
