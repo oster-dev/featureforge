@@ -1,7 +1,8 @@
 # Spec upgrade: version 2 beside version 1
 
 A new version of a feature spec runs next to the old one, the feature service is restarted with both,
-and the old version leaves through its online TTL.
+and the old version leaves through its online TTL. A second scenario takes version 2 away
+again, the rollback.
 
 ## Setup
 
@@ -32,6 +33,30 @@ Run `2ee2b69c`. The first run of the same setup gave the same gap and error coun
 
 All nine checks passed. Version 2 stayed `ok` after the switch.
 
+## Rollback
+
+The second scenario of the same script (`--rollback`) replaces the last step. Version 2 already
+serves requests without a version. The script then removes the spec file of version 2 from the
+specs directory, restarts the service process (the rollback) and stops version 2, its job and its
+materializer. With `--retired-for 30` version 1 is stopped 30 seconds before the rollback.
+
+| Run | Version 1 | Rollback begins | First answer of version 1 | Longest gap | Failed requests | Status of version 1 |
+|---|---|---|---|---|---|---|
+| `02b64652` | running | 66.8 s | 67.3 s | 0.4 s | 7 | `ok` |
+| `53896b71` | running | 75.2 s | 75.7 s | 0.4 s | 7 | `ok` |
+| `f19ed398` | stopped at 74.8 s | 104.8 s | 105.4 s | 0.5 s | 9 | `ok` |
+
+All checks passed: seven in the first two runs and five in the third, which does not require the
+status of version 1 to be `ok`.
+
+- Before the rollback, requests without a version were answered by version 2 only, and after it by
+  version 1 only.
+- An explicit request for version 2 was refused with `422` after the restart, also after the job of
+  version 2 had been stopped.
+- No entry was a `backend_error` after the rollback.
+- With version 1 stopped 30 s earlier, its answers stayed `ok` for the rest of the run, about 60 s
+  after the stop.
+
 ## What it shows
 
 - Version is part of the Redis key and the topic, so two versions of one spec do not collide.
@@ -55,4 +80,12 @@ All nine checks passed. Version 2 stayed `ok` after the switch.
   is the restart.
 - The expiry of 112 s is below the TTL of 120 s. That fits a last write of version 1 about 8 to 10 s
   before the stop. It is a derivation, not a measurement.
-- No rollback (removing version 2 and restarting) and no Cassandra backend.
+- No Cassandra backend.
+- The rollback restarts a process, about 0.7 s as in the upgrade. A container restart was not
+  measured. One service instance, one Redis, 4 users, 20 lookups per second.
+- The failed requests of the rollback are counted from its start to the first answer of version 1.
+  They match 20 requests per second over about 0.4 s, which is the restart.
+- Version 1 was observed for about 60 s after its stop, the TTL is 2 minutes. The `freshness_slo`
+  of the drill spec is 5 minutes, longer than the TTL, so an entry cannot become `stale`
+  inside the TTL here. With the real spec `user_play_count_1h` that is not measured.
+- A rollback after the TTL, with version 1 fed again, is not drilled.
