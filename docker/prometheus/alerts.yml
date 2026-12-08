@@ -121,3 +121,26 @@ groups:
       summary: A streaming command stopped
       description: Prometheus cannot scrape the materializer or the event writer, and it could be scraped within the last day. The command was stopped or it crashed. A command that was never started raises nothing, and the alert ends one day after the last successful scrape.
       runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-process-stopped.md
+- name: maintenance
+  rules:
+  - alert: TableMaintenanceStale
+    expr: time() - featureforge_table_maintenance_last_success_timestamp_seconds > 172800
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: Table maintenance has not succeeded for two days
+      description: The last run of the table maintenance that ended without an error is more than two days old. The threshold is a starting value, not an SLO.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/table-maintenance-stale.md
+  - alert: PushgatewayDown
+    expr: |
+      up{job="pushgateway"} == 0
+      and on (job, instance)
+      max_over_time(up{job="pushgateway"}[1d]) == 1
+    for: 2m
+    labels:
+      severity: warning
+    annotations:
+      summary: The Pushgateway is down
+      description: Prometheus cannot scrape the Pushgateway, and it could be scraped within the last day. The table maintenance cannot push its result.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/pushgateway-down.md

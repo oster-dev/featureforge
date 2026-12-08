@@ -104,6 +104,17 @@ The event writer also stops when it finds an event with a known `event_id` and a
 `StreamCommandStopped` reports that too, and the cause is in
 [event-identity-conflict](runbooks/event-identity-conflict.md).
 
+## Maintenance alerts
+
+| Alert | Severity | Fires when | Runbook |
+|---|---|---|---|
+| `PushgatewayDown` | warning | the Pushgateway could be scraped within the last day and cannot be scraped for 2 minutes | [pushgateway-down](runbooks/pushgateway-down.md) |
+| `TableMaintenanceStale` | warning | the last run of the table maintenance that ended without an error is more than 2 days old, for 10 minutes | [table-maintenance-stale](runbooks/table-maintenance-stale.md) |
+
+The metrics come from `--pushgateway` of the table maintenance. The threshold is a starting value,
+not an SLO. A table that was never maintained raises nothing, and the Pushgateway keeps the last
+value of a table until someone deletes it.
+
 ## Dashboard
 
 Five panels: whether the target is up, requests per second by outcome, the

@@ -34,7 +34,11 @@ def test_every_runbook_link_points_to_a_file_that_names_the_alert():
 def test_every_metric_in_a_rule_is_exported_by_the_service():
     source = "".join(
         (ROOT / "src" / "featureforge" / name).read_text()
-        for name in ("service_metrics.py", "streaming/metrics.py")
+        for name in (
+            "service_metrics.py",
+            "streaming/metrics.py",
+            "streaming/maintenance_metrics.py",
+        )
     )
     for rule in _rules():
         for name in re.findall(r"featureforge_[a-z_]+", rule["expr"]):
