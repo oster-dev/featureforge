@@ -163,3 +163,25 @@ def test_the_measure_statement_counts_the_current_files_the_retained_files_and_t
 def test_the_command_measures_nothing_unless_it_is_told_to():
     assert parse_arguments(["--events-root", "catalog"]).measure is False
     assert parse_arguments(["--events-root", "catalog", "--measure"]).measure is True
+
+
+def test_the_history_compaction_filters_on_the_publication_time():
+    statement = compaction_statement(NOW, table="features.play", history=True)
+    assert "where => 'published_at < \"2026-12-07 00:00:00\"'" in statement
+    assert "event_time" not in statement
+
+
+def test_the_event_compaction_still_filters_on_the_event_time():
+    assert 'event_time < "2026-12-07 00:00:00"' in compaction_statement(NOW)
+
+
+def test_the_history_candidates_group_by_the_publication_day():
+    statement = candidates_statement(NOW, table="features.play", history=True)
+    assert "partition.published_at_day" in statement
+    assert "event_time_day" not in statement
+
+
+def test_the_command_takes_a_history_table_only_by_its_name():
+    assert parse_arguments(["--events-root", "catalog"]).history_table is None
+    arguments = parse_arguments(["--events-root", "catalog", "--history-table", "features.play"])
+    assert arguments.history_table == "features.play"

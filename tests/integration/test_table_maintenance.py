@@ -1,4 +1,4 @@
-"""Compaction of the event table with Spark on the SQLite profile (ADR-020)."""
+"""Maintenance of the event table and of a history table with Spark on the SQLite profile (ADR-020)."""
 
 from __future__ import annotations
 
@@ -6,21 +6,25 @@ import json
 import os
 import subprocess
 import sys
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import urlparse
 
 import pyarrow as pa
 import pytest
 
+from featureforge.spec.loader import load_spec
 from featureforge.streaming.contracts.events import InteractionEventV1
+from featureforge.streaming.contracts.feature_record import parse_feature_record
 from featureforge.streaming.event_log import (
+    EVENT_TABLE,
     EventLog,
     event_arrow_schema,
     event_row,
     pinned_events_snapshot_id,
 )
-from featureforge.streaming.history import open_local_catalog
+from featureforge.streaming.history import Evidence, HistoryTable, open_local_catalog
 from featureforge.streaming.snapshot_tags import TAG_PATTERN
 
 pytestmark = pytest.mark.integration
@@ -404,3 +408,146 @@ def test_the_command_reports_no_measurement_without_the_option(tmp_path):
     fill(log)
 
     assert "measurement" not in run_all(tmp_path, *NO_COMPACTION)
+
+
+HISTORY_SPEC = """\
+name: play_seconds_maintenance_test
+version: 1
+owner: test
+description: History for the maintenance test.
+entity: user_id
+source: interaction-events.validated.v1
+aggregations:
+  - {name: play_count, op: count, filter: "event_type == 'play'"}
+  - {name: last_play_seconds, op: last_k, column: play_seconds, k: 2, filter: "event_type == 'play'"}
+window: {size: 1h, slide: 1m, boundary: right_closed}
+lateness: {watermark_delay: 10m, allowed: 30m}
+dedupe: {key: event_id, ttl: 24h}
+online: {store: redis, ttl: 2h, update_policy: window_replace}
+offline: {store: iceberg, table: features.play_seconds_maintenance_test}
+freshness_slo: 5m
+"""
+TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+
+
+def history_table(catalog, tmp_path: Path):
+    """Write 4 files on day 1, 3 on day 2 and 3 on day 3, which is the day of NOW."""
+    path = tmp_path / "history-spec.yaml"
+    path.write_text(HISTORY_SPEC, encoding="utf-8")
+    spec = load_spec(path)
+    table = HistoryTable(catalog, spec)
+    number = 0
+    for day, files in ((1, 4), (2, 3), (3, 3)):
+        for _ in range(files):
+            number += 1
+            observed = datetime(2026, 1, day, 11, number, tzinfo=UTC)
+            record = parse_feature_record(
+                json.dumps(
+                    {
+                        "feature_schema_version": "v1",
+                        "feature_name": spec.name,
+                        "user_id": "user000001",
+                        "observation_time": observed.strftime(TIME_FORMAT),
+                        "window_start_exclusive": (observed - timedelta(hours=1)).strftime(
+                            TIME_FORMAT
+                        ),
+                        "play_count": 3,
+                        "last_play_seconds": [60, 90],
+                        "events_seen": 4,
+                    }
+                ),
+                spec,
+            )
+            table.append([Evidence(record=record, published_at=observed + timedelta(seconds=5))])
+    return table.table, spec.offline.table
+
+
+def data_file_count(table) -> int:
+    table.refresh()
+    return len(list(table.scan().plan_files()))
+
+
+def history_rows(table, snapshot_id: int | None = None) -> list[dict]:
+    table.refresh()
+    scan = table.scan() if snapshot_id is None else table.scan(snapshot_id=snapshot_id)
+    return sorted(scan.to_arrow().to_pylist(), key=lambda row: row["update_id"])
+
+
+def test_the_compaction_of_a_history_table_rewrites_the_settled_days(tmp_path):
+    table, name = history_table(open_local_catalog(tmp_path), tmp_path)
+    rows = history_rows(table)
+    snapshot = table.current_snapshot().snapshot_id
+    assert data_file_count(table) == 10
+
+    report = run_all(tmp_path, "--history-table", name, "--measure")
+
+    assert report["table"] == name
+    assert report["measurement"]["before"]["data_files"] == 10
+    assert report["measurement"]["after"]["data_files"] == 5
+    assert data_file_count(table) == 5
+    assert history_rows(table) == rows
+    assert history_rows(table, snapshot) == rows
+
+
+def test_the_dry_run_of_a_history_table_lists_the_days_and_changes_nothing(tmp_path):
+    table, name = history_table(open_local_catalog(tmp_path), tmp_path)
+
+    report = run_all(tmp_path, "--history-table", name, "--dry-run")
+
+    assert sorted(row["files"] for row in report["compaction"]["rows"]) == [3, 4]
+    assert data_file_count(table) == 10
+
+
+def test_a_run_without_the_option_leaves_the_history_table_alone(tmp_path):
+    catalog = open_local_catalog(tmp_path)
+    fill(EventLog(catalog))
+    table, _ = history_table(catalog, tmp_path)
+
+    report = run_all(tmp_path)
+
+    assert report["table"] == EVENT_TABLE
+    assert data_file_count(table) == 10
+
+
+def test_the_expiry_of_a_history_table_keeps_a_tagged_snapshot(tmp_path):
+    table, name = history_table(open_local_catalog(tmp_path), tmp_path)
+    oldest = table.snapshots()[0].snapshot_id
+    table.manage_snapshots().create_tag(oldest, TAG).commit()
+
+    report = run_all(
+        tmp_path,
+        "--history-table",
+        name,
+        "--measure",
+        "--dry-run",
+        "--expire",
+        "--now",
+        LATER,
+        "--retain-last",
+        "2",
+    )
+
+    expired = [row["snapshot_id"] for row in report["expiry"]["rows"]]
+    assert oldest not in expired
+    assert len(expired) == report["measurement"]["before"]["snapshots"] - 3
+
+
+def test_the_orphan_removal_of_a_history_table_deletes_only_its_stray_file(tmp_path):
+    table, name = history_table(open_local_catalog(tmp_path), tmp_path)
+    held = SimpleNamespace(table=table)
+    stray = stray_file(held, old=True)
+    files, rows = table_files(held), history_rows(table)
+
+    listed = run_all(tmp_path, "--history-table", name, "--orphans", "list", *NO_COMPACTION)
+
+    assert listed["orphans"]["dry_run"] is True
+    assert orphan_paths(listed) == [stray]
+    assert stray.exists()
+
+    report = run_all(tmp_path, "--history-table", name, "--orphans", "delete", *NO_COMPACTION)
+
+    assert report["orphans"]["dry_run"] is False
+    assert orphan_paths(report) == [stray]
+    assert not stray.exists()
+    assert table_files(held) == files - {stray}
+    assert history_rows(table) == rows

@@ -87,8 +87,7 @@ set.
    with a moment far in the future, so every snapshot is old, and check that a tagged snapshot
    stays and reads the same rows, that the same snapshot without a tag is gone, that
    `--retain-last` keeps the newest snapshots, that `--dry-run` lists the candidates and
-   changes nothing, and that nothing expires without the flag. The history tables are decided
-   here and not yet built or tested. STATUS lists them as next. A
+   changes nothing, and that nothing expires without the flag. A
    fourth change builds `adopt`, with `tests/unit/test_snapshot_adopt.py` and three tests in
    `test_table_maintenance.py`. They check that a manifest without `pin_tag` gets a tag on its
    snapshot and survives the expiry with the same rows, that the dry run sets nothing, and that
@@ -103,6 +102,15 @@ set.
    files that any snapshot holds, and the snapshots, before the first step and after the last,
    and prints both in the report. The difference between the two file counts is what the expiry
    can release. The count only reads, so `--dry-run` does not change it.
+   A seventh change builds `--history-table NAME`, which runs the same steps on one history
+   table instead of the event table. The compaction groups by the day of `published_at`, the
+   expiry and the orphan removal and `--measure` read the named table, and a run without the
+   option still maintains the event table. Its integration tests write 10 files over three days
+   and check that the compaction rewrites the two settled days and leaves the day of the run,
+   that the rows and an older snapshot read the same, that `--dry-run` lists the days and
+   changes nothing, that a snapshot with a tag survives the expiry, that a stray file is listed
+   and then deleted while every table file stays, and that a run without the option does not
+   touch the history table. The tag is set by hand in the test. One run maintains one table.
 9. **Out of scope.** The expiry removes snapshots and never rows, so a retention of events is not
    decided here. Several writers stay excluded (ADR-015). A lookup index or a Bloom filter for the
    append follows only if the measurement after the compaction justifies it. A scheduler and

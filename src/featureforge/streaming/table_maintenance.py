@@ -18,6 +18,7 @@ from pyspark.sql import SparkSession
 
 from featureforge.streaming.event_log import EVENT_TABLE, PARTITION_NAME, PARTITION_SOURCE
 from featureforge.streaming.history import CATALOG_NAME, SPARK_PACKAGES, spark_catalog_config
+from featureforge.streaming.history import PARTITION_NAME as HISTORY_PARTITION_NAME
 
 ICEBERG_EXTENSIONS = "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions"
 DEFAULT_MIN_INPUT_FILES = 2
@@ -25,6 +26,7 @@ DEFAULT_EXPIRE_AFTER_DAYS = 2
 DEFAULT_RETAIN_LAST = 10
 DEFAULT_ORPHAN_HOURS = 72
 MIN_ORPHAN_HOURS = 24
+HISTORY_PARTITION_SOURCE = "published_at"
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
 
 
@@ -52,10 +54,12 @@ def compaction_statement(
     table: str = EVENT_TABLE,
     catalog: str = CATALOG_NAME,
     min_input_files: int = DEFAULT_MIN_INPUT_FILES,
+    history: bool = False,
 ) -> str:
     """Return the rewrite_data_files call for every day before today."""
     cutoff = start_of_day(now).strftime("%Y-%m-%d %H:%M:%S")
-    where = f'{PARTITION_SOURCE} < "{cutoff}"'
+    source = HISTORY_PARTITION_SOURCE if history else PARTITION_SOURCE
+    where = f'{source} < "{cutoff}"'
     return (
         f"CALL {_identifier(catalog)}.system.rewrite_data_files("
         f"table => '{_identifier(table)}', "
@@ -69,10 +73,12 @@ def candidates_statement(
     table: str = EVENT_TABLE,
     catalog: str = CATALOG_NAME,
     min_input_files: int = DEFAULT_MIN_INPUT_FILES,
+    history: bool = False,
 ) -> str:
     """Return the query for the settled days that hold enough data files to be rewritten."""
     day = start_of_day(now).strftime("%Y-%m-%d")
-    column = f"partition.{PARTITION_NAME}"
+    name = HISTORY_PARTITION_NAME if history else PARTITION_NAME
+    column = f"partition.{name}"
     return (
         f"SELECT {column} AS day, count(*) AS files "
         f"FROM {_identifier(catalog)}.{_identifier(table)}.files "
@@ -205,10 +211,11 @@ def compact(
     catalog: str = CATALOG_NAME,
     min_input_files: int = DEFAULT_MIN_INPUT_FILES,
     dry_run: bool = False,
+    history: bool = False,
 ) -> list[dict[str, Any]]:
     """Rewrite the small files of the settled days, or only list the days that would be."""
     build = candidates_statement if dry_run else compaction_statement
-    statement = build(now, table, catalog, min_input_files)
+    statement = build(now, table, catalog, min_input_files, history)
     return [row.asDict() for row in spark.sql(statement).collect()]
 
 
@@ -296,6 +303,12 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
         "and print both. The count only reads, so --dry-run does not change it.",
     )
     parser.add_argument(
+        "--history-table",
+        default=None,
+        help="Maintain this history table, for example the one of a spec, instead of the event "
+        "table. The compaction then works on published_at.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="List the settled days that hold enough files and change nothing.",
@@ -313,6 +326,8 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> None:
     arguments = parse_arguments(argv)
     now = arguments.now or datetime.now(UTC)
+    table = arguments.history_table or EVENT_TABLE
+    history = arguments.history_table is not None
     spark = create_maintenance_session(arguments.events_root, arguments.events_catalog_url)
     expiry_rows = None
     orphan_rows = None
@@ -321,17 +336,20 @@ def main(argv: list[str] | None = None) -> None:
     orphan_dry_run = arguments.dry_run or arguments.orphans != "delete"
     try:
         if arguments.measure:
-            before = measure(spark)
+            before = measure(spark, table)
         rows = compact(
             spark,
             now,
+            table=table,
             min_input_files=arguments.min_input_files,
             dry_run=arguments.dry_run,
+            history=history,
         )
         if arguments.expire:
             expiry_rows = expire(
                 spark,
                 now,
+                table=table,
                 expire_after_days=arguments.expire_after_days,
                 retain_last=arguments.retain_last,
                 dry_run=arguments.dry_run,
@@ -340,11 +358,12 @@ def main(argv: list[str] | None = None) -> None:
             orphan_rows = remove_orphans(
                 spark,
                 now,
+                table=table,
                 older_than_hours=arguments.orphan_older_than_hours,
                 dry_run=orphan_dry_run,
             )
         if arguments.measure:
-            after = measure(spark)
+            after = measure(spark, table)
     finally:
         spark.stop()
     output: dict[str, Any] = {
@@ -367,6 +386,7 @@ def main(argv: list[str] | None = None) -> None:
         }
     if before is not None and after is not None:
         output["measurement"] = {"before": before, "after": after}
+    output["table"] = table
     print(json.dumps(output, default=str))
 
 
