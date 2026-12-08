@@ -631,3 +631,56 @@ def test_a_run_without_the_option_pushes_nothing(tmp_path):
 
     assert received == []
     assert "pushgateway" not in report
+
+
+FLOW = Path(__file__).resolve().parents[2] / "flows" / "table_maintenance.py"
+
+
+def run_flow(work: Path, root: Path, *options: str) -> subprocess.CompletedProcess:
+    environment = {
+        **os.environ,
+        "METAFLOW_DEFAULT_DATASTORE": "local",
+        "METAFLOW_DEFAULT_METADATA": "local",
+        "METAFLOW_DATASTORE_SYSROOT_LOCAL": str(work / "metaflow"),
+        "METAFLOW_USER": "featureforge-test",
+    }
+    command = [sys.executable, str(FLOW), "run", "--events-root", str(root), "--now", NOW]
+    return subprocess.run(
+        [*command, *options],
+        cwd=work,
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=900,
+    )
+
+
+def test_the_flow_compacts_the_event_table_and_a_history_table_and_pushes_both(tmp_path):
+    pytest.importorskip("metaflow")
+    catalog = open_local_catalog(tmp_path)
+    log = EventLog(catalog)
+    fill(log)
+    table, name = history_table(catalog, tmp_path)
+    events_before, history_before = data_files(log), data_file_count(table)
+
+    with pushgateway() as (address, received):
+        completed = run_flow(tmp_path, tmp_path, "--history-tables", name, "--pushgateway", address)
+
+    assert completed.returncode == 0, completed.stderr[-2000:]
+    assert data_files(log) < events_before
+    assert data_file_count(table) < history_before
+    assert len(received) == 2
+
+
+def test_the_flow_maintains_the_other_tables_when_one_fails_and_then_fails(tmp_path):
+    pytest.importorskip("metaflow")
+    log = EventLog(open_local_catalog(tmp_path))
+    fill(log)
+    before = data_files(log)
+
+    completed = run_flow(tmp_path, tmp_path, "--history-tables", "features.does_not_exist")
+
+    assert completed.returncode != 0
+    assert "features.does_not_exist" in completed.stdout + completed.stderr
+    assert data_files(log) < before

@@ -240,8 +240,9 @@ snapshot gives the same rows.
 **Maintenance.** The writer appends one file per flush, and the append reads the data files to look up
 the event ids. `python -m featureforge.streaming.table_maintenance` rewrites the small files of every
 day before today (UTC) with Spark and removes no snapshot unless `--expire` is given, so a pinned dataset stays
-readable. `--dry-run` lists what each step would do. The command is manual, and the
-scheduler is not built. `--measure` prints the data files, the files that any snapshot holds and
+readable. `--dry-run` lists what each step would do. The command is manual. `flows/table_maintenance.py` is a Metaflow flow that runs it with
+`--measure` on the event table and on the history tables it is given, one after the other,
+without `--expire` and without `--orphans`. A scheduler that starts the flow is not built. `--measure` prints the data files, the files that any snapshot holds and
 the snapshots before and after a run, and `--pushgateway HOST:PORT` pushes them with the duration
 and the time of the success to a Pushgateway. A dry run pushes nothing. `build-training-dataset` tags the
 snapshots it pins before it builds, and `python -m featureforge.streaming.snapshot_tags` lists and
