@@ -29,8 +29,9 @@ set.
    is an ordinary append and can meet a rewrite. PyIceberg retries a conflicting append (four
    attempts). A rewrite that cannot commit changes nothing and can run again.
 3. **Snapshots expire after two days, and ten stay.** `older_than` is now minus two days and
-   `retain_last` is ten. Both are options of the command. Untagged snapshots serve debugging and
-   rollback. Reproducibility comes from the tags (decision 4), so the window can be short, and the
+   `retain_last` is ten. Both are options of the command (`--expire-after-days` and
+   `--retain-last`), and the expiry runs only with `--expire` (decision 7). Untagged snapshots
+   serve debugging and rollback. Reproducibility comes from the tags (decision 4), so the window can be short, and the
    number of snapshots, which grows with every flush, drives the planning cost. The values are
    revisited with the snapshots per day of the 24-hour soak.
 4. **A dataset tags the snapshots it pins.** `build-training-dataset` creates a tag
@@ -54,7 +55,10 @@ set.
    The deletion needs an explicit option. `older_than` defaults to three days, as in Iceberg, and
    the command refuses a value below 24 hours.
 7. **One command, started by hand.** The command runs compaction, expiry and orphan removal in this
-   order, prints what each step did, and takes `--dry-run`. There is no scheduler.
+   order, prints what each step did, and takes `--dry-run`. The expiry runs only with `--expire`.
+   A dataset built before the tags exist has no tag, and its pinned snapshot would expire after
+   two days, so the expiry becomes the default only when a command has tagged those datasets.
+   There is no scheduler.
 8. **Evidence and build order.** Feasibility was checked on 2026-12-07 outside the repository,
    with the SQLite and the PostgreSQL catalog and a concurrent writer. This change builds the
    compaction of the event table and adds `tests/integration/test_table_maintenance.py`, which
@@ -68,8 +72,12 @@ set.
    tag on the snapshot of the manifest, that two datasets at one snapshot have two tags, that a
    failed build leaves no tag, and that the commands remove one tag and keep the others. The
    expiry follows only after the tags, because an untagged pinned snapshot would expire. The
-   history tables and the orphan removal are decided here and not yet built or tested. STATUS
-   lists them as next.
+   A third change builds the expiry behind `--expire`. Its integration tests run the command
+   with a moment far in the future, so every snapshot is old, and check that a tagged snapshot
+   stays and reads the same rows, that the same snapshot without a tag is gone, that
+   `--retain-last` keeps the newest snapshots, that `--dry-run` lists the candidates and
+   changes nothing, and that nothing expires without the flag. The history tables and the
+   orphan removal are decided here and not yet built or tested. STATUS lists them as next.
 9. **Out of scope.** The expiry removes snapshots and never rows, so a retention of events is not
    decided here. Several writers stay excluded (ADR-015). A lookup index or a Bloom filter for the
    append follows only if the measurement after the compaction justifies it. A scheduler and

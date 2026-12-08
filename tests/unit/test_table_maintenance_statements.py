@@ -9,6 +9,9 @@ from featureforge.streaming.history import CATALOG_NAME
 from featureforge.streaming.table_maintenance import (
     candidates_statement,
     compaction_statement,
+    expiry_candidates_statement,
+    expiry_cutoff,
+    expiry_statement,
     parse_arguments,
     start_of_day,
 )
@@ -65,3 +68,47 @@ def test_the_command_defaults_to_a_real_run_with_two_input_files():
 def test_the_command_rejects_a_moment_without_a_time_zone():
     with pytest.raises(SystemExit):
         parse_arguments(["--events-root", "catalog", "--now", "2026-01-03T12:00:00"])
+
+
+def test_the_expiry_cutoff_is_two_days_before_now_in_utc():
+    assert expiry_cutoff(NOW) == "2026-12-05 18:00:00"
+    local = datetime(2026, 12, 7, 19, 0, tzinfo=ZoneInfo("Europe/Berlin"))
+    assert expiry_cutoff(local) == "2026-12-05 18:00:00"
+
+
+def test_the_expiry_statement_names_the_cutoff_and_the_retained_count():
+    assert expiry_statement(NOW) == (
+        f"CALL {CATALOG_NAME}.system.expire_snapshots("
+        "table => 'facts.interaction_events', "
+        "older_than => TIMESTAMP '2026-12-05 18:00:00', "
+        "retain_last => 10)"
+    )
+
+
+def test_the_expiry_candidates_skip_the_newest_snapshots_and_every_reference():
+    statement = expiry_candidates_statement(NOW, expire_after_days=3, retain_last=4)
+    assert CATALOG_NAME + ".facts.interaction_events.snapshots" in statement
+    assert "SELECT snapshot_id FROM " + CATALOG_NAME + ".facts.interaction_events.refs" in statement
+    assert "committed_at < TIMESTAMP '2026-12-04 18:00:00'" in statement
+    assert "age_rank > 4" in statement
+
+
+@pytest.mark.parametrize("build", [expiry_statement, expiry_candidates_statement])
+def test_an_expiry_that_keeps_nothing_or_expires_at_once_is_rejected(build):
+    with pytest.raises(ValueError, match="retain_last must be at least 1"):
+        build(NOW, retain_last=0)
+    with pytest.raises(ValueError, match="expire_after_days must be at least 1"):
+        build(NOW, expire_after_days=0)
+
+
+def test_the_expiry_needs_a_moment_with_a_time_zone():
+    with pytest.raises(ValueError, match="timezone-aware"):
+        expiry_cutoff(datetime(2026, 12, 7, 18, 0))
+
+
+def test_the_command_does_not_expire_unless_it_is_told_to():
+    arguments = parse_arguments(["--events-root", "catalog"])
+    assert arguments.expire is False
+    assert arguments.expire_after_days == 2
+    assert arguments.retain_last == 10
+    assert parse_arguments(["--events-root", "catalog", "--expire"]).expire is True

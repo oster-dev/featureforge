@@ -10,7 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +21,8 @@ from featureforge.streaming.history import CATALOG_NAME, SPARK_PACKAGES, spark_c
 
 ICEBERG_EXTENSIONS = "org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions"
 DEFAULT_MIN_INPUT_FILES = 2
+DEFAULT_EXPIRE_AFTER_DAYS = 2
+DEFAULT_RETAIN_LAST = 10
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
 
 
@@ -78,6 +80,62 @@ def candidates_statement(
     )
 
 
+def _expire_after_days(value: int) -> int:
+    if value < 1:
+        raise ValueError("expire_after_days must be at least 1")
+    return value
+
+
+def _retain_last(value: int) -> int:
+    if value < 1:
+        raise ValueError("retain_last must be at least 1")
+    return value
+
+
+def expiry_cutoff(now: datetime, expire_after_days: int = DEFAULT_EXPIRE_AFTER_DAYS) -> str:
+    """Return the UTC moment before which an unreferenced snapshot may expire."""
+    if now.tzinfo is None:
+        raise ValueError("now must be timezone-aware")
+    moment = now.astimezone(UTC) - timedelta(days=_expire_after_days(expire_after_days))
+    return moment.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def expiry_statement(
+    now: datetime,
+    table: str = EVENT_TABLE,
+    catalog: str = CATALOG_NAME,
+    expire_after_days: int = DEFAULT_EXPIRE_AFTER_DAYS,
+    retain_last: int = DEFAULT_RETAIN_LAST,
+) -> str:
+    """Return the expire_snapshots call. Iceberg keeps every snapshot that a tag points to."""
+    return (
+        f"CALL {_identifier(catalog)}.system.expire_snapshots("
+        f"table => '{_identifier(table)}', "
+        f"older_than => TIMESTAMP '{expiry_cutoff(now, expire_after_days)}', "
+        f"retain_last => {_retain_last(retain_last)})"
+    )
+
+
+def expiry_candidates_statement(
+    now: datetime,
+    table: str = EVENT_TABLE,
+    catalog: str = CATALOG_NAME,
+    expire_after_days: int = DEFAULT_EXPIRE_AFTER_DAYS,
+    retain_last: int = DEFAULT_RETAIN_LAST,
+) -> str:
+    """Return the query for the snapshots that the expiry would remove."""
+    base = f"{_identifier(catalog)}.{_identifier(table)}"
+    return (
+        f"WITH ranked AS (SELECT snapshot_id, committed_at, "
+        f"row_number() OVER (ORDER BY committed_at DESC) AS age_rank FROM {base}.snapshots) "
+        f"SELECT snapshot_id, committed_at FROM ranked "
+        f"WHERE committed_at < TIMESTAMP '{expiry_cutoff(now, expire_after_days)}' "
+        f"AND age_rank > {_retain_last(retain_last)} "
+        f"AND snapshot_id NOT IN (SELECT snapshot_id FROM {base}.refs) "
+        f"ORDER BY committed_at"
+    )
+
+
 def create_maintenance_session(root: Path, catalog_url: str | None = None) -> SparkSession:
     """Create a local Spark session in UTC with the Iceberg catalog and its SQL extension."""
     builder = (
@@ -108,6 +166,21 @@ def compact(
     return [row.asDict() for row in spark.sql(statement).collect()]
 
 
+def expire(
+    spark: SparkSession,
+    now: datetime,
+    table: str = EVENT_TABLE,
+    catalog: str = CATALOG_NAME,
+    expire_after_days: int = DEFAULT_EXPIRE_AFTER_DAYS,
+    retain_last: int = DEFAULT_RETAIN_LAST,
+    dry_run: bool = False,
+) -> list[dict[str, Any]]:
+    """Expire the old snapshots that no reference keeps, or only list them."""
+    build = expiry_candidates_statement if dry_run else expiry_statement
+    statement = build(now, table, catalog, expire_after_days, retain_last)
+    return [row.asDict() for row in spark.sql(statement).collect()]
+
+
 def _moment(value: str) -> datetime:
     moment = datetime.fromisoformat(value)
     if moment.tzinfo is None:
@@ -133,6 +206,15 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--min-input-files", type=int, default=DEFAULT_MIN_INPUT_FILES)
     parser.add_argument(
+        "--expire",
+        action="store_true",
+        help="After the compaction, expire the snapshots older than --expire-after-days, "
+        "except the newest --retain-last and every snapshot that a tag points to. "
+        "A dataset built before the tags exist has no tag and loses its snapshot.",
+    )
+    parser.add_argument("--expire-after-days", type=int, default=DEFAULT_EXPIRE_AFTER_DAYS)
+    parser.add_argument("--retain-last", type=int, default=DEFAULT_RETAIN_LAST)
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="List the settled days that hold enough files and change nothing.",
@@ -151,6 +233,7 @@ def main(argv: list[str] | None = None) -> None:
     arguments = parse_arguments(argv)
     now = arguments.now or datetime.now(UTC)
     spark = create_maintenance_session(arguments.events_root, arguments.events_catalog_url)
+    expiry_rows = None
     try:
         rows = compact(
             spark,
@@ -158,10 +241,28 @@ def main(argv: list[str] | None = None) -> None:
             min_input_files=arguments.min_input_files,
             dry_run=arguments.dry_run,
         )
+        if arguments.expire:
+            expiry_rows = expire(
+                spark,
+                now,
+                expire_after_days=arguments.expire_after_days,
+                retain_last=arguments.retain_last,
+                dry_run=arguments.dry_run,
+            )
     finally:
         spark.stop()
-    report = {"dry_run": arguments.dry_run, "now": now.isoformat(), "rows": rows}
-    print(json.dumps({"compaction": report}, default=str))
+    output: dict[str, Any] = {
+        "compaction": {"dry_run": arguments.dry_run, "now": now.isoformat(), "rows": rows}
+    }
+    if expiry_rows is not None:
+        output["expiry"] = {
+            "dry_run": arguments.dry_run,
+            "now": now.isoformat(),
+            "expire_after_days": arguments.expire_after_days,
+            "retain_last": arguments.retain_last,
+            "rows": expiry_rows,
+        }
+    print(json.dumps(output, default=str))
 
 
 if __name__ == "__main__":

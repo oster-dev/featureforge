@@ -19,6 +19,9 @@ All notable changes, by topic. The delivery status and every known limit are in
 - Tags for training datasets: `build-training-dataset` tags the snapshots it pins and names the
   tag in the manifest as `pin_tag`, and `python -m featureforge.streaming.snapshot_tags` lists
   and removes the tags (ADR-020).
+- Snapshot expiry for the event table: `table_maintenance --expire` expires the snapshots older
+  than two days after the compaction, keeps the newest ten and every tagged snapshot, and
+  `--dry-run` lists the candidates (ADR-020).
 - The `OnlineStore` protocol with Redis and Cassandra behind one contract suite (ADR-013).
 - A feature serving service with a status per entry, metrics, a dashboard and a benchmark tool
   (ADR-016).
