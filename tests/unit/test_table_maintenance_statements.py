@@ -12,6 +12,7 @@ from featureforge.streaming.table_maintenance import (
     expiry_candidates_statement,
     expiry_cutoff,
     expiry_statement,
+    orphan_statement,
     parse_arguments,
     start_of_day,
 )
@@ -112,3 +113,37 @@ def test_the_command_does_not_expire_unless_it_is_told_to():
     assert arguments.expire_after_days == 2
     assert arguments.retain_last == 10
     assert parse_arguments(["--events-root", "catalog", "--expire"]).expire is True
+
+
+def test_the_orphan_statement_lists_unless_it_is_told_to_delete():
+    assert orphan_statement(NOW) == (
+        f"CALL {CATALOG_NAME}.system.remove_orphan_files("
+        "table => 'facts.interaction_events', "
+        "older_than => TIMESTAMP '2026-12-04 18:00:00', "
+        "dry_run => true)"
+    )
+    assert orphan_statement(NOW, dry_run=False).endswith("dry_run => false)")
+
+
+@pytest.mark.parametrize("hours", [-5, 0, 23])
+def test_an_orphan_window_below_24_hours_is_refused(hours):
+    with pytest.raises(ValueError, match="at least 24 hours"):
+        orphan_statement(NOW, older_than_hours=hours)
+
+
+def test_the_orphan_window_of_exactly_24_hours_is_allowed():
+    assert "TIMESTAMP '2026-12-06 18:00:00'" in orphan_statement(NOW, older_than_hours=24)
+
+
+def test_the_orphan_removal_needs_a_moment_with_a_time_zone():
+    with pytest.raises(ValueError, match="timezone-aware"):
+        orphan_statement(datetime(2026, 12, 7, 18, 0))
+
+
+def test_the_command_removes_no_orphans_unless_it_is_told_to():
+    arguments = parse_arguments(["--events-root", "catalog"])
+    assert arguments.orphans is None
+    assert arguments.orphan_older_than_hours == 72
+    assert parse_arguments(["--events-root", "catalog", "--orphans", "delete"]).orphans == "delete"
+    with pytest.raises(SystemExit):
+        parse_arguments(["--events-root", "catalog", "--orphans", "now"])

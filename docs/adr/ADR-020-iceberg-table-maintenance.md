@@ -60,9 +60,13 @@ set.
    tag stands for a dataset that someone may still rebuild.
 6. **Orphan files go last, after a dry run.** `remove_orphan_files` runs as a dry run by default.
    The deletion needs an explicit option. `older_than` defaults to three days, as in Iceberg, and
-   the command refuses a value below 24 hours.
+   the command refuses a value below 24 hours. `--orphans list` lists the files and
+   `--orphans delete` deletes them, `--orphan-older-than-hours` sets the window (default 72),
+   and `--dry-run` makes `delete` list only. The step runs after the compaction and the expiry.
+   The age of a file is its modification time, and not the moment given with `--now`.
 7. **One command, started by hand.** The command runs compaction, expiry and orphan removal in this
-   order, prints what each step did, and takes `--dry-run`. The expiry runs only with `--expire`.
+   order, prints what each step did, and takes `--dry-run`. The expiry runs only with `--expire`, the orphan
+   removal only with `--orphans`.
    A dataset built before the tags exist has no tag, and its pinned snapshot would expire after
    two days, so the expiry stays a flag until those datasets are tagged with `adopt` (decision 5).
    There is no scheduler.
@@ -83,13 +87,18 @@ set.
    with a moment far in the future, so every snapshot is old, and check that a tagged snapshot
    stays and reads the same rows, that the same snapshot without a tag is gone, that
    `--retain-last` keeps the newest snapshots, that `--dry-run` lists the candidates and
-   changes nothing, and that nothing expires without the flag. The history tables and the
-   orphan removal are decided here and not yet built or tested. STATUS lists them as next. A
+   changes nothing, and that nothing expires without the flag. The history tables are decided
+   here and not yet built or tested. STATUS lists them as next. A
    fourth change builds `adopt`, with `tests/unit/test_snapshot_adopt.py` and three tests in
    `test_table_maintenance.py`. They check that a manifest without `pin_tag` gets a tag on its
    snapshot and survives the expiry with the same rows, that the dry run sets nothing, and that
    a snapshot that does not exist is refused and leaves the catalog untagged. The lookup of a
    history snapshot is tested with fake catalogs only.
+   A fifth change builds the orphan removal. Its integration tests put a stray file in the table
+   location and check that `--orphans list` names exactly that file and deletes nothing, that
+   `--orphans delete` removes it and keeps every other file, the rows and the pinned snapshot,
+   that a file younger than the window stays, that `--dry-run` lists even with `delete`, and
+   that nothing is looked for without the option.
 9. **Out of scope.** The expiry removes snapshots and never rows, so a retention of events is not
    decided here. Several writers stay excluded (ADR-015). A lookup index or a Bloom filter for the
    append follows only if the measurement after the compaction justifies it. A scheduler and
