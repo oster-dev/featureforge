@@ -24,6 +24,9 @@ All notable changes, by topic. The delivery status and every known limit are in
   `--dry-run` lists the candidates (ADR-020).
 - `python -m featureforge.streaming.snapshot_tags adopt --manifest PATH` tags the snapshots of a
   dataset that was built before the tags, so that the expiry keeps them (ADR-020).
+- Orphan files of the event table: `table_maintenance --orphans list` names the files in the
+  table location that no snapshot references and that are older than 72 hours, `--orphans
+  delete` removes them, and `--dry-run` lists only (ADR-020).
 - The `OnlineStore` protocol with Redis and Cassandra behind one contract suite (ADR-013).
 - A feature serving service with a status per entry, metrics, a dashboard and a benchmark tool
   (ADR-016).

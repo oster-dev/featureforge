@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
+from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlparse
 
 import pyarrow as pa
 import pytest
@@ -275,3 +278,97 @@ def test_adopt_refuses_a_snapshot_that_does_not_exist_and_tags_nothing(tmp_path)
     assert result.returncode == 1
     assert "does not exist" in result.stderr
     assert tags_command(tmp_path, "list").stdout == ""
+
+
+def table_root(log: EventLog) -> Path:
+    return Path(urlparse(log.table.location()).path).resolve()
+
+
+def table_files(log: EventLog) -> set[Path]:
+    return {path.resolve() for path in table_root(log).rglob("*") if path.is_file()}
+
+
+def stray_file(log: EventLog, old: bool) -> Path:
+    """A file in the table location that no snapshot references."""
+    path = table_root(log) / "data" / "stray-orphan.parquet"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"stray")
+    if old:
+        stamp = datetime(2025, 12, 1, tzinfo=UTC).timestamp()
+        os.utime(path, (stamp, stamp))
+    return path.resolve()
+
+
+def orphan_paths(report: dict) -> list[Path]:
+    return sorted(
+        Path(urlparse(row["orphan_file_location"]).path).resolve()
+        for row in report["orphans"]["rows"]
+    )
+
+
+NO_COMPACTION = ("--min-input-files", "1000")
+
+
+def test_the_orphan_list_names_the_stray_file_and_deletes_nothing(tmp_path):
+    log = EventLog(open_local_catalog(tmp_path))
+    fill(log)
+    stray = stray_file(log, old=True)
+    files, rows = table_files(log), stored(log)
+
+    report = run_all(tmp_path, "--orphans", "list", *NO_COMPACTION)
+
+    assert report["orphans"]["dry_run"] is True
+    assert orphan_paths(report) == [stray]
+    assert table_files(log) == files
+    assert stored(log) == rows
+
+
+def test_the_orphan_delete_removes_the_stray_file_and_keeps_every_table_file(tmp_path):
+    log = EventLog(open_local_catalog(tmp_path))
+    fill(log)
+    snapshot = pinned_events_snapshot_id(log.table)
+    stray = stray_file(log, old=True)
+    files, rows = table_files(log), stored(log)
+
+    report = run_all(tmp_path, "--orphans", "delete", *NO_COMPACTION)
+
+    assert report["orphans"]["dry_run"] is False
+    assert orphan_paths(report) == [stray]
+    assert not stray.exists()
+    assert table_files(log) == files - {stray}
+    assert stored(log) == rows
+    assert rows_of(log.table.scan(snapshot_id=snapshot)) == rows
+
+
+def test_a_file_younger_than_the_orphan_window_is_left_alone(tmp_path):
+    log = EventLog(open_local_catalog(tmp_path))
+    fill(log)
+    stray = stray_file(log, old=False)
+
+    report = run_all(tmp_path, "--orphans", "delete", *NO_COMPACTION)
+
+    assert orphan_paths(report) == []
+    assert stray.exists()
+
+
+def test_the_dry_run_lists_the_orphans_even_when_told_to_delete(tmp_path):
+    log = EventLog(open_local_catalog(tmp_path))
+    fill(log)
+    stray = stray_file(log, old=True)
+
+    report = run_all(tmp_path, "--dry-run", "--orphans", "delete")
+
+    assert report["orphans"]["dry_run"] is True
+    assert orphan_paths(report) == [stray]
+    assert stray.exists()
+
+
+def test_the_command_looks_for_no_orphans_without_the_option(tmp_path):
+    log = EventLog(open_local_catalog(tmp_path))
+    fill(log)
+    stray = stray_file(log, old=True)
+
+    report = run_all(tmp_path, *NO_COMPACTION)
+
+    assert "orphans" not in report
+    assert stray.exists()

@@ -239,11 +239,14 @@ snapshot gives the same rows.
 
 **Maintenance.** The writer appends one file per flush, and the append reads the data files to look up
 the event ids. `python -m featureforge.streaming.table_maintenance` rewrites the small files of every
-day before today (UTC) with Spark and removes no snapshot, so a pinned dataset stays readable.
-`--dry-run` lists the days that it would rewrite. The command is manual. `build-training-dataset` tags the
+day before today (UTC) with Spark and removes no snapshot unless `--expire` is given, so a pinned dataset stays
+readable. `--dry-run` lists what each step would do. The command is manual, and the
+scheduler is not built. `build-training-dataset` tags the
 snapshots it pins before it builds, and `python -m featureforge.streaming.snapshot_tags` lists and
-removes the tags. Expiry of snapshots, the history tables and the removal of orphan files are
-decided in
+removes the tags, and its `adopt` command tags the snapshots of a dataset built before the
+tags. `--expire` expires the snapshots of the event table and keeps the tagged ones, and
+`--orphans list` or `--orphans delete` lists or removes the files that no snapshot
+references. The tags and the expiry of the history tables are decided in
 [ADR-020](adr/ADR-020-iceberg-table-maintenance.md) and not built.
 
 The writer and the Flink job read the topic independently. An event can be online before it is in the

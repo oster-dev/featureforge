@@ -23,6 +23,8 @@ ICEBERG_EXTENSIONS = "org.apache.iceberg.spark.extensions.IcebergSparkSessionExt
 DEFAULT_MIN_INPUT_FILES = 2
 DEFAULT_EXPIRE_AFTER_DAYS = 2
 DEFAULT_RETAIN_LAST = 10
+DEFAULT_ORPHAN_HOURS = 72
+MIN_ORPHAN_HOURS = 24
 _IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*")
 
 
@@ -136,6 +138,37 @@ def expiry_candidates_statement(
     )
 
 
+def _orphan_hours(value: int) -> int:
+    if value < MIN_ORPHAN_HOURS:
+        raise ValueError(f"orphan_older_than_hours must be at least {MIN_ORPHAN_HOURS} hours")
+    return value
+
+
+def orphan_cutoff(now: datetime, older_than_hours: int = DEFAULT_ORPHAN_HOURS) -> str:
+    """Return the UTC moment before which an unreferenced file counts as an orphan."""
+    if now.tzinfo is None:
+        raise ValueError("now must be timezone-aware")
+    moment = now.astimezone(UTC) - timedelta(hours=_orphan_hours(older_than_hours))
+    return moment.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def orphan_statement(
+    now: datetime,
+    table: str = EVENT_TABLE,
+    catalog: str = CATALOG_NAME,
+    older_than_hours: int = DEFAULT_ORPHAN_HOURS,
+    dry_run: bool = True,
+) -> str:
+    """Return the remove_orphan_files call. It lists the files only, unless dry_run is False."""
+    flag = "true" if dry_run else "false"
+    return (
+        f"CALL {_identifier(catalog)}.system.remove_orphan_files("
+        f"table => '{_identifier(table)}', "
+        f"older_than => TIMESTAMP '{orphan_cutoff(now, older_than_hours)}', "
+        f"dry_run => {flag})"
+    )
+
+
 def create_maintenance_session(root: Path, catalog_url: str | None = None) -> SparkSession:
     """Create a local Spark session in UTC with the Iceberg catalog and its SQL extension."""
     builder = (
@@ -181,6 +214,19 @@ def expire(
     return [row.asDict() for row in spark.sql(statement).collect()]
 
 
+def remove_orphans(
+    spark: SparkSession,
+    now: datetime,
+    table: str = EVENT_TABLE,
+    catalog: str = CATALOG_NAME,
+    older_than_hours: int = DEFAULT_ORPHAN_HOURS,
+    dry_run: bool = True,
+) -> list[dict[str, Any]]:
+    """List the orphan files, or delete them when dry_run is False."""
+    statement = orphan_statement(now, table, catalog, older_than_hours, dry_run)
+    return [row.asDict() for row in spark.sql(statement).collect()]
+
+
 def _moment(value: str) -> datetime:
     moment = datetime.fromisoformat(value)
     if moment.tzinfo is None:
@@ -215,6 +261,14 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--expire-after-days", type=int, default=DEFAULT_EXPIRE_AFTER_DAYS)
     parser.add_argument("--retain-last", type=int, default=DEFAULT_RETAIN_LAST)
     parser.add_argument(
+        "--orphans",
+        choices=["list", "delete"],
+        default=None,
+        help="After the compaction and the expiry, list the files that no snapshot references "
+        "and that are older than --orphan-older-than-hours, or delete them. --dry-run lists only.",
+    )
+    parser.add_argument("--orphan-older-than-hours", type=int, default=DEFAULT_ORPHAN_HOURS)
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="List the settled days that hold enough files and change nothing.",
@@ -234,6 +288,8 @@ def main(argv: list[str] | None = None) -> None:
     now = arguments.now or datetime.now(UTC)
     spark = create_maintenance_session(arguments.events_root, arguments.events_catalog_url)
     expiry_rows = None
+    orphan_rows = None
+    orphan_dry_run = arguments.dry_run or arguments.orphans != "delete"
     try:
         rows = compact(
             spark,
@@ -249,6 +305,13 @@ def main(argv: list[str] | None = None) -> None:
                 retain_last=arguments.retain_last,
                 dry_run=arguments.dry_run,
             )
+        if arguments.orphans:
+            orphan_rows = remove_orphans(
+                spark,
+                now,
+                older_than_hours=arguments.orphan_older_than_hours,
+                dry_run=orphan_dry_run,
+            )
     finally:
         spark.stop()
     output: dict[str, Any] = {
@@ -261,6 +324,13 @@ def main(argv: list[str] | None = None) -> None:
             "expire_after_days": arguments.expire_after_days,
             "retain_last": arguments.retain_last,
             "rows": expiry_rows,
+        }
+    if orphan_rows is not None:
+        output["orphans"] = {
+            "dry_run": orphan_dry_run,
+            "now": now.isoformat(),
+            "older_than_hours": arguments.orphan_older_than_hours,
+            "rows": orphan_rows,
         }
     print(json.dumps(output, default=str))
 
