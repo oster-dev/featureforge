@@ -45,19 +45,26 @@ set.
    with decision 5. The expiry must not run between the choice of the snapshot and its tag, a
    window of milliseconds. The error for a missing `--events-snapshot-id` says that the
    snapshot may have expired.
-5. **Tags are listed and removed explicitly.**
+5. **Tags are listed, removed and adopted explicitly.**
    `python -m featureforge.streaming.snapshot_tags list --root ROOT` shows each dataset tag with
    its table and snapshot id. `remove --root ROOT --tag NAME` removes one from every table that
-   carries it, and `--dry-run` names the tables and changes nothing. Both work on one catalog,
-   need no Spark and touch only tags named `dataset-<12 hex digits>`. Nothing removes a tag on
-   its own, because a tag stands for a dataset that someone may still rebuild.
+   carries it, and `--dry-run` names the tables and changes nothing. `adopt --root ROOT --manifest PATH`
+   tags the snapshots of a dataset that was built before the tags. It reads `events` or
+   `history` from the manifest and finds the table of each snapshot. The name of a history
+   table is in the spec and not in the manifest, so it looks for the one table that holds the
+   snapshot id. It sets one new tag on all of them or on none. It refuses a manifest
+   that has a `pin_tag`, a snapshot that does not exist and a snapshot that two tables hold,
+   and it leaves the manifest unchanged. A second `adopt` of the same manifest sets a second
+   tag. All three commands work on one catalog and need no Spark, and `list` and `remove`
+   touch only tags named `dataset-<12 hex digits>`. Nothing removes a tag on its own, because a
+   tag stands for a dataset that someone may still rebuild.
 6. **Orphan files go last, after a dry run.** `remove_orphan_files` runs as a dry run by default.
    The deletion needs an explicit option. `older_than` defaults to three days, as in Iceberg, and
    the command refuses a value below 24 hours.
 7. **One command, started by hand.** The command runs compaction, expiry and orphan removal in this
    order, prints what each step did, and takes `--dry-run`. The expiry runs only with `--expire`.
    A dataset built before the tags exist has no tag, and its pinned snapshot would expire after
-   two days, so the expiry becomes the default only when a command has tagged those datasets.
+   two days, so the expiry stays a flag until those datasets are tagged with `adopt` (decision 5).
    There is no scheduler.
 8. **Evidence and build order.** Feasibility was checked on 2026-12-07 outside the repository,
    with the SQLite and the PostgreSQL catalog and a concurrent writer. This change builds the
@@ -77,7 +84,12 @@ set.
    stays and reads the same rows, that the same snapshot without a tag is gone, that
    `--retain-last` keeps the newest snapshots, that `--dry-run` lists the candidates and
    changes nothing, and that nothing expires without the flag. The history tables and the
-   orphan removal are decided here and not yet built or tested. STATUS lists them as next.
+   orphan removal are decided here and not yet built or tested. STATUS lists them as next. A
+   fourth change builds `adopt`, with `tests/unit/test_snapshot_adopt.py` and three tests in
+   `test_table_maintenance.py`. They check that a manifest without `pin_tag` gets a tag on its
+   snapshot and survives the expiry with the same rows, that the dry run sets nothing, and that
+   a snapshot that does not exist is refused and leaves the catalog untagged. The lookup of a
+   history snapshot is tested with fake catalogs only.
 9. **Out of scope.** The expiry removes snapshots and never rows, so a retention of events is not
    decided here. Several writers stay excluded (ADR-015). A lookup index or a Bloom filter for the
    append follows only if the measurement after the compaction justifies it. A scheduler and
