@@ -167,7 +167,7 @@ jobs:
         run: python -m pip install --upgrade pip
 
       - name: Install project and CI dependencies
-        run: python -m pip install -e ".[dev,feature-store,spark,streaming]"
+        run: python -m pip install -e ".[dev,feature-store,spark,streaming,ml]"
 
       - name: Verify package import
         run: python -c "import featureforge; print(featureforge.__file__)"

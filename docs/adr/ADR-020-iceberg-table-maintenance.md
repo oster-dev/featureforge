@@ -69,7 +69,9 @@ set.
    removal only with `--orphans`.
    A dataset built before the tags exist has no tag, and its pinned snapshot would expire after
    two days, so the expiry stays a flag until those datasets are tagged with `adopt` (decision 5).
-   There is no scheduler.
+   `flows/table_maintenance.py` runs the command as a Metaflow flow for the event table and for
+   the history tables it is given, with `--measure`, without the expiry and without the orphan
+   removal. There is no scheduler.
 8. **Evidence and build order.** Feasibility was checked on 2026-12-07 outside the repository,
    with the SQLite and the PostgreSQL catalog and a concurrent writer. This change builds the
    compaction of the event table and adds `tests/integration/test_table_maintenance.py`, which
