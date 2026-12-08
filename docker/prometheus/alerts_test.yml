@@ -333,3 +333,60 @@ tests:
   - eval_time: 20m
     alertname: StreamCommandStopped
     exp_alerts: []
+- interval: 1m
+  input_series:
+  - series: featureforge_table_maintenance_last_success_timestamp_seconds{job="table_maintenance",table="facts.interaction_events"}
+    values: 0x3100
+  alert_rule_test:
+  - eval_time: 40h
+    alertname: TableMaintenanceStale
+    exp_alerts: []
+  - eval_time: 50h
+    alertname: TableMaintenanceStale
+    exp_alerts:
+    - exp_labels:
+        job: table_maintenance
+        table: facts.interaction_events
+        severity: warning
+      exp_annotations:
+        summary: Table maintenance has not succeeded for two days
+        description: The last run of the table maintenance that ended without an error is more than two days old. The threshold is a starting value, not an SLO.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/table-maintenance-stale.md
+- interval: 1m
+  input_series:
+  - series: featureforge_table_maintenance_last_success_timestamp_seconds{job="table_maintenance",table="facts.interaction_events"}
+    values: 0+60x3100
+  alert_rule_test:
+  - eval_time: 50h
+    alertname: TableMaintenanceStale
+    exp_alerts: []
+- interval: 1m
+  input_series:
+  - series: up{job="pushgateway",instance="pushgateway:9091"}
+    values: 1x10 0x30
+  alert_rule_test:
+  - eval_time: 5m
+    alertname: PushgatewayDown
+    exp_alerts: []
+  - eval_time: 12m
+    alertname: PushgatewayDown
+    exp_alerts: []
+  - eval_time: 20m
+    alertname: PushgatewayDown
+    exp_alerts:
+    - exp_labels:
+        job: pushgateway
+        instance: pushgateway:9091
+        severity: warning
+      exp_annotations:
+        summary: The Pushgateway is down
+        description: Prometheus cannot scrape the Pushgateway, and it could be scraped within the last day. The table maintenance cannot push its result.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/pushgateway-down.md
+- interval: 1m
+  input_series:
+  - series: up{job="pushgateway",instance="pushgateway:9091"}
+    values: 0x40
+  alert_rule_test:
+  - eval_time: 20m
+    alertname: PushgatewayDown
+    exp_alerts: []

@@ -123,11 +123,12 @@ set.
    that a dry run and a run without the option push nothing, and that a Pushgateway that is
    down does not fail the run. The Pushgateway keeps the last value of a table until someone
    deletes it, so the time of the last success, and not the presence of the series, shows
-   whether the maintenance still runs. An alert on that time is not built.
+   whether the maintenance still runs. `TableMaintenanceStale` fires when that time is more than two days old, and `PushgatewayDown`
+   fires when the gateway cannot be scraped. Both thresholds are starting values.
 9. **Out of scope.** The expiry removes snapshots and never rows, so a retention of events is not
    decided here. Several writers stay excluded (ADR-015). A lookup index or a Bloom filter for the
-   append follows only if the measurement after the compaction justifies it. A scheduler and
-   an alert on the metrics are separate changes. `--measure` prints the counts in the report of
+   append follows only if the measurement after the compaction justifies it. A scheduler is
+   a separate change. `--measure` prints the counts in the report of
    one run, and `--pushgateway` exports them.
 
 ## Consequences
