@@ -18,6 +18,7 @@ from featureforge.streaming.event_log import (
     pinned_events_snapshot_id,
 )
 from featureforge.streaming.history import open_local_catalog
+from featureforge.streaming.snapshot_tags import TAG_PATTERN
 
 pytestmark = pytest.mark.integration
 
@@ -201,3 +202,76 @@ def test_the_command_expires_nothing_without_the_flag(tmp_path):
 
     assert "expiry" not in report
     assert snapshot_ids(log) == ids
+
+
+def tags_command(root: Path, *options: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "featureforge.streaming.snapshot_tags",
+            *options,
+            "--root",
+            str(root),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+
+def old_manifest(root: Path, snapshot_id: int) -> Path:
+    """A manifest as it was written before the tags: the pinned events and no pin_tag."""
+    catalog = open_local_catalog(root)
+    names = [".".join(i) for ns in catalog.list_namespaces() for i in catalog.list_tables(ns)]
+    assert len(names) == 1
+    manifest = {
+        "manifest_version": 1,
+        "mode": "event_time",
+        "events": {"table": names[0], "snapshot_id": snapshot_id},
+    }
+    path = root / "manifest.json"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    return path
+
+
+def test_an_adopted_dataset_survives_the_expiry(tmp_path):
+    log = EventLog(open_local_catalog(tmp_path))
+    log.append([make_event(2001, 1), make_event(2002, 1)])
+    pinned = pinned_events_snapshot_id(log.table)
+    rows = stored(log)
+    fill(log)
+    manifest = old_manifest(tmp_path, pinned)
+
+    result = tags_command(tmp_path, "adopt", "--manifest", str(manifest))
+
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert TAG_PATTERN.fullmatch(result.stdout.split()[-1])
+    assert result.stdout.split()[-1] in tags_command(tmp_path, "list").stdout
+    run_all(tmp_path, "--expire", now=LATER)
+    assert pinned in snapshot_ids(log)
+    assert rows_of(log.table.scan(snapshot_id=pinned)) == rows
+
+
+def test_the_adopt_dry_run_names_the_pin_and_sets_no_tag(tmp_path):
+    log = EventLog(open_local_catalog(tmp_path))
+    log.append([make_event(2001, 1), make_event(2002, 1)])
+    manifest = old_manifest(tmp_path, pinned_events_snapshot_id(log.table))
+
+    result = tags_command(tmp_path, "adopt", "--manifest", str(manifest), "--dry-run")
+
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert result.stdout.startswith("would tag ")
+    assert tags_command(tmp_path, "list").stdout == ""
+
+
+def test_adopt_refuses_a_snapshot_that_does_not_exist_and_tags_nothing(tmp_path):
+    log = EventLog(open_local_catalog(tmp_path))
+    log.append([make_event(2001, 1), make_event(2002, 1)])
+    manifest = old_manifest(tmp_path, 123)
+
+    result = tags_command(tmp_path, "adopt", "--manifest", str(manifest))
+
+    assert result.returncode == 1
+    assert "does not exist" in result.stderr
+    assert tags_command(tmp_path, "list").stdout == ""
