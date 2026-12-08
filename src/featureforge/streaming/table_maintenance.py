@@ -169,6 +169,19 @@ def orphan_statement(
     )
 
 
+def measure_statement(table: str = EVENT_TABLE, catalog: str = CATALOG_NAME) -> str:
+    """Return the query that counts the files and snapshots of the table."""
+    name = f"{_identifier(catalog)}.{_identifier(table)}"
+    return (
+        "SELECT "
+        f"(SELECT count(*) FROM {name}.files WHERE content = 0) AS data_files, "
+        f"(SELECT coalesce(sum(file_size_in_bytes), 0) FROM {name}.files WHERE content = 0) "
+        "AS data_bytes, "
+        f"(SELECT count(DISTINCT file_path) FROM {name}.all_data_files) AS retained_data_files, "
+        f"(SELECT count(*) FROM {name}.snapshots) AS snapshots"
+    )
+
+
 def create_maintenance_session(root: Path, catalog_url: str | None = None) -> SparkSession:
     """Create a local Spark session in UTC with the Iceberg catalog and its SQL extension."""
     builder = (
@@ -227,6 +240,14 @@ def remove_orphans(
     return [row.asDict() for row in spark.sql(statement).collect()]
 
 
+def measure(
+    spark: SparkSession, table: str = EVENT_TABLE, catalog: str = CATALOG_NAME
+) -> dict[str, int]:
+    """Count the data files of the current snapshot, those that any snapshot holds, and the snapshots."""
+    row = spark.sql(measure_statement(table, catalog)).collect()[0]
+    return {key: int(value) for key, value in row.asDict().items()}
+
+
 def _moment(value: str) -> datetime:
     moment = datetime.fromisoformat(value)
     if moment.tzinfo is None:
@@ -269,6 +290,12 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--orphan-older-than-hours", type=int, default=DEFAULT_ORPHAN_HOURS)
     parser.add_argument(
+        "--measure",
+        action="store_true",
+        help="Count the data files and the snapshots before the first step and after the last, "
+        "and print both. The count only reads, so --dry-run does not change it.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="List the settled days that hold enough files and change nothing.",
@@ -289,8 +316,12 @@ def main(argv: list[str] | None = None) -> None:
     spark = create_maintenance_session(arguments.events_root, arguments.events_catalog_url)
     expiry_rows = None
     orphan_rows = None
+    before: dict[str, int] | None = None
+    after: dict[str, int] | None = None
     orphan_dry_run = arguments.dry_run or arguments.orphans != "delete"
     try:
+        if arguments.measure:
+            before = measure(spark)
         rows = compact(
             spark,
             now,
@@ -312,6 +343,8 @@ def main(argv: list[str] | None = None) -> None:
                 older_than_hours=arguments.orphan_older_than_hours,
                 dry_run=orphan_dry_run,
             )
+        if arguments.measure:
+            after = measure(spark)
     finally:
         spark.stop()
     output: dict[str, Any] = {
@@ -332,6 +365,8 @@ def main(argv: list[str] | None = None) -> None:
             "older_than_hours": arguments.orphan_older_than_hours,
             "rows": orphan_rows,
         }
+    if before is not None and after is not None:
+        output["measurement"] = {"before": before, "after": after}
     print(json.dumps(output, default=str))
 
 

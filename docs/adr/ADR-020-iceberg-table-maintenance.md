@@ -99,10 +99,15 @@ set.
    `--orphans delete` removes it and keeps every other file, the rows and the pinned snapshot,
    that a file younger than the window stays, that `--dry-run` lists even with `delete`, and
    that nothing is looked for without the option.
+   A sixth change builds `--measure`. It counts the data files of the current snapshot, the data
+   files that any snapshot holds, and the snapshots, before the first step and after the last,
+   and prints both in the report. The difference between the two file counts is what the expiry
+   can release. The count only reads, so `--dry-run` does not change it.
 9. **Out of scope.** The expiry removes snapshots and never rows, so a retention of events is not
    decided here. Several writers stay excluded (ADR-015). A lookup index or a Bloom filter for the
    append follows only if the measurement after the compaction justifies it. A scheduler and
-   metrics for the number of files are separate changes.
+   an export of the file counts as metrics are separate changes. `--measure` prints the counts in
+   the report of one run.
 
 ## Consequences
 

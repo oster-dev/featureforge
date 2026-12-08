@@ -241,7 +241,8 @@ snapshot gives the same rows.
 the event ids. `python -m featureforge.streaming.table_maintenance` rewrites the small files of every
 day before today (UTC) with Spark and removes no snapshot unless `--expire` is given, so a pinned dataset stays
 readable. `--dry-run` lists what each step would do. The command is manual, and the
-scheduler is not built. `build-training-dataset` tags the
+scheduler is not built. `--measure` prints the data files, the files that any snapshot holds and
+the snapshots before and after a run. `build-training-dataset` tags the
 snapshots it pins before it builds, and `python -m featureforge.streaming.snapshot_tags` lists and
 removes the tags, and its `adopt` command tags the snapshots of a dataset built before the
 tags. `--expire` expires the snapshots of the event table and keeps the tagged ones, and

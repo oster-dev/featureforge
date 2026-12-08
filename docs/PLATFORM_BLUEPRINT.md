@@ -112,7 +112,7 @@ flowchart TB
 
 A dashed arrow is a connection that does not exist yet, or one that is not the same code path.
 The event fact table is filled by its own writer from the raw topic and not by the Flink job, and
-batch features are not recorded in the publication history. The event table has a manual compaction of its settled days. A dataset tags the snapshots it pins, and a command lists and removes the tags. A command tags the snapshots of datasets built before the tags. The expiry of the event table snapshots (`--expire`) keeps the tagged ones, and orphan files are listed or deleted on request (`--orphans`). The history tables and a scheduler are not built (ADR-020).
+batch features are not recorded in the publication history. The event table has a manual compaction of its settled days. A dataset tags the snapshots it pins, and a command lists and removes the tags. A command tags the snapshots of datasets built before the tags. The expiry of the event table snapshots (`--expire`) keeps the tagged ones, and orphan files are listed or deleted on request (`--orphans`). `--measure` counts the files and the snapshots before and after a run. The history tables, a scheduler and an export of the counts as metrics are not built (ADR-020).
 
 ---
 
