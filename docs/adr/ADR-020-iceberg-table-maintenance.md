@@ -111,11 +111,24 @@ set.
    changes nothing, that a snapshot with a tag survives the expiry, that a stray file is listed
    and then deleted while every table file stays, and that a run without the option does not
    touch the history table. The tag is set by hand in the test. One run maintains one table.
+   An eighth change builds `--pushgateway HOST:PORT`. The run is a short batch job, so
+   Prometheus cannot scrape it, and it pushes its result to a Pushgateway when it ends: the
+   duration, the Unix time of the end of the run and, with `--measure`, the four counts before
+   and after. The table is the grouping key, so a push replaces the last run of the same table
+   and nothing else, and the scrape job sets `honor_labels` to keep the job and table labels.
+   Only a run that ended without an error pushes, and `--dry-run` pushes nothing, so neither
+   can overwrite the last real result. A failed push prints a warning and does not fail the
+   run. The compose file starts the Pushgateway. Its integration tests send the push to a local
+   HTTP server and check the method, the path with the table and the counts of both phases,
+   that a dry run and a run without the option push nothing, and that a Pushgateway that is
+   down does not fail the run. The Pushgateway keeps the last value of a table until someone
+   deletes it, so the time of the last success, and not the presence of the series, shows
+   whether the maintenance still runs. An alert on that time is not built.
 9. **Out of scope.** The expiry removes snapshots and never rows, so a retention of events is not
    decided here. Several writers stay excluded (ADR-015). A lookup index or a Bloom filter for the
    append follows only if the measurement after the compaction justifies it. A scheduler and
-   an export of the file counts as metrics are separate changes. `--measure` prints the counts in
-   the report of one run.
+   an alert on the metrics are separate changes. `--measure` prints the counts in the report of
+   one run, and `--pushgateway` exports them.
 
 ## Consequences
 
