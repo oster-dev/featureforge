@@ -175,6 +175,12 @@ services:
     volumes:
       - ./feature_repo/specs:/app/specs:ro
 
+  # Receives the result of the table maintenance, a batch job that Prometheus cannot scrape.
+  pushgateway:
+    image: prom/pushgateway:v1.11.5
+    ports:
+      - "127.0.0.1:9091:9091"
+
   prometheus:
     image: prom/prometheus:v3.16.0
     command:

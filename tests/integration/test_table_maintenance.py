@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import subprocess
 import sys
+import threading
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import urlparse
@@ -551,3 +555,79 @@ def test_the_orphan_removal_of_a_history_table_deletes_only_its_stray_file(tmp_p
     assert not stray.exists()
     assert table_files(held) == files - {stray}
     assert history_rows(table) == rows
+
+
+@contextmanager
+def pushgateway():
+    """A Pushgateway that keeps the method, the path and the body of every push."""
+    received: list[tuple[str, str, str]] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_PUT(self):
+            size = int(self.headers.get("Content-Length", 0))
+            received.append((self.command, self.path, self.rfile.read(size).decode()))
+            self.send_response(200)
+            self.end_headers()
+
+        def log_message(self, *arguments):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"127.0.0.1:{server.server_port}", received
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def test_the_run_pushes_the_measurement_of_its_table_to_the_pushgateway(tmp_path):
+    fill(EventLog(open_local_catalog(tmp_path)))
+
+    with pushgateway() as (address, received):
+        report = run_all(tmp_path, "--measure", "--pushgateway", address)
+
+    before = report["measurement"]["before"]["data_files"]
+    after = report["measurement"]["after"]["data_files"]
+    assert report["pushgateway"] is True
+    [(method, path, body)] = received
+    assert method == "PUT"
+    assert path == f"/metrics/job/table_maintenance/table/{EVENT_TABLE}"
+    assert f'featureforge_table_data_files{{phase="before"}} {float(before)}' in body
+    assert f'featureforge_table_data_files{{phase="after"}} {float(after)}' in body
+    assert "featureforge_table_maintenance_last_success_timestamp_seconds" in body
+
+
+def test_a_dry_run_pushes_nothing(tmp_path):
+    fill(EventLog(open_local_catalog(tmp_path)))
+
+    with pushgateway() as (address, received):
+        report = run_all(tmp_path, "--dry-run", "--measure", "--pushgateway", address)
+
+    assert received == []
+    assert "pushgateway" not in report
+
+
+def test_a_pushgateway_that_is_down_does_not_fail_the_run(tmp_path):
+    fill(EventLog(open_local_catalog(tmp_path)))
+
+    report = run_all(tmp_path, "--pushgateway", f"127.0.0.1:{free_port()}")
+
+    assert report["pushgateway"] is False
+
+
+def test_a_run_without_the_option_pushes_nothing(tmp_path):
+    fill(EventLog(open_local_catalog(tmp_path)))
+
+    with pushgateway() as (_, received):
+        report = run_all(tmp_path, "--measure")
+
+    assert received == []
+    assert "pushgateway" not in report

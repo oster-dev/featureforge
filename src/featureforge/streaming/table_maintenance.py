@@ -303,6 +303,13 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
         "and print both. The count only reads, so --dry-run does not change it.",
     )
     parser.add_argument(
+        "--pushgateway",
+        default=None,
+        help="Push the duration, the time of the last success and, with --measure, the counts "
+        "to the Pushgateway at HOST:PORT when the run ends. A failed push prints a warning "
+        "and does not fail the run. --dry-run pushes nothing.",
+    )
+    parser.add_argument(
         "--history-table",
         default=None,
         help="Maintain this history table, for example the one of a spec, instead of the event "
@@ -325,6 +332,7 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> None:
     arguments = parse_arguments(argv)
+    started = datetime.now(UTC)
     now = arguments.now or datetime.now(UTC)
     table = arguments.history_table or EVENT_TABLE
     history = arguments.history_table is not None
@@ -387,6 +395,11 @@ def main(argv: list[str] | None = None) -> None:
     if before is not None and after is not None:
         output["measurement"] = {"before": before, "after": after}
     output["table"] = table
+    if arguments.pushgateway and not arguments.dry_run:
+        from featureforge.streaming.maintenance_metrics import push
+
+        duration = (datetime.now(UTC) - started).total_seconds()
+        output["pushgateway"] = push(arguments.pushgateway, table, before, after, duration)
     print(json.dumps(output, default=str))
 
 
