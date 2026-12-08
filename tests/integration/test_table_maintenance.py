@@ -372,3 +372,35 @@ def test_the_command_looks_for_no_orphans_without_the_option(tmp_path):
 
     assert "orphans" not in report
     assert stray.exists()
+
+
+def test_the_measurement_shows_what_the_compaction_changes(tmp_path):
+    log = EventLog(open_local_catalog(tmp_path))
+    fill(log)
+    rows = stored(log)
+
+    report = run_all(tmp_path, "--measure")
+
+    before, after = report["measurement"]["before"], report["measurement"]["after"]
+    assert before["data_bytes"] > 0
+    assert before["data_files"] == before["retained_data_files"]
+    assert after["data_files"] < before["data_files"]
+    assert after["snapshots"] > before["snapshots"]
+    assert after["retained_data_files"] > before["retained_data_files"]
+    assert stored(log) == rows
+
+
+def test_the_measurement_of_a_dry_run_is_the_same_before_and_after(tmp_path):
+    log = EventLog(open_local_catalog(tmp_path))
+    fill(log)
+
+    report = run_all(tmp_path, "--dry-run", "--measure")
+
+    assert report["measurement"]["before"] == report["measurement"]["after"]
+
+
+def test_the_command_reports_no_measurement_without_the_option(tmp_path):
+    log = EventLog(open_local_catalog(tmp_path))
+    fill(log)
+
+    assert "measurement" not in run_all(tmp_path, *NO_COMPACTION)

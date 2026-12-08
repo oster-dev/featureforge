@@ -12,6 +12,7 @@ from featureforge.streaming.table_maintenance import (
     expiry_candidates_statement,
     expiry_cutoff,
     expiry_statement,
+    measure_statement,
     orphan_statement,
     parse_arguments,
     start_of_day,
@@ -147,3 +148,18 @@ def test_the_command_removes_no_orphans_unless_it_is_told_to():
     assert parse_arguments(["--events-root", "catalog", "--orphans", "delete"]).orphans == "delete"
     with pytest.raises(SystemExit):
         parse_arguments(["--events-root", "catalog", "--orphans", "now"])
+
+
+def test_the_measure_statement_counts_the_current_files_the_retained_files_and_the_snapshots():
+    statement = measure_statement()
+    name = f"{CATALOG_NAME}.facts.interaction_events"
+    assert f"FROM {name}.files WHERE content = 0) AS data_files" in statement
+    assert (
+        f"count(DISTINCT file_path) FROM {name}.all_data_files) AS retained_data_files" in statement
+    )
+    assert f"FROM {name}.snapshots) AS snapshots" in statement
+
+
+def test_the_command_measures_nothing_unless_it_is_told_to():
+    assert parse_arguments(["--events-root", "catalog"]).measure is False
+    assert parse_arguments(["--events-root", "catalog", "--measure"]).measure is True
