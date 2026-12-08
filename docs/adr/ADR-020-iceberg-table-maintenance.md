@@ -82,7 +82,7 @@ set.
    `tests/integration/test_cli_training_dataset.py`. They check that a pinned table carries the
    tag on the snapshot of the manifest, that two datasets at one snapshot have two tags, that a
    failed build leaves no tag, and that the commands remove one tag and keep the others. The
-   expiry follows only after the tags, because an untagged pinned snapshot would expire. The
+   expiry follows only after the tags, because an untagged pinned snapshot would expire.
    A third change builds the expiry behind `--expire`. Its integration tests run the command
    with a moment far in the future, so every snapshot is old, and check that a tagged snapshot
    stays and reads the same rows, that the same snapshot without a tag is gone, that
