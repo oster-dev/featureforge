@@ -1,0 +1,52 @@
+{
+  "commit": "6c28bc0",
+  "args": {
+    "levels": "1,2,4",
+    "rate": 10,
+    "minutes": 5.0,
+    "warmup": 120,
+    "settle": 60,
+    "repeats": 1,
+    "users": 1000,
+    "smoke": false,
+    "record": true,
+    "dry_run": false
+  },
+  "watermark_delay_s": 10,
+  "runs": [
+    {
+      "parallelism": 1,
+      "load_started": "2026-12-09T20:47:24.443872+00:00",
+      "materializer_started": "2026-12-09T20:48:19.060654+00:00",
+      "input_per_partition": [
+        3001
+      ],
+      "flink_side": {
+        "records": 4310,
+        "min_s": 3.17,
+        "p50_s": 3.46,
+        "p95_s": 3.62,
+        "max_s": 3.64,
+        "first_at": "2026-12-09T20:48:13.196000+00:00",
+        "last_at": "2026-12-09T20:52:13.465000+00:00"
+      },
+      "sent": 3001,
+      "records": 1990,
+      "min_s": 3.18,
+      "p50_s": 4.66,
+      "p95_s": 5.93,
+      "p99_s": 6.28,
+      "max_s": 6.29
+    },
+    {
+      "parallelism": 2,
+      "load_started": "2026-12-09T20:53:38.611678+00:00",
+      "error": "RuntimeError('Timed out waiting for a feature record')"
+    },
+    {
+      "parallelism": 4,
+      "load_started": "2026-12-09T21:00:32.945261+00:00",
+      "error": "RuntimeError('Timed out waiting for a feature record')"
+    }
+  ]
+}
