@@ -327,7 +327,7 @@ The full list is in [STATUS.md](../STATUS.md). The ones that shape the design:
   ([docs/benchmarks.md](benchmarks.md)).
 - Only the Redis reader runs on the event loop. The Cassandra reader runs in the thread pool, and the
   local Cassandra is one node, so replication is not shown.
-- The Feast-based batch path still exists next to the spec path and is not yet defined as specs.
+- The Feast-based batch path still exists next to the spec path and is not yet defined as specs ([ADR-021](adr/ADR-021-feast-batch-path-as-baseline.md)).
 
 <div align="right"><a href="#top">Back to top</a></div>
 

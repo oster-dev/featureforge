@@ -55,6 +55,8 @@ deployment lifecycle.
 
 ---
 
+The Feast batch path stays next to the platform as a labelled baseline ([ADR-021](adr/ADR-021-feast-batch-path-as-baseline.md)).
+
 ## 3. Target architecture
 
 ```mermaid
