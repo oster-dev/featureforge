@@ -172,8 +172,8 @@ and the limits are in [benchmarks.md](benchmarks.md), "Event loop lag at saturat
 
 ## Alert rules
 
-`docker/prometheus/alerts.yml` holds twelve rules: the six for the serving path below and the six of
-[Streaming alerts](#streaming-alerts). Prometheus loads them in the
+`docker/prometheus/alerts.yml` holds fourteen rules: the six for the serving path below, the six of
+[Streaming alerts](#streaming-alerts) and the two of [Maintenance alerts](#maintenance-alerts). Prometheus loads them in the
 Compose stack and lists them at [http://127.0.0.1:9090/alerts](http://127.0.0.1:9090/alerts). There
 is no Alertmanager, so an alert notifies nobody. The thresholds are starting values, not SLOs.
 

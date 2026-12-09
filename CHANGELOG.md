@@ -36,7 +36,7 @@ All notable changes, by topic. The delivery status and every known limit are in
 - An ML workflow: a time split without a label leak, a Metaflow flow, MLflow tracking and a
   registry gate, and a staging stack with S3-compatible storage and PostgreSQL (ADR-018).
 - Observability for the streaming path: metrics of the materializer, the event writer and Flink, a
-  Grafana dashboard, and twelve alert rules with a runbook and a `promtool` test each.
+  Grafana dashboard, and fourteen alert rules with a runbook and a `promtool` test each.
 - Two runbooks without an alert of their own: a slow store, with the Redis baseline of the dev
   stack, and a spec rollback, which the spec upgrade drill covers with a rollback scenario.
 - Seven recovery drills with a report each: a JobManager loss, a TaskManager loss under load, a Kafka
