@@ -39,7 +39,6 @@ from drill_taskmanager_loss import (  # noqa: E402
     compose,
     flink_api,
     make_event,
-    publish,
     wait_for,
 )
 
@@ -98,20 +97,32 @@ def partition_counts(topic: str, partitions: int) -> list[int]:
         consumer.close()
 
 
-def produce(topic: str, rate: int, seconds: float, users: list[str], out: dict) -> None:
+def produce(
+    topic: str, rate: int, seconds: float, users: list[str], out: dict, partitions: int = 1
+) -> None:
     from confluent_kafka import Producer
 
     try:
         producer = Producer({"bootstrap.servers": BOOTSTRAP})
         start = time.monotonic()
         sent = 0
+        failures: list[str] = []
         while time.monotonic() - start < seconds:
             time.sleep(max(0.0, start + sent / rate - time.monotonic()))
-            event = make_event(users[sent % len(users)], 0, at=datetime.now(UTC))
-            publish(producer, topic, [event])
+            index = sent % len(users)
+            event = make_event(users[index], 0, at=datetime.now(UTC))
+            producer.produce(
+                topic,
+                partition=index % partitions,
+                value=event.model_dump_json().encode("utf-8"),
+                on_delivery=lambda error, _message: failures.append(str(error)) if error else None,
+            )
+            producer.poll(0)
             sent += 1
         producer.flush(30)
         out["sent"] = sent
+        if failures:
+            out["error"] = f"delivery failed: {failures[0]}"
     except Exception as error:
         out["error"] = repr(error)
 
@@ -216,7 +227,7 @@ def run_once(level: int, args: argparse.Namespace, floor_s: float) -> dict:
             result["load_started"] = datetime.now(UTC).isoformat()
             thread = threading.Thread(
                 target=produce,
-                args=(topics["input"], args.rate, args.minutes * 60, users, load),
+                args=(topics["input"], args.rate, args.minutes * 60, users, load, level),
                 daemon=True,
             )
             thread.start()
