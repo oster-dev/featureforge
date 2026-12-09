@@ -125,6 +125,10 @@ ignore_missing_imports = true
 module = ["mlflow", "mlflow.*"]
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+module = ["redis", "redis.*"]
+ignore_missing_imports = true
+
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["featureforge*"]
