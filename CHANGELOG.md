@@ -29,6 +29,16 @@ All notable changes, by topic. The delivery status and every known limit are in
   delete` removes them, and `--dry-run` lists only (ADR-020).
 - `table_maintenance --measure` prints the data files, the data files that any snapshot holds
   and the snapshots of the event table before the first step and after the last (ADR-020).
+- Maintenance of one history table: `table_maintenance --history-table NAME` runs the
+  compaction, the expiry, the orphan removal and the measurement on that table. The compaction
+  groups the history by the day of `published_at`, and a run without the option maintains the
+  event table as before (ADR-020).
+- A Pushgateway for the maintenance: `table_maintenance --pushgateway` pushes the file counts of
+  a run, and the Compose stack runs the Pushgateway that Prometheus scrapes (ADR-020).
+- Two alerts for the maintenance, each with a runbook and a `promtool` test:
+  `TableMaintenanceStale` fires when the table maintenance stops succeeding and
+  `PushgatewayDown` when its Pushgateway cannot be scraped (ADR-020).
+- The table maintenance as a Metaflow flow (`flows/table_maintenance.py`, ADR-020).
 - The `OnlineStore` protocol with Redis and Cassandra behind one contract suite (ADR-013).
 - A feature serving service with a status per entry, metrics, a dashboard and a benchmark tool
   (ADR-016).
