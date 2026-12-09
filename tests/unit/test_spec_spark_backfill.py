@@ -8,13 +8,14 @@ from pathlib import Path
 from uuid import UUID
 
 import pytest
+import yaml
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 from pyspark.sql.types import LongType, StringType, StructField, StructType
 
 import featureforge.spec.spark_backfill as backfill_module
 from featureforge.spec.loader import load_spec
-from featureforge.spec.model import Aggregation, Op
+from featureforge.spec.model import Aggregation, FeatureSpec, Op
 from featureforge.spec.reference import evaluate_spec
 from featureforge.spec.spark_backfill import backfill_spec
 from featureforge.streaming.contracts.events import InteractionEventV1
@@ -270,3 +271,37 @@ def test_backfill_leaves_recorded_evidence_untouched(spark, tmp_path):
 
     assert rows[0]["play_count"] == 1
     assert history_state(tmp_path) == before
+
+
+def composite_spec() -> FeatureSpec:
+    data = yaml.safe_load((SPECS / "user_play_count_1h.yaml").read_text())
+    data["entity"] = ["user_id", "content_id"]
+    return FeatureSpec.model_validate(data)
+
+
+def test_backfill_matches_reference_for_a_composite_key(spark):
+    spec = composite_spec()
+    events = [
+        make_event(1, T0, "user_000001", "content_000001"),
+        make_event(2, T0 + timedelta(seconds=1), "user_000001", "content_000001"),
+        make_event(3, T0 + timedelta(minutes=10), "user_000001", "content_000002"),
+        make_event(4, T0 + timedelta(minutes=20), "user_000002", "content_000001"),
+        make_event(5, T0 + timedelta(minutes=30), "user_000002", "content_000001", "skip"),
+        make_event(6, T0 + timedelta(minutes=40), "user_000002", "content_000002"),
+        make_event(7, T0 + timedelta(hours=2), "user_000001", "content_000001"),
+    ]
+    users = ("user_000001", "user_000002", "user_absent")
+    contents = ("content_000001", "content_000002", "content_absent")
+    entities = [{"user_id": user, "content_id": content} for user in users for content in contents]
+    got = assert_parity(spark, spec, events, entities, boundary_times(events, spec.window.size))
+
+    moment = T0 + timedelta(minutes=30)
+    pair = (("user_000001", "content_000001"), micros(moment))
+    by_user = evaluate_spec(
+        load_spec(SPECS / "user_play_count_1h.yaml"),
+        events,
+        entity={"user_id": "user_000001"},
+        observation_time=moment,
+    )
+    assert got[pair]["play_count"] == 2
+    assert by_user.values["play_count"] == 3

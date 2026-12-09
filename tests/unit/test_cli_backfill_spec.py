@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from uuid import UUID
 
 import pandas as pd
 import pytest
+import yaml
 from pyspark.sql import SparkSession
 
 from featureforge.cli import build_parser, run_backfill_spec_command
@@ -192,3 +194,79 @@ def test_local_session_is_pinned_to_utc(spark):
     session = create_local_session()
 
     assert session.conf.get("spark.sql.session.timeZone") == "UTC"
+
+
+T0 = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
+
+
+def play_event(number, offset, user, content):
+    moment = T0 + offset
+    return InteractionEventV1(
+        event_id=UUID(f"00000000-0000-4000-8000-{number:012d}"),
+        event_time=moment,
+        ingested_at=moment,
+        user_id=user,
+        content_id=content,
+        event_type="play",
+        play_seconds=0,
+        source="web",
+        schema_version="v1",
+    )
+
+
+def test_backfill_spec_writes_one_row_per_composite_key_and_time(spark, tmp_path):
+    data = yaml.safe_load((ROOT / "feature_repo" / "specs" / "user_play_count_1h.yaml").read_text())
+    data["entity"] = ["user_id", "content_id"]
+    spec_path = tmp_path / "spec.yaml"
+    spec_path.write_text(yaml.safe_dump(data))
+    events = [
+        play_event(1, timedelta(0), "user_000001", "content_000001"),
+        play_event(2, timedelta(seconds=1), "user_000001", "content_000001"),
+        play_event(3, timedelta(minutes=10), "user_000001", "content_000002"),
+        play_event(4, timedelta(minutes=20), "user_000002", "content_000001"),
+    ]
+    events_path = tmp_path / "events.jsonl"
+    events_path.write_text("".join(event.model_dump_json() + "\n" for event in events))
+    pairs = [
+        (user, content)
+        for user in ("user_000001", "user_000002")
+        for content in ("content_000001", "content_000002")
+    ]
+    times = [T0 + timedelta(minutes=30), T0 + timedelta(hours=2)]
+    rows = [
+        {"user_id": user, "content_id": content, "observation_time": moment.isoformat()}
+        for user, content in pairs
+        for moment in times
+    ]
+    observations = tmp_path / "observations.jsonl"
+    write_rows(observations, rows)
+    output = tmp_path / "out"
+
+    status = run_backfill_spec_command(spec_path, events_path, observations, output, spark=spark)
+
+    assert status == 0
+    frame = pd.read_parquet(output)
+    frame["observation_time"] = pd.to_datetime(frame["observation_time"], utc=True)
+    assert len(frame) == len(rows)
+    spec = load_spec(spec_path)
+    records = frame.to_dict("records")
+    for row in records:
+        expected = evaluate_spec(
+            spec,
+            events,
+            entity={"user_id": row["user_id"], "content_id": row["content_id"]},
+            observation_time=row["observation_time"].to_pydatetime(),
+        )
+        for name, value in expected.values.items():
+            assert row[name] == value, (row["user_id"], row["content_id"], name)
+    counts = {
+        (row["user_id"], row["content_id"]): row["play_count"]
+        for row in records
+        if row["observation_time"] == pd.Timestamp(times[0])
+    }
+    assert counts == {
+        ("user_000001", "content_000001"): 2,
+        ("user_000001", "content_000002"): 1,
+        ("user_000002", "content_000001"): 1,
+        ("user_000002", "content_000002"): 0,
+    }
