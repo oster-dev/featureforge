@@ -23,8 +23,8 @@ event-time retrieval.
 
 1. **The spec path is the platform.** Documents describe it as the way to define, test, backfill,
    serve and train a feature. Nothing in a description of the spec path depends on Feast.
-2. **The Feast path stays as batch path v1 and as the comparison baseline.** README, STATUS and the
-   demo name it as such. It is not removed in v1.0.0.
+2. **The Feast path stays as batch path v1 and as the comparison baseline.** README and STATUS name it as such, and the demo shows it as
+   Demo A. It is not removed in v1.0.0.
 3. **Four pieces of work move to v1.1:** publishing a backfill through the store protocol,
    bootstrapping a new feature with a handover to the stream, the features of the batch path as
    specs, and the report that compares online, backfill and event-time values.
