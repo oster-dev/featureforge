@@ -8,7 +8,7 @@
 
 <div align="center">
 
-**Last updated: 2026-12-07** &nbsp;·&nbsp; [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
+**Last updated: 2026-12-09** &nbsp;·&nbsp; [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
 
 [At a glance](#at-a-glance) · [Delivered](#delivered) · [In progress](#in-progress) · [Next](#next) · [Known gaps](#known-gaps) · [Out of scope](#deliberately-out-of-scope) · [Reading the evidence](#how-to-read-the-evidence)
 
@@ -42,7 +42,7 @@ status. Claims in the README link to the test or document that proves them.
 | Streaming correctness | ![delivered](https://img.shields.io/badge/delivered-2ea043?style=flat-square) | Late data, replay, identity conflicts, savepoint resume, a TaskManager crash, a JobManager loss and a restart of the Kafka broker are tested, and the loss of the TaskManager under constant load is drilled. After a JobManager loss the job is submitted again by hand. |
 | Declarative feature specs | ![in progress](https://img.shields.io/badge/in_progress-d29922?style=flat-square) | One generic Flink job runs all three streaming features from YAML. Every aggregation of the spec language (count, sum, avg, min, max, ratio, `last_k`, `approx_distinct`) runs in Flink and Spark. One entity key, composite keys are open. |
 | History, labels and training datasets | ![in progress](https://img.shields.io/badge/in_progress-d29922?style=flat-square) | Two retrieval modes, label specs and a dataset command are delivered. The `published_as_of` join is tested for count, min, max and `last_k` records, composite keys are open. |
-| Event fact store | ![delivered](https://img.shields.io/badge/delivered-2ea043?style=flat-square) | Immutable Iceberg facts, idempotent by `event_id`, read at a pinned snapshot. One writer, no retention. Settled days can be compacted (ADR-020). |
+| Event fact store | ![delivered](https://img.shields.io/badge/delivered-2ea043?style=flat-square) | Immutable Iceberg facts, idempotent by `event_id`, read at a pinned snapshot. One writer, no retention. Settled days can be compacted, old snapshots expired and orphan files removed, for the event table and for one history table. A run can be measured, pushed to a Pushgateway and run as a Metaflow flow, and two alerts watch it (ADR-020). |
 | Online stores | ![delivered](https://img.shields.io/badge/delivered-2ea043?style=flat-square) | Redis and Cassandra behind one protocol and one contract suite. |
 | Feature serving | ![delivered](https://img.shields.io/badge/delivered-2ea043?style=flat-square) | A status per entry, a budget, metrics and measured latency on one laptop. A stopped Redis and a stopped Cassandra under load are drilled. |
 | Operations | ![in progress](https://img.shields.io/badge/in_progress-d29922?style=flat-square) | Metrics, dashboards and alert rules exist for the serving path and the streaming path: fourteen rules, each with a runbook and a `promtool` test. Seven recovery drills have a report ([docs/drills/](docs/drills/README.md)). A 30 h soak of the generic Flink job passed ([report](docs/benchmarks/soak-stream-job.md)); a soak of the whole stack and a notification channel do not exist. |
