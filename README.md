@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="docs/images/hero.svg" alt="FeatureForge: one YAML feature spec drives a Flink job, a guarded materializer, an online store on Redis or Cassandra and a serving API with a status for every value. Events and accepted updates are also kept in Iceberg and feed point-in-time training datasets. A Metaflow flow trains from a dataset and registers a model in MLflow. Prometheus and Grafana watch the platform with twelve alert rules, and seven recovery drills have a report each." width="100%">
+<img src="docs/images/hero.svg" alt="FeatureForge: one YAML feature spec drives a Flink job, a guarded materializer, an online store on Redis or Cassandra and a serving API with a status for every value. Events and accepted updates are also kept in Iceberg and feed point-in-time training datasets. A Metaflow flow trains from a dataset and registers a model in MLflow. Prometheus and Grafana watch the platform with fourteen alert rules, and seven recovery drills have a report each." width="100%">
 
 [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/oster-dev/featureforge)](https://github.com/oster-dev/featureforge/releases)
@@ -78,7 +78,7 @@ The serving service answers every entity and feature with `ok`, `missing`, `stal
 - **Online/offline parity** for one entity over two runs ([test](tests/integration/test_materialize_spec_kafka_to_history.py)).
 - **Feature serving** from Redis or Cassandra behind one contract, measured on one laptop ([ADR-016](docs/adr/ADR-016-feature-serving.md), [benchmarks](docs/benchmarks.md)).
 - **Flink job parallelism** with one watermark per Kafka partition, measured at 1.60 times the throughput at parallelism 2 and 2.56 times at parallelism 4 on one laptop ([ADR-019](docs/adr/ADR-019-per-partition-watermarks-and-source-parallelism.md), [benchmarks](docs/benchmarks-streaming.md)).
-- **Recovery drills** with a report each: a JobManager loss, a TaskManager loss under load, a Kafka broker outage, Redis and Cassandra stopped under load, and a store stopped under the materializer. Twelve alert rules have runbooks and `promtool` tests ([drills](docs/drills/README.md), [observability](docs/observability.md)).
+- **Recovery drills** with a report each: a JobManager loss, a TaskManager loss under load, a Kafka broker outage, Redis and Cassandra stopped under load, and a store stopped under the materializer. Fourteen alert rules have runbooks and `promtool` tests ([drills](docs/drills/README.md), [observability](docs/observability.md)).
 - **An ML workflow** from a training dataset to a registered model: a time split without a label leak, MLflow tracking with the lineage of the dataset, a gate before the registry and a staging stack ([ADR-018](docs/adr/ADR-018-ml-workflow.md)). Simulated events only.
 
 The platform is the spec-driven path. The Feast-based batch path is batch path v1. It serves the
@@ -251,7 +251,7 @@ flowchart TB
 
     subgraph Ops["Operations"]
         direction LR
-        PROM[Prometheus and Grafana<br/>12 alert rules · runbooks] --- DRILL[Recovery drills<br/>6 reports]
+        PROM[Prometheus and Grafana<br/>14 alert rules · runbooks] --- DRILL[Recovery drills<br/>7 reports]
     end
 
     GEN --> PD
@@ -280,7 +280,7 @@ flowchart TB
 | Event fact store | Apache Iceberg table `facts.interaction_events`, idempotent by `event_id` |
 | Offline store | Partitioned Parquet (local); S3 profile documented |
 | Batch path v1: feature definitions and retrieval | Feast |
-| Observability | Prometheus v3.16.0 and Grafana 13.3.1 for the serving path, the streaming commands and Flink, twelve alert rules with runbooks |
+| Observability | Prometheus v3.16.0 and Grafana 13.3.1 for the serving path, the streaming commands and Flink, fourteen alert rules with runbooks |
 | ML workflow | Metaflow, scikit-learn, MLflow tracking and registry; S3-compatible storage and PostgreSQL in the staging stack |
 | Contracts | Pydantic |
 | Quality | pytest, Ruff, mypy, GitHub Actions with eight jobs |
@@ -490,7 +490,7 @@ service process. The cause of rare timeout bursts at saturation is open. See [ST
 
 ### Operations and recovery
 
-Prometheus scrapes the service, the two streaming commands and Flink. Twelve alert rules have a
+Prometheus scrapes the service, the two streaming commands and Flink. Fourteen alert rules have a
 runbook and a `promtool` test, and seven recovery drills have a report in
 [docs/drills/](docs/drills/README.md). A drill runs from a test or a script, and its report records
 the setup, the numbers and what it does not show.
@@ -626,7 +626,7 @@ Pick a path by the time you have:
 | [notebooks/featureforge-tour.ipynb](notebooks/featureforge-tour.ipynb) | A tour from a spec to a measured service, runs without Docker |
 | [docs/benchmarks.md](docs/benchmarks.md) | Serving benchmarks: method, numbers and limits |
 | [docs/benchmarks-streaming.md](docs/benchmarks-streaming.md) | Streaming job benchmarks: method, numbers and limits |
-| [docs/observability.md](docs/observability.md) | Prometheus and Grafana for the serving and the streaming path, the twelve alert rules |
+| [docs/observability.md](docs/observability.md) | Prometheus and Grafana for the serving and the streaming path, the fourteen alert rules |
 | [docs/drills/](docs/drills/README.md) | Seven recovery drills: setup, numbers, what each shows and what it does not |
 | [docs/runbooks/](docs/runbooks/) | Batch path: stale features, failed backfill, failed materialization. Feature service: down, backend errors, stale entries, slow lookups, slow store, spec rollback. Streaming path: Flink target down, broker unreachable, command stalled, process stopped, records rejected, event identity conflict |
 | [docs/aws-production-profile.md](docs/aws-production-profile.md) | Documented AWS mapping (S3, DynamoDB) |

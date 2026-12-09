@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 590" width="1280" height="590" role="img" aria-labelledby="t d">
 <title id="t">FeatureForge</title>
-<desc id="d">Animated overview: one YAML feature spec drives a Flink job, a guarded materializer, an online store on Redis or Cassandra and a serving API that returns a status for every value. Validated events also go to an Iceberg event fact table, accepted updates go to an Iceberg publication history, and both feed training datasets in the modes event_time and published_as_of. A Metaflow flow trains from a dataset and registers a model in MLflow behind a gate. Prometheus and Grafana watch the service, the streaming commands and Flink with twelve alert rules, and seven recovery drills have a report each.</desc>
+<desc id="d">Animated overview: one YAML feature spec drives a Flink job, a guarded materializer, an online store on Redis or Cassandra and a serving API that returns a status for every value. Validated events also go to an Iceberg event fact table, accepted updates go to an Iceberg publication history, and both feed training datasets in the modes event_time and published_as_of. A Metaflow flow trains from a dataset and registers a model in MLflow behind a gate. Prometheus and Grafana watch the service, the streaming commands and Flink with fourteen alert rules, and seven recovery drills have a report each.</desc>
 <defs>
   <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
     <stop offset="0" stop-color="#0d1117"/><stop offset="1" stop-color="#161b22"/>
@@ -148,13 +148,13 @@
   <rect x="56" y="500" width="220" height="58" rx="12" fill="#1c2330" stroke="#e3b341" stroke-opacity="0.55" stroke-width="1.5"/>
   <rect x="56" y="500" width="4" height="58" rx="2" fill="#e3b341"/>
   <text x="166.0" y="525" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="15.5" font-weight="600" fill="#e6edf3">Prometheus · Grafana</text>
-  <text x="166.0" y="544" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="12" fill="#9da7b3">12 alert rules · runbooks</text>
+  <text x="166.0" y="544" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="12" fill="#9da7b3">14 alert rules · runbooks</text>
 </g>
 <g>
   <rect x="310" y="500" width="170" height="58" rx="12" fill="#1c2330" stroke="#e3b341" stroke-opacity="0.55" stroke-width="1.5"/>
   <rect x="310" y="500" width="4" height="58" rx="2" fill="#e3b341"/>
   <text x="395.0" y="525" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="15.5" font-weight="600" fill="#e6edf3">Recovery drills</text>
-  <text x="395.0" y="544" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="12" fill="#9da7b3">6 reports, one laptop</text>
+  <text x="395.0" y="544" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="12" fill="#9da7b3">7 reports, one laptop</text>
 </g>
 <g>
   <rect x="770" y="500" width="240" height="58" rx="12" fill="#1c2330" stroke="#bc8cff" stroke-opacity="0.55" stroke-width="1.5"/>
