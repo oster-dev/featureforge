@@ -618,7 +618,7 @@ Pick a path by the time you have:
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Component design and data flow |
 | [docs/DESIGN.md](docs/DESIGN.md) | Design narrative: time model, store contract, serving, known limits, comparison with Feast and Chronon |
 | [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md) | Target platform design |
-| [docs/adr/](docs/adr/) | Architecture decision records (ADR-001 to ADR-020) |
+| [docs/adr/](docs/adr/) | Architecture decision records (ADR-001 to ADR-021) |
 | [SECURITY.md](SECURITY.md) | Scope and how to report a vulnerability |
 | [CHANGELOG.md](CHANGELOG.md) | Changes by release |
 | [docs/streaming-migration.md](docs/streaming-migration.md) | Streaming provenance and verification boundaries |

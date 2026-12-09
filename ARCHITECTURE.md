@@ -781,6 +781,7 @@ Planned and **not implemented**: a list default for the fallback, a notification
 | [018](docs/adr/ADR-018-ml-workflow.md) | An ML workflow on training datasets |
 | [019](docs/adr/ADR-019-per-partition-watermarks-and-source-parallelism.md) | Per-partition watermarks and source parallelism |
 | [020](docs/adr/ADR-020-iceberg-table-maintenance.md) | Maintenance of the Iceberg event and history tables |
+| [021](docs/adr/ADR-021-feast-batch-path-as-baseline.md) | The Feast batch path stays as a labelled baseline |
 
 ## Principles
 
