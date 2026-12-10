@@ -324,9 +324,11 @@ class RecordDecoder:
         )
 
 
-def parse_feature_record(payload: str | bytes, spec: FeatureSpec) -> FeatureRecord:
+def parse_feature_record(
+    payload: str | bytes, spec: FeatureSpec, *, composite_keys: bool = False
+) -> FeatureRecord:
     """Parse and validate one record against its spec. Raises ValueError."""
-    return RecordDecoder(spec).parse(payload)
+    return RecordDecoder(spec, composite_keys=composite_keys).parse(payload)
 
 
 def decide_record_update(stored: FeatureRecord | None, incoming: FeatureRecord) -> WriteOutcome:
