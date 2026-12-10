@@ -53,7 +53,7 @@ this repository and does not create a separate platform.
 One repository does not imply one process, container, Python environment or
 deployment lifecycle.
 
-The Feast batch path stays next to the platform as a labelled baseline ([ADR-021](adr/ADR-021-feast-batch-path-as-baseline.md)).
+The Feast batch path stays next to the platform as a labelled baseline ([ADR-021](adr/ADR-021-feast-batch-path-as-baseline.md)). The streaming path still rejects composite entity keys, and their design is in [ADR-022](adr/ADR-022-composite-entity-keys.md).
 
 ---
 
