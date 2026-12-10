@@ -4,11 +4,13 @@ from pathlib import Path
 
 import pytest
 
+from featureforge.spec.entity_key import encode_entity_value
 from featureforge.spec.flink_plan import (
     EPOCH,
     UnsupportedSpecError,
     accumulate,
     build_flink_plan,
+    entity_value,
     feature_record,
     late_event_record,
     merge,
@@ -16,7 +18,7 @@ from featureforge.spec.flink_plan import (
 )
 from featureforge.spec.loader import load_spec
 from featureforge.spec.model import Aggregation, Op
-from featureforge.streaming.contracts.feature_record import record_fields
+from featureforge.streaming.contracts.feature_record import RecordDecoder, record_fields
 
 ROOT = Path(__file__).resolve().parents[2]
 SPECS = ROOT / "feature_repo" / "specs"
@@ -53,7 +55,7 @@ def skip_plan(skip_spec):
 )
 def test_plan_for_shipped_specs(spec_file, window_hours, dedupe_hours, counters, derived):
     plan = build_flink_plan(load_spec(SPECS / spec_file))
-    assert plan.entity_key == "user_id"
+    assert plan.entity_keys == ("user_id",)
     assert plan.dedupe_key == "event_id"
     assert plan.window_size_ms == window_hours * HOUR_MS
     assert plan.window_slide_ms == 60_000
@@ -93,7 +95,7 @@ def golden_record(plan, user_id, observation, fixture=FIXTURE):
             continue
         seen.add(identity)
         timestamp = to_ms(datetime.fromisoformat(payload["event_time"]))
-        if payload[plan.entity_key] == user_id and start < timestamp <= end:
+        if payload[plan.entity_keys[0]] == user_id and start < timestamp <= end:
             accumulator = accumulate(plan, payload, accumulator)
     return json.loads(feature_record(plan, user_id, start, end, accumulator))
 
@@ -218,3 +220,41 @@ def test_the_online_path_refuses_avg_as_an_aggregation():
         match="only count, sum, min, max, last_k and approx_distinct aggregations are supported, got avg",
     ):
         record_fields(PLAY_SECONDS)
+
+
+KEYS = ("user_id", "content_id")
+
+
+def composite_spec(skip_spec):
+    return skip_spec.model_copy(update={"entity": list(KEYS)})
+
+
+def test_composite_plan_keeps_every_key(skip_spec):
+    plan = build_flink_plan(composite_spec(skip_spec), composite_keys=True)
+    assert plan.entity_keys == KEYS
+
+
+def test_single_key_plan_keeps_its_key(skip_spec):
+    assert build_flink_plan(skip_spec).entity_keys == tuple(skip_spec.keys)
+
+
+def test_entity_value_of_a_single_key_is_the_raw_value(skip_spec):
+    plan = build_flink_plan(skip_spec)
+    assert entity_value(plan, json.dumps({skip_spec.keys[0]: "u1"})) == "u1"
+
+
+def test_entity_value_encodes_every_key(skip_spec):
+    plan = build_flink_plan(composite_spec(skip_spec), composite_keys=True)
+    event = {"user_id": "u1", "content_id": "c:9"}
+    assert entity_value(plan, json.dumps(event)) == encode_entity_value(KEYS, event)
+
+
+def test_composite_record_is_read_back_by_the_decoder(skip_spec):
+    spec = composite_spec(skip_spec)
+    plan = build_flink_plan(spec, composite_keys=True)
+    event = {"user_id": "u1", "content_id": "c:9"}
+    key = entity_value(plan, json.dumps(event))
+    text = feature_record(plan, key, 0, plan.window_size_ms, plan.zero)
+    record = RecordDecoder(spec, composite_keys=True).parse(text)
+    assert record.entity_value == key
+    assert dict(record.key_parts) == event

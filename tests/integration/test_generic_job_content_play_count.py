@@ -254,7 +254,7 @@ def drain(consumer, contents, duplicates, records, timeout):
 
 def test_content_play_count_runs_from_yaml_only():
     plan = build_flink_plan(load_spec(SPEC_FILE))
-    assert plan.entity_key == "content_id"
+    assert plan.entity_keys == ("content_id",)
     assert plan.feature_name == FEATURE_NAME
 
     run_id = uuid4().hex
