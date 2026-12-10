@@ -173,6 +173,54 @@ against the PyFlink documentation, the number of requests shows that it works.
 Run it with
 `python scripts/benchmark_stream_parallelism.py --flink-option python.state.cache-size=100000 --levels 1 --events 6000 --record`.
 
+## Publish latency per Flink parallelism
+
+Setup: one TaskManager with 4 slots (6144m), Docker VM with 14 CPUs and 7.75 GiB on an
+Apple M4 Pro, Flink 1.20.3, spec `user_play_count_1h`, 1000 users, watermark delay 10 s.
+"Flink side" is the Kafka record timestamp of the feature minus (observation time + watermark
+delay). "End to end" is `published_at` minus the same floor. Medians (p50) in seconds.
+
+| Rate (events/s) | Parallelism | Flink side p50 | End to end p50 | Notes |
+|---|---|---|---|---|
+| 10 | 1 | 3.17 | 4.27 | `publish-latency-rate10-f49d099.json`, 5 min, 1 run |
+| 10 | 2 | 3.19 | 4.09 | same file |
+| 10 | 4 | 5.57 | 6.64 | same file, 1 run |
+| 10 | 4 | 3.09 | 4.29 | repeat, 6 min, not recorded as a file |
+| 40 | 4 | 7.77 / 6.81 | 8.68 / 8.16 | `publish-latency-rate40-3307389.json`, 2 runs |
+| 40 | 4 | 5.28 | 6.38 | third run, not recorded as a file |
+| 50 | 1 | 135.2 / 142.4 | 136.4 / 193.4 | `publish-latency-rate50-793d2d9.json`, overloaded |
+| 50 | 2 | 63.2 / 54.9 | 74.3 / 58.1 | overloaded |
+| 50 | 4 | 9.2 / 7.4 | 10.4 / 7.9 | keeps up |
+
+Capacity (bounded job, `stream-parallelism-c7e6f02.json`): 23.7, 37.9 and 60.8 events/s for
+parallelism 1, 2 and 4. At 50 events/s parallelism 1 and 2 are below capacity, so the backlog
+grows during the load and the latency climbs to about 3 minutes (parallelism 1) and 1.5 to
+2 minutes (parallelism 2). Those numbers describe overload, not a steady latency. In the second
+run at parallelism 1 the materializer started 167 s after the load, so only 1000 records were
+measured.
+
+Reproduce (clean tree, writes `docs/benchmarks/publish-latency-rate<rate>-<commit>.json`):
+`python scripts/benchmark_publish_latency.py --record --levels 4 --rate 40 --minutes 6 --repeats 2`.
+
+### What is not established
+
+Parallelism 4 varies by about 2.5 s between runs with the same settings (5.28 to 7.77 s Flink
+side at 40 events/s), so it does not meet the 10 % repeatability rule. The first 10 events/s run
+showed parallelism 4 about 2.4 s slower than 1 and 2; one repeat did not reproduce it. The
+cause of the variation is unknown.
+
+Checked and ruled out or not supported:
+- Checkpoint delay: both sinks use `AT_LEAST_ONCE`, so records are not held until a checkpoint.
+- Sparse partitions holding back the watermark: at 40 events/s each partition gets about
+  10 events/s, as parallelism 1 at 10 events/s, and the latency did not drop. In the repeat at
+  10 events/s the median watermark spread between subtasks was 0.0 s and there was no
+  backpressure.
+- Resource pressure in the Docker VM: one-minute `docker stats` samples during two runs at
+  40 events/s show the TaskManager at 3.3 to 3.4 GiB and up to about 700 % CPU of 1400 %.
+  Shorter bursts are not visible at that resolution.
+- Code change: no difference in `jobs`, `scripts`, `src` or the Docker files between `f49d099`
+  and the later runs.
+
 ## Reproduce
 
 Needs a clean tree and four task slots. Docker Desktop had 7.7 GiB in the reported runs.
