@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal
 
 from featureforge.serving_reader import DEFAULT_NAMESPACE, ServingReader
+from featureforge.spec.entity_key import decode_entity_value, encode_entity_value
 from featureforge.spec.model import FallbackPolicy, FeatureSpec
 from featureforge.streaming.contracts.feature_record import ENTITY_VALUE
 from featureforge.streaming.store_common import RecordRead
@@ -104,13 +105,15 @@ def _reference_time(value: datetime | None) -> datetime:
 
 
 def _entity_value(entity: Mapping[str, str], spec: FeatureSpec) -> str:
-    key = spec.keys[0]
-    value = entity.get(key)
-    if value is None:
-        raise RequestError(f"entity lacks the key {key} required by feature {spec.name}")
-    if not isinstance(value, str) or not ENTITY_VALUE.fullmatch(value):
-        raise RequestError(f"{key} must be a non-empty string without whitespace")
-    return value
+    parts: dict[str, str] = {}
+    for key in spec.keys:
+        value = entity.get(key)
+        if value is None:
+            raise RequestError(f"entity lacks the key {key} required by feature {spec.name}")
+        if not isinstance(value, str) or not ENTITY_VALUE.fullmatch(value):
+            raise RequestError(f"{key} must be a non-empty string without whitespace")
+        parts[key] = value
+    return encode_entity_value(spec.keys, parts)
 
 
 def _build_entry(
@@ -120,7 +123,7 @@ def _build_entry(
     error_type: str | None,
     reference: datetime,
 ) -> FeatureEntry:
-    entity = {spec.keys[0]: value}
+    entity = decode_entity_value(spec.keys, value)
     failure = error_type if error_type is not None else (read.error_type if read else None)
     if failure is not None or read is None:
         return FeatureEntry(

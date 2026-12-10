@@ -19,6 +19,7 @@ from featureforge.feature_service import (
     RequestError,
 )
 from featureforge.service_api import create_app
+from featureforge.spec.entity_key import encode_entity_value
 from featureforge.spec.loader import load_spec
 from featureforge.spec.model import Fallback, FallbackPolicy, FeatureSpec
 from featureforge.spec.reference import evaluate_expression
@@ -473,3 +474,55 @@ def test_http_lookup_returns_a_missing_derived_value_as_null() -> None:
     entry = response.json()["entries"][0]
     assert entry["status"] == "ok"
     assert entry["values"] == {"play_count": 0, "play_seconds_sum": 0, "avg_play_seconds": None}
+
+
+COMPOSITE = PLAY_COUNT.model_copy(update={"entity": ["user_id", "content_id"]})
+
+
+def store_composite(fake: FakeRedis, parts: dict[str, str]) -> str:
+    value = encode_entity_value(COMPOSITE.keys, parts)
+    when = fresh_time(COMPOSITE)
+    record = FeatureRecord(
+        feature_name=COMPOSITE.name,
+        entity_key=",".join(COMPOSITE.keys),
+        entity_value=value,
+        observation_time=when,
+        window_start_exclusive=when - COMPOSITE.window.size,
+        counts={"play_count": 3},
+        derived={},
+        key_parts=parts,
+    )
+    fake.data[key_of(COMPOSITE, value)] = record.to_json()
+    return value
+
+
+def test_composite_entity_is_read_and_answered_with_every_key() -> None:
+    fake = FakeRedis()
+    parts = {"user_id": "u1", "content_id": "c:9"}
+    value = store_composite(fake, parts)
+    result = lookup(fake, [COMPOSITE], [FeatureRef(COMPOSITE.name)], [parts])
+    (entry,) = result.entries
+    assert entry.status == "ok"
+    assert entry.entity == parts
+    assert entry.values == {"play_count": 3}
+    assert fake.mget_calls == [[key_of(COMPOSITE, value)]]
+
+
+def test_composite_entities_with_colons_are_not_mixed_up() -> None:
+    fake = FakeRedis()
+    first = {"user_id": "a", "content_id": "b:c"}
+    second = {"user_id": "a:b", "content_id": "c"}
+    store_composite(fake, first)
+    result = lookup(fake, [COMPOSITE], [FeatureRef(COMPOSITE.name)], [first, second])
+    assert [entry.status for entry in result.entries] == ["ok", "missing"]
+
+
+def test_composite_entity_needs_every_key() -> None:
+    with pytest.raises(RequestError, match="content_id"):
+        lookup(FakeRedis(), [COMPOSITE], [FeatureRef(COMPOSITE.name)], [{"user_id": "u1"}])
+
+
+def test_composite_key_part_must_not_contain_whitespace() -> None:
+    entity = {"user_id": "u1", "content_id": "c 9"}
+    with pytest.raises(RequestError, match="content_id must be a non-empty string"):
+        lookup(FakeRedis(), [COMPOSITE], [FeatureRef(COMPOSITE.name)], [entity])
