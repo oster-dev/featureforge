@@ -13,7 +13,11 @@ from featureforge.spec.loader import load_spec
 from featureforge.spec.model import UpdatePolicy
 from featureforge.spec.reference import evaluate_expression
 from featureforge.streaming.contracts.count_vector import UpdateConflictError
-from featureforge.streaming.contracts.feature_record import parse_feature_record, stamp
+from featureforge.streaming.contracts.feature_record import (
+    RecordDecoder,
+    parse_feature_record,
+    stamp,
+)
 from featureforge.streaming.online_store import RedisUserPlayCountStore
 from featureforge.streaming.skip_rate_store import RedisUserSkipRateStore
 from featureforge.streaming.spec_store import RedisSpecStore, UnsupportedPolicyError
@@ -228,3 +232,59 @@ def test_read_rejects_a_record_of_another_entity():
     client.get.return_value = record(PLAY, "other_user", {"play_count": 1}).to_json()
     with pytest.raises(ValueError, match="does not match"):
         RedisSpecStore(client, PLAY, key_prefix="p").read("user_000001")
+
+
+COMPOSITE = PLAY.model_copy(update={"entity": ["user_id", "content_id"]})
+COMPOSITE_KEY = "p:u1:c%3A9"
+
+
+def composite_record(user, content, counts, *, minutes=0):
+    observation = OBSERVATION + timedelta(minutes=minutes)
+    data = {
+        "feature_schema_version": "v1",
+        "feature_name": COMPOSITE.name,
+        "user_id": user,
+        "content_id": content,
+        "observation_time": stamp(observation),
+        "window_start_exclusive": stamp(observation - COMPOSITE.window.size),
+        **counts,
+    }
+    return RecordDecoder(COMPOSITE, composite_keys=True).parse(json.dumps(data))
+
+
+def test_composite_write_uses_the_encoded_entity_in_the_redis_key():
+    client, pipeline = fake_client()
+    incoming = composite_record("u1", "c:9", {"play_count": 3})
+    store = RedisSpecStore(client, COMPOSITE, key_prefix="p", composite_keys=True)
+
+    assert store.write(incoming) == "written"
+
+    pipeline.watch.assert_called_once_with(COMPOSITE_KEY)
+    pipeline.set.assert_called_once_with(COMPOSITE_KEY, incoming.to_json(), ex=7200)
+
+
+def test_composite_read_returns_the_stored_record():
+    stored = composite_record("u1", "c:9", {"play_count": 3})
+    client = MagicMock()
+    client.get.return_value = stored.to_json()
+    store = RedisSpecStore(client, COMPOSITE, key_prefix="p", composite_keys=True)
+
+    assert store.read(stored.entity_value) == stored
+    client.get.assert_called_once_with(COMPOSITE_KEY)
+
+
+def test_composite_entities_with_colons_get_distinct_redis_keys():
+    store = RedisSpecStore(Mock(), COMPOSITE, key_prefix="p", composite_keys=True)
+    first = composite_record("a", "b:c", {"play_count": 1})
+    second = composite_record("a:b", "c", {"play_count": 1})
+    assert store.key_for(first.entity_value) != store.key_for(second.entity_value)
+
+
+def test_composite_read_rejects_a_record_of_another_entity():
+    stored = composite_record("u1", "c:9", {"play_count": 3})
+    client = MagicMock()
+    client.get.return_value = stored.to_json()
+    store = RedisSpecStore(client, COMPOSITE, key_prefix="p", composite_keys=True)
+
+    with pytest.raises(ValueError, match="does not match"):
+        store.read(composite_record("u2", "c:9", {"play_count": 3}).entity_value)
