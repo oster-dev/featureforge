@@ -143,7 +143,7 @@ def record_layout(
     spec: FeatureSpec,
 ) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
     """Return the entity keys, counter names and derived names of a spec."""
-    keys = spec.keys
+    keys = tuple(spec.keys)
     counters = counter_names(spec)
     derived = tuple(spec.derived)
     taken = (*BASE_FIELDS, *keys, *counters, *derived)
