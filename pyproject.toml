@@ -90,7 +90,7 @@ feature-store = [
 ]
 
 spark = [
-  "pyspark>=3.5,<4.0",
+  "pyspark>=4.3.0,<5.0",
 ]
 
 streaming = [
