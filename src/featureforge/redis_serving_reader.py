@@ -30,7 +30,10 @@ class RedisServingReader:
         self._async_client = async_client
         self._stores = {
             (spec.name, spec.version): RedisSpecStore(
-                client, spec, key_prefix=f"{namespace}:v{spec.version}:{spec.name}"
+                client,
+                spec,
+                key_prefix=f"{namespace}:v{spec.version}:{spec.name}",
+                composite_keys=True,
             )
             for spec in specs
         }
