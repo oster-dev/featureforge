@@ -8,7 +8,7 @@
 
 <div align="center">
 
-**Last updated: 2026-12-09** &nbsp;·&nbsp; [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
+**Last updated: 2026-12-10** &nbsp;·&nbsp; [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
 
 [At a glance](#at-a-glance) · [Delivered](#delivered) · [In progress](#in-progress) · [Next](#next) · [Known gaps](#known-gaps) · [Out of scope](#deliberately-out-of-scope) · [Reading the evidence](#how-to-read-the-evidence)
 
@@ -222,7 +222,7 @@ profiles of change 6 used throwaway scripts).
 
 | Gap | Impact |
 |---|---|
-| **Few latency or throughput numbers** | Dataset reads (ADR-014, `scripts/benchmark_training_loaders.py`) and the event append (ADR-015, `scripts/benchmark_event_append.py`) are measured. Serving is measured on one laptop only, for Redis and for Cassandra (ADR-016, `scripts/benchmark_feature_serving.py`, [docs/benchmarks.md](docs/benchmarks.md)). The Spark join is not. |
+| **Few latency or throughput numbers** | Dataset reads (ADR-014, `scripts/benchmark_training_loaders.py`) and the event append (ADR-015, `scripts/benchmark_event_append.py`) are measured. Serving is measured on one laptop only, for Redis and for Cassandra (ADR-016, `scripts/benchmark_feature_serving.py`, [docs/benchmarks.md](docs/benchmarks.md)). The Spark join is not. The publish latency per Flink parallelism is measured on one laptop at 10, 40 and 50 events/s ([benchmarks](docs/benchmarks-streaming.md)); parallelism 4 varies by about 2.5 s between runs with the same settings, and the cause is not known. |
 | **Some calls hit the socket timeout of the 50 ms budget** | In the serving record runs, 3 of 42 Redis runs had bursts of `backend_error` (1,200 entries at 2,000 req/s, 400 at 6,000 req/s and 340 at 5,000 req/s), all `TimeoutError`. 3 of 15 Cassandra runs had them too (80, 700 and 90 entries, `OperationTimedOut`). The budget is a socket timeout per operation, not an end-to-end deadline. A Redis latency monitor at 20 ms showed no stall over the budget during one Redis run.<details><summary>More detail</summary>At saturation the event loop lag was 1.0 to 1.7 ms in a run without a burst. The cause is open ([docs/benchmarks.md](docs/benchmarks.md)).</details> |
 | **One serving benchmark run had 1,850 entries that were not `ok`** | In Change 4 one run at 2000 req/s had 1,850 not-ok entries and a p99 of 65 ms. The report of that run did not record which status they had (reports now count them in `entry_statuses` and `entry_error_types`), the cause is open, and a second full run did not repeat it ([docs/benchmarks.md](docs/benchmarks.md)). |
 | **The Cassandra reader runs in the thread pool** | Only the Redis reader reads on the event loop. An asynchronous Cassandra reader was not built, and its effect on the saturation is not measured (ADR-016). |

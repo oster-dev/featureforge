@@ -11,6 +11,7 @@ All notable changes, by topic. The delivery status and every known limit are in
 - Per-partition watermarks and one source subtask per partition in the generic Flink job, so
   `--parallelism` takes effect, and a throughput benchmark at parallelism 1, 2 and 4
   (ADR-019).
+- A publish latency benchmark per Flink parallelism (`scripts/benchmark_publish_latency.py`, [benchmarks](docs/benchmarks-streaming.md)) at 10, 40 and 50 events/s on one laptop: parallelism 1 and 2 fall behind at 50 events/s, parallelism 4 keeps up, and its latency varies by about 2.5 s between runs with the cause open.
 - Time model, publication history and published-as-of retrieval (ADR-010, ADR-011).
 - Label specs and training datasets in two modes, with an Arrow batch loader (ADR-012, ADR-014).
 - An Iceberg event fact store with an idempotent writer (ADR-015).
