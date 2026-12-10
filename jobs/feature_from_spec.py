@@ -178,7 +178,7 @@ def main() -> None:
     arguments = parse_arguments()
 
     spec = load_spec(arguments.spec)
-    plan = build_flink_plan(spec)
+    plan = build_flink_plan(spec, composite_keys=True)
     slug = plan.feature_name.replace("_", "-")
 
     input_topic = arguments.input_topic or spec.source
