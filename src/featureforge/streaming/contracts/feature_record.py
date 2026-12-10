@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from featureforge.spec.compiled_expression import compile_expression
+from featureforge.spec.entity_key import encode_entity_value
 from featureforge.spec.model import EVENTS_SEEN, FeatureSpec, Op, UpdatePolicy
 from featureforge.spec.reference import names_in
 from featureforge.streaming.contracts.count_vector import (
@@ -47,7 +48,8 @@ class FeatureRecord:
     component is an integer in counts, and the parser does not compare it with the events
     seen, because the estimate may exceed them by the error of the sketch (ADR-017). A
     window_replace record also carries the events seen of its window, which orders it
-    against another record of the same window.
+    against another record of the same window. key_parts holds every key field of the
+    record, and entity_value is their encoding (ADR-022).
     """
 
     feature_name: str
@@ -60,6 +62,7 @@ class FeatureRecord:
     directions: Mapping[str, Direction] = field(default_factory=dict, compare=False)
     sequences: Mapping[str, tuple[int, ...]] = field(default_factory=dict)
     events_seen: int | None = None
+    key_parts: Mapping[str, str] = field(default_factory=dict, compare=False)
 
     def vector(self) -> CountVector:
         if self.events_seen is not None:
@@ -87,7 +90,7 @@ class FeatureRecord:
             {
                 "feature_schema_version": SCHEMA_VERSION,
                 "feature_name": self.feature_name,
-                self.entity_key: self.entity_value,
+                **(self.key_parts or {self.entity_key: self.entity_value}),
                 "observation_time": stamp(self.observation_time),
                 "window_start_exclusive": stamp(self.window_start_exclusive),
                 **self.counts,
@@ -136,18 +139,25 @@ def component_directions(spec: FeatureSpec) -> dict[str, Direction]:
     return {a.name: "down" if a.op is Op.MIN else "up" for a in spec.aggregations}
 
 
-def record_fields(spec: FeatureSpec) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
-    """Return the entity key, counter names and derived names of a spec."""
-    keys = spec.keys
-    if len(keys) != 1:
-        raise ValueError("composite entity keys are not supported")
-    entity_key = keys[0]
+def record_layout(
+    spec: FeatureSpec,
+) -> tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]:
+    """Return the entity keys, counter names and derived names of a spec."""
+    keys = tuple(spec.keys)
     counters = counter_names(spec)
     derived = tuple(spec.derived)
-    taken = (*BASE_FIELDS, entity_key, *counters, *derived)
+    taken = (*BASE_FIELDS, *keys, *counters, *derived)
     if len(set(taken)) != len(taken):
         raise ValueError(f"record field names of spec {spec.name} must be unique")
-    return entity_key, counters, derived
+    return keys, counters, derived
+
+
+def record_fields(spec: FeatureSpec) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
+    """Return the entity key, counter names and derived names of a spec with one key."""
+    keys, counters, derived = record_layout(spec)
+    if len(keys) != 1:
+        raise ValueError("composite entity keys are not supported")
+    return keys[0], counters, derived
 
 
 def parse_time(value: object, name: str) -> datetime:
@@ -169,9 +179,11 @@ class RecordDecoder:
     returns what parse_feature_record returns and raises what it raises.
     """
 
-    def __init__(self, spec: FeatureSpec) -> None:
+    def __init__(self, spec: FeatureSpec, *, composite_keys: bool = False) -> None:
         self._spec = spec
-        self._entity_key, self._counters, self._derived_names = record_fields(spec)
+        self._keys, self._counters, self._derived_names = record_layout(spec)
+        if len(self._keys) != 1 and not composite_keys:
+            raise ValueError("composite entity keys are not supported")
         self._extremes = extreme_names(spec)
         self._sequences = sequence_names(spec)
         self._limits = {a.name: a.k for a in spec.aggregations if a.op is Op.LAST_K}
@@ -186,7 +198,7 @@ class RecordDecoder:
         self._directions = component_directions(spec)
         self._expected = {
             *BASE_FIELDS,
-            self._entity_key,
+            *self._keys,
             *self._counters,
             *self._derived_names,
             *([EVENTS_SEEN] if self._tracks_seen else []),
@@ -211,7 +223,6 @@ class RecordDecoder:
     def parse(self, payload: str | bytes) -> FeatureRecord:
         """Parse and validate one record against its spec. Raises ValueError."""
         spec = self._spec
-        entity_key = self._entity_key
         expected = self._expected
 
         data = json.loads(payload)
@@ -229,9 +240,13 @@ class RecordDecoder:
         if data["feature_name"] != spec.name:
             raise ValueError(f"feature_name must be {spec.name}")
 
-        entity_value = data[entity_key]
-        if not isinstance(entity_value, str) or not ENTITY_VALUE.fullmatch(entity_value):
-            raise ValueError(f"{entity_key} must be a non-empty string without whitespace")
+        parts: dict[str, str] = {}
+        for key in self._keys:
+            part = data[key]
+            if not isinstance(part, str) or not ENTITY_VALUE.fullmatch(part):
+                raise ValueError(f"{key} must be a non-empty string without whitespace")
+            parts[key] = part
+        entity_value = encode_entity_value(self._keys, parts)
 
         observation_time = parse_time(data["observation_time"], "observation_time")
         window_start = parse_time(data["window_start_exclusive"], "window_start_exclusive")
@@ -296,7 +311,7 @@ class RecordDecoder:
 
         return FeatureRecord(
             feature_name=spec.name,
-            entity_key=entity_key,
+            entity_key=",".join(self._keys),
             entity_value=entity_value,
             observation_time=observation_time,
             window_start_exclusive=window_start,
@@ -305,6 +320,7 @@ class RecordDecoder:
             directions=self._directions,
             sequences=sequences,
             events_seen=events_seen,
+            key_parts=parts,
         )
 
 
