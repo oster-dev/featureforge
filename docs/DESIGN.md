@@ -328,7 +328,7 @@ The full list is in [STATUS.md](../STATUS.md). The ones that shape the design:
 - Only the Redis reader runs on the event loop. The Cassandra reader runs in the thread pool, and the
   local Cassandra is one node, so replication is not shown.
 - The Feast-based batch path still exists next to the spec path and is not yet defined as specs ([ADR-021](adr/ADR-021-feast-batch-path-as-baseline.md)).
-- Composite entity keys are still rejected by the generic Flink job, the record contract and the Redis store. The design is in [ADR-022](adr/ADR-022-composite-entity-keys.md).
+- Composite entity keys run on the generic Flink job, the record contract and the Redis store (opt-in `composite_keys=True`). Cassandra and the `published_as_of` mode still reject them. The design is in [ADR-022](adr/ADR-022-composite-entity-keys.md).
 
 <div align="right"><a href="#top">Back to top</a></div>
 

@@ -1,6 +1,6 @@
 # ADR-022: Composite entity keys on the streaming path
 
-Status: Proposed (2026-12-10)
+Status: Accepted (2026-12-10)
 
 ## Context
 
@@ -27,7 +27,8 @@ them is user x content, for example `user_content_affinity_7d`.
    name and version are part of the prefix, so the two forms cannot collide.
 6. **Serving.** The feature service builds the entity value of a request from every key field
    of the spec and answers with the entity as a mapping of all key fields. The Redis reader
-   stays as it is, because it receives the entity value. One module holds the encoding and its
+   receives the entity value, so its logic is unchanged; the Flink plan and the spec store
+   accept a composite spec only with the opt-in `composite_keys=True`. One module holds the encoding and its
    inverse, and the Flink plan, the record decoder and the service use it.
 7. **Order is part of the version.** Changing the order or the set of keys changes the Redis keys,
    so it needs a new spec version.

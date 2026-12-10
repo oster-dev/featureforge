@@ -361,9 +361,10 @@ flowchart LR
   edges and a deduplicated event. The Python reference and the spec reference
   both reproduce them.
 - **Generic Flink job.** `jobs/feature_from_spec.py` builds the windowed
-  computation from a plan derived from the spec. The plan supports count
-  aggregations and one entity key. Other operators and composite keys raise
-  `UnsupportedSpecError` instead of being computed wrongly. It is the only
+  computation from a plan derived from the spec. The plan supports count,
+  sum, avg, min, max, `last_k` and `approx_distinct` aggregations. It takes one entity
+  key, and several keys only with the opt-in `composite_keys=True` (ADR-022). Other
+  operators raise `UnsupportedSpecError` instead of being computed wrongly. It is the only
   implementation of `user_play_count_1h` and `user_skip_rate_24h`: on the golden
   fixtures every emitted window matches both references, and the integration
   tests cover late corrections, too-late routing, replay, savepoint resume,
@@ -695,7 +696,7 @@ flowchart LR
     end
     subgraph Wip["In progress"]
         direction TB
-        B1[Spec engine<br/>composite keys,<br/>float components]:::wip
+        B1[Spec engine<br/>float components]:::wip
         B2[History and datasets<br/>Iceberg offline store]:::wip
         B3[Operations<br/>alerts and seven drills,<br/>open: soak of the whole stack]:::wip
         B4[ML workflow<br/>training, registry, staging stack<br/>simulated data]:::wip
