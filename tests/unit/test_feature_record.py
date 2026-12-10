@@ -6,10 +6,15 @@ from pathlib import Path
 
 import pytest
 
+from featureforge.spec.entity_key import encode_entity_value
 from featureforge.spec.loader import load_spec
 from featureforge.spec.model import Aggregation, Op
 from featureforge.spec.reference import evaluate_expression
-from featureforge.streaming.contracts.feature_record import parse_feature_record, stamp
+from featureforge.streaming.contracts.feature_record import (
+    RecordDecoder,
+    parse_feature_record,
+    stamp,
+)
 from featureforge.streaming.online_store import UserPlayCountFeatureV1
 from featureforge.streaming.skip_rate_store import UserSkipRateFeatureV1
 
@@ -183,3 +188,53 @@ def test_record_must_be_a_json_object():
 def test_invalid_json_is_a_value_error():
     with pytest.raises(ValueError):
         parse_feature_record("{", PLAY)
+
+
+COMPOSITE = PLAY.model_copy(update={"entity": ["user_id", "content_id"]})
+COMPOSITE_DECODER = RecordDecoder(COMPOSITE, composite_keys=True)
+
+
+def composite_payload(user="u1", content="c1"):
+    data = payload(COMPOSITE, user, {"play_count": 3})
+    data["content_id"] = content
+    return data
+
+
+def test_composite_record_carries_every_key_field():
+    data = composite_payload()
+    record = COMPOSITE_DECODER.parse(json.dumps(data))
+    parts = {"user_id": "u1", "content_id": "c1"}
+    assert record.key_parts == parts
+    assert record.entity_value == encode_entity_value(COMPOSITE.keys, parts)
+    assert dict(record.counts) == {"play_count": 3}
+
+
+def test_composite_record_round_trips_to_the_same_json():
+    text = json.dumps(composite_payload(), sort_keys=True, separators=(",", ":"))
+    assert COMPOSITE_DECODER.parse(text).to_json() == text
+
+
+def test_composite_records_with_colons_stay_distinct():
+    first = COMPOSITE_DECODER.parse(json.dumps(composite_payload("a", "b:c")))
+    second = COMPOSITE_DECODER.parse(json.dumps(composite_payload("a:b", "c")))
+    assert first.entity_value != second.entity_value
+
+
+def test_composite_record_needs_every_key_field():
+    data = composite_payload()
+    del data["content_id"]
+    with pytest.raises(ValueError, match="content_id"):
+        COMPOSITE_DECODER.parse(json.dumps(data))
+
+
+@pytest.mark.parametrize("bad", ["", "c 1", 7, None])
+def test_composite_key_part_must_be_a_string_without_whitespace(bad):
+    with pytest.raises(ValueError, match="content_id must be a non-empty string"):
+        COMPOSITE_DECODER.parse(json.dumps(composite_payload(content=bad)))
+
+
+def test_single_key_record_keeps_its_key_and_json():
+    text = json.dumps(payload(PLAY, "u1", {"play_count": 3}), sort_keys=True, separators=(",", ":"))
+    record = parse_feature_record(text, PLAY)
+    assert record.entity_key == "user_id"
+    assert record.key_parts == {"user_id": "u1"}
