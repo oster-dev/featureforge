@@ -782,6 +782,7 @@ Planned and **not implemented**: a list default for the fallback, a notification
 | [019](docs/adr/ADR-019-per-partition-watermarks-and-source-parallelism.md) | Per-partition watermarks and source parallelism |
 | [020](docs/adr/ADR-020-iceberg-table-maintenance.md) | Maintenance of the Iceberg event and history tables |
 | [021](docs/adr/ADR-021-feast-batch-path-as-baseline.md) | The Feast batch path stays as a labelled baseline |
+| [022](docs/adr/ADR-022-composite-entity-keys.md) | Composite entity keys on the streaming path |
 
 ## Principles
 
