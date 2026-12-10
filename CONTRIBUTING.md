@@ -142,7 +142,7 @@ Before pushing, run the full suite once with the compose stack running:
 | A drill script or a drill report (`scripts/drill_*.py`, `docs/drills/`) | `pytest tests/unit/test_drill_reports.py tests/unit/test_drill_store_outage.py`. Run the drill itself alone on a quiet stack, because it stops containers, and record the result in its report |
 
 <details>
-<summary><b>Full streaming selection, identical to CI (35 modules)</b></summary>
+<summary><b>Full streaming selection, identical to CI (36 modules)</b></summary>
 
 <br>
 
@@ -175,6 +175,7 @@ pytest -v -ra -m integration \
   tests/integration/test_materialize_spec_kafka_to_cassandra.py \
   tests/integration/test_materialize_spec_kafka_to_history.py \
   tests/integration/test_content_play_count_end_to_end.py \
+  tests/integration/test_composite_keys_end_to_end.py \
   tests/integration/test_sum_avg_end_to_end.py \
   tests/integration/test_min_max_end_to_end.py \
   tests/integration/test_cassandra_end_to_end.py \
