@@ -56,7 +56,7 @@ dev = [
   "mypy>=1.13,<3.0",
   "types-PyYAML>=6.0.12.20261122,<7.0",
   "pandas-stubs>=2.2",
-  "fastapi>=0.115,<1.0",
+  "fastapi>=0.165.2,<1.0",
   # opentelemetry-api 1.46.0 breaks the native telemetry of FastAPI 0.142+: every request
   # fails in get_logger(). Remove the limit when FastAPI or OpenTelemetry fixes it.
   "opentelemetry-api<1.46",
@@ -76,7 +76,7 @@ notebook = [
 ]
 
 serve = [
-  "fastapi>=0.115,<1.0",
+  "fastapi>=0.165.2,<1.0",
   # opentelemetry-api 1.46.0 breaks the native telemetry of FastAPI 0.142+: every request
   # fails in get_logger(). Remove the limit when FastAPI or OpenTelemetry fixes it.
   "opentelemetry-api<1.46",
