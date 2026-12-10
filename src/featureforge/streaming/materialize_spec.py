@@ -251,7 +251,7 @@ def materialize(arguments: argparse.Namespace, spec: FeatureSpec) -> Counter:
                     if payload is None:
                         raise ValueError("Feature tombstones are not supported")
 
-                    record = parse_feature_record(payload, spec)
+                    record = parse_feature_record(payload, spec, composite_keys=True)
                     outcome = store.write(record)
                     results[outcome] += 1
                     metrics.record(outcome)

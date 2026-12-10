@@ -46,7 +46,7 @@ def create_online_store(
             raise ValueError("a redis client is required for a redis store")
         from featureforge.streaming.spec_store import RedisSpecStore
 
-        return RedisSpecStore(redis_client, spec, key_prefix=key_prefix)
+        return RedisSpecStore(redis_client, spec, key_prefix=key_prefix, composite_keys=True)
     if backend == "cassandra":
         if cassandra_session is None:
             raise ValueError("a cassandra session is required for a cassandra store")

@@ -91,7 +91,9 @@ def test_the_materializer_reports_what_it_reads_writes_and_commits(monkeypatch):
     monkeypatch.setattr(
         materialize_spec, "open_online_store", lambda _a, _s: contextlib.nullcontext(store)
     )
-    monkeypatch.setattr(materialize_spec, "parse_feature_record", lambda _payload, _spec: object())
+    monkeypatch.setattr(
+        materialize_spec, "parse_feature_record", lambda _payload, _spec, **_options: object()
+    )
     monkeypatch.setattr(
         materialize_spec,
         "StreamMetrics",
@@ -214,7 +216,9 @@ def test_the_materializer_reports_a_commit_and_refreshes_the_lag_when_idle(monke
     monkeypatch.setattr(
         materialize_spec, "open_online_store", lambda _a, _s: contextlib.nullcontext(store)
     )
-    monkeypatch.setattr(materialize_spec, "parse_feature_record", lambda _payload, _spec: object())
+    monkeypatch.setattr(
+        materialize_spec, "parse_feature_record", lambda _payload, _spec, **_options: object()
+    )
     monkeypatch.setattr(
         materialize_spec,
         "StreamMetrics",
