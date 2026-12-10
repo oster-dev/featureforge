@@ -26,6 +26,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from featureforge.spec import kmv
+from featureforge.spec.entity_key import decode_entity_value, encode_entity_value
 from featureforge.spec.model import EVENTS_SEEN, FeatureSpec, Op, UpdatePolicy
 from featureforge.spec.reference import evaluate_expression, names_in
 
@@ -59,7 +60,7 @@ class AggregationPlan:
 @dataclass(frozen=True)
 class FlinkJobPlan:
     feature_name: str
-    entity_key: str
+    entity_keys: tuple[str, ...]
     dedupe_key: str
     window_size_ms: int
     window_slide_ms: int
@@ -132,9 +133,9 @@ def _event_time_us(event: Mapping[str, Any]) -> int:
     return (datetime.fromisoformat(str(event["event_time"])) - EPOCH) // _US
 
 
-def build_flink_plan(spec: FeatureSpec) -> FlinkJobPlan:
+def build_flink_plan(spec: FeatureSpec, *, composite_keys: bool = False) -> FlinkJobPlan:
     problems: list[str] = []
-    if len(spec.keys) != 1:
+    if len(spec.keys) != 1 and not composite_keys:
         problems.append(f"composite entity keys {spec.keys} are not supported yet")
     for aggregation in spec.aggregations:
         if aggregation.op not in SUPPORTED_OPS:
@@ -157,7 +158,7 @@ def build_flink_plan(spec: FeatureSpec) -> FlinkJobPlan:
 
     return FlinkJobPlan(
         feature_name=spec.name,
-        entity_key=spec.keys[0],
+        entity_keys=tuple(spec.keys),
         dedupe_key=spec.dedupe.key,
         window_size_ms=spec.window.size // _MS,
         window_slide_ms=spec.window.slide // _MS,
@@ -171,7 +172,10 @@ def build_flink_plan(spec: FeatureSpec) -> FlinkJobPlan:
 
 
 def entity_value(plan: FlinkJobPlan, payload: str) -> str:
-    return json.loads(payload)[plan.entity_key]
+    event = json.loads(payload)
+    if len(plan.entity_keys) == 1:
+        return event[plan.entity_keys[0]]
+    return encode_entity_value(plan.entity_keys, {key: event[key] for key in plan.entity_keys})
 
 
 def dedupe_value(plan: FlinkJobPlan, payload: str) -> str:
@@ -302,7 +306,7 @@ def feature_record(
         {
             "feature_schema_version": "v1",
             "feature_name": plan.feature_name,
-            plan.entity_key: key,
+            **decode_entity_value(plan.entity_keys, key),
             "observation_time": utc_timestamp(window_end_ms),
             "window_start_exclusive": utc_timestamp(window_start_ms),
             **values,
