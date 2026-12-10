@@ -39,6 +39,7 @@ class RedisSpecStore:
         spec: FeatureSpec,
         *,
         key_prefix: str | None = None,
+        composite_keys: bool = False,
     ) -> None:
         if spec.online.store != "redis":
             raise ValueError(f"spec {spec.name} targets {spec.online.store}, not redis")
@@ -46,7 +47,7 @@ class RedisSpecStore:
             raise UnsupportedPolicyError(
                 f"update_policy {spec.online.update_policy.value} is not supported"
             )
-        decoder = RecordDecoder(spec)
+        decoder = RecordDecoder(spec, composite_keys=composite_keys)
 
         prefix = (
             f"featureforge-stream:online:v{spec.version}:{spec.name}"
