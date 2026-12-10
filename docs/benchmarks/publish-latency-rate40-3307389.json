@@ -1,0 +1,72 @@
+{
+  "commit": "3307389",
+  "args": {
+    "levels": "4",
+    "rate": 40,
+    "minutes": 6.0,
+    "warmup": 120,
+    "settle": 60,
+    "repeats": 2,
+    "users": 1000,
+    "smoke": false,
+    "record": true,
+    "dry_run": false
+  },
+  "watermark_delay_s": 10,
+  "runs": [
+    {
+      "parallelism": 4,
+      "load_started": "2026-12-10T09:53:30.543748+00:00",
+      "materializer_started": "2026-12-10T09:54:22.065375+00:00",
+      "input_per_partition": [
+        3601,
+        3600,
+        3600,
+        3600
+      ],
+      "flink_side": {
+        "records": 6000,
+        "min_s": 5.94,
+        "p50_s": 7.77,
+        "p95_s": 8.62,
+        "max_s": 8.82,
+        "first_at": "2026-12-10T09:54:16.788000+00:00",
+        "last_at": "2026-12-10T09:59:18.819000+00:00"
+      },
+      "sent": 14401,
+      "records": 3000,
+      "min_s": 6.07,
+      "p50_s": 8.68,
+      "p95_s": 10.53,
+      "p99_s": 11.02,
+      "max_s": 11.07
+    },
+    {
+      "parallelism": 4,
+      "load_started": "2026-12-10T10:00:45.023656+00:00",
+      "materializer_started": "2026-12-10T10:01:20.289216+00:00",
+      "input_per_partition": [
+        3601,
+        3600,
+        3600,
+        3600
+      ],
+      "flink_side": {
+        "records": 5599,
+        "min_s": 4.88,
+        "p50_s": 6.81,
+        "p95_s": 7.71,
+        "max_s": 7.76,
+        "first_at": "2026-12-10T10:01:14.882000+00:00",
+        "last_at": "2026-12-10T10:06:17.343000+00:00"
+      },
+      "sent": 14401,
+      "records": 2951,
+      "min_s": 6.18,
+      "p50_s": 8.16,
+      "p95_s": 10.18,
+      "p99_s": 10.7,
+      "max_s": 10.74
+    }
+  ]
+}
