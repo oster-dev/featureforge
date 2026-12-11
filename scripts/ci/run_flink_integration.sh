@@ -49,6 +49,7 @@ MODULES=(
   tests/integration/test_event_writer_kafka.py
   tests/integration/test_flink_metrics.py
   tests/integration/test_prometheus_rules.py
+  tests/integration/test_alertmanager.py
   tests/integration/test_stream_metrics_scrape.py
   tests/integration/test_event_writer_metrics.py
   tests/integration/test_stream_broker_restart.py

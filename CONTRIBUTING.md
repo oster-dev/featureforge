@@ -143,7 +143,7 @@ Before pushing, run the full suite once with the compose stack running:
 | A drill script or a drill report (`scripts/drill_*.py`, `docs/drills/`) | `pytest tests/unit/test_drill_reports.py tests/unit/test_drill_store_outage.py`. Run the drill itself alone on a quiet stack, because it stops containers, and record the result in its report |
 
 <details>
-<summary><b>Full streaming selection, identical to CI (36 modules)</b></summary>
+<summary><b>Full streaming selection, identical to CI (37 modules)</b></summary>
 
 <br>
 
@@ -184,6 +184,7 @@ pytest -v -ra -m integration \
   tests/integration/test_event_writer_kafka.py \
   tests/integration/test_flink_metrics.py \
   tests/integration/test_prometheus_rules.py \
+  tests/integration/test_alertmanager.py \
   tests/integration/test_stream_metrics_scrape.py \
   tests/integration/test_event_writer_metrics.py \
   tests/integration/test_stream_broker_restart.py \

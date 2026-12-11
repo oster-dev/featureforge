@@ -74,6 +74,9 @@ All notable changes, by topic. The delivery status and every known limit are in
 - CI starts the integration jobs without waiting for the baseline job, runs the Flink job in three
   shards, restarts the TaskManager only before modules that use Flink, and retries the Flink image
   downloads with a longer delay (#213).
+- An Alertmanager and a webhook sink in the Compose stack: Prometheus sends its alerts to the
+  Alertmanager, which posts them to the sink, with an integration test and an `amtool` check in CI
+  ([observability](docs/observability.md#notification)).
 - A read-only catalog over the feature specs and the label specs (`featureforge catalog`,
   ADR-023).
 
