@@ -626,7 +626,7 @@ Fourteen rules in [`alerts.yml`](docker/prometheus/alerts.yml): six for the serv
 errors, failing requests, stale entries, latency, event loop lag) and six for the streaming path (a
 Flink target down, a broker that cannot be reached, a command that stopped polling, a command that was
 stopped, a lag that does not fall, rejected events) and two for the table maintenance (a stale run and an unreachable Pushgateway). Each names a runbook under `docs/runbooks/` and
-fires in a `promtool` unit test. There is no Alertmanager, so an alert notifies nobody.
+fires in a `promtool` unit test. An Alertmanager routes each alert to a webhook sink in the Compose stack, and no real channel is connected.
 
 ### Recovery drills
 
@@ -754,7 +754,7 @@ Planned and **not implemented**: a list default for the fallback, a notification
 - Serving is measured on one laptop with one service process. The budget is a socket timeout
   and not a deadline over the whole request. Rare bursts of `backend_error` from timeouts
   appeared with both backends, and the cause is open ([docs/benchmarks.md](docs/benchmarks.md)).
-- Alert rules exist, but nothing notifies anyone. Seven recovery drills ran on one laptop with one
+- Alert rules reach an Alertmanager and a webhook sink, and no real channel is connected. Seven recovery drills ran on one laptop with one
   small setup each. A 30 h soak of the generic Flink job passed ([report](docs/benchmarks/soak-stream-job.md)). There is no soak of the whole stack.
 - The TaskManager instability seen in CI is isolated, not explained.
 

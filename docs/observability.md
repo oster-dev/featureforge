@@ -16,7 +16,7 @@ Prometheus and Grafana run in the Compose stack next to the feature service.
 
 > [!NOTE]
 > The alert rules cover the serving path and the streaming path (the Flink targets and the two
-> streaming commands). The stores export no metrics, nothing notifies anyone, and a command that was
+> streaming commands). The stores export no metrics, the Alertmanager reaches only a webhook sink, and a command that was
 > never started raises nothing. A broker that is down is reported by `StreamBrokerUnreachable`.
 > See [Streaming alerts](#streaming-alerts).
 
@@ -32,7 +32,7 @@ flowchart LR
 ## Start
 
 ```bash
-docker compose up -d --build feature-service prometheus grafana
+docker compose up -d --build feature-service prometheus alertmanager alert-sink grafana
 python scripts/smoke_feature_service.py
 ```
 
@@ -40,6 +40,8 @@ python scripts/smoke_feature_service.py
 |---|---|---|
 | Feature service | http://127.0.0.1:8080 | `/metrics`, `/readyz`, `/healthz` |
 | Prometheus v3.16.0 | http://127.0.0.1:9090 | scrapes every 5 s, keeps 7 days |
+| Alertmanager v0.35.1 | http://127.0.0.1:9093 | routes the alerts to the alert sink |
+| Alert sink | http://127.0.0.1:9095/alerts | keeps the last 200 notifications in memory |
 | Grafana 13.3.1 | http://127.0.0.1:3000 | anonymous viewers, admin password from `GRAFANA_ADMIN_PASSWORD` (default `admin`, local only) |
 
 All ports are bound to 127.0.0.1. The dashboard "FeatureForge feature serving"
@@ -175,7 +177,7 @@ and the limits are in [benchmarks.md](benchmarks.md), "Event loop lag at saturat
 `docker/prometheus/alerts.yml` holds fourteen rules: the six for the serving path below, the six of
 [Streaming alerts](#streaming-alerts) and the two of [Maintenance alerts](#maintenance-alerts). Prometheus loads them in the
 Compose stack and lists them at [http://127.0.0.1:9090/alerts](http://127.0.0.1:9090/alerts). There
-is no Alertmanager, so an alert notifies nobody. The thresholds are starting values, not SLOs.
+is an Alertmanager that routes each alert to a webhook sink, see [Notification](#notification). The thresholds are starting values, not SLOs.
 
 | Alert | Severity | Fires when | Runbook |
 |---|---|---|---|
@@ -201,9 +203,23 @@ docker run --rm --entrypoint promtool -v "$PWD/docker/prometheus:/etc/prometheus
 How the alerts behaved when a component was really stopped is recorded in the
 [recovery drills](drills/README.md).
 
+## Notification
+
+Prometheus sends every firing alert to the Alertmanager (`docker/alertmanager/alertmanager.yml`,
+[http://127.0.0.1:9093](http://127.0.0.1:9093)). The Alertmanager groups the alerts by name and posts them to the
+alert sink (`docker/alert-sink/alert_sink.py`, port 9095), which keeps the last 200 notifications in memory.
+`GET http://127.0.0.1:9095/alerts` lists them. The sink stands in for a real channel: a receiver for
+email, chat or a pager needs credentials that do not belong in the repository.
+
+Measured on one laptop with the Pushgateway stopped (`docker compose stop pushgateway`): the sink
+received `PushgatewayDown` after 130 s, which is the 2 minutes of `for` plus one evaluation and the
+group wait, and the resolved message 30 s after the restart.
+`tests/integration/test_alertmanager.py` checks that Prometheus lists the Alertmanager and that an
+alert posted to the Alertmanager reaches the sink. It does not start a real rule.
+
 ## Limits
 
-- Nothing notifies anyone, because there is no Alertmanager. A command that was never started raises
+- The Alertmanager reaches only a webhook sink, so no one is notified. A command that was never started raises
   nothing, and the alert for a stopped command ends after one day.
 - The Flink job exports only the built-in metrics of the reporter, none of its own, for example for
   late events. The stores export no metrics.
