@@ -693,6 +693,7 @@ flowchart LR
         A3[Online stores<br/>Redis and Cassandra]:::done
         A4[Feature serving<br/>measured on one laptop]:::done
         A5[Event fact store]:::done
+        CAT[Spec catalog<br/>list and describe,<br/>read-only]:::done
     end
     subgraph Wip["In progress"]
         direction TB
@@ -703,7 +704,6 @@ flowchart LR
     end
     subgraph Plan["Planned"]
         direction TB
-        C1[Catalog and discovery]:::plan
         C2[Embeddings]:::plan
         C3[ML workflow<br/>promotion and rollback]:::plan
     end
@@ -714,7 +714,7 @@ flowchart LR
     classDef plan fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Planned and **not implemented**: a list default for the fallback, a notification channel for the alert rules, a soak of the whole stack, a catalog, embeddings, and promotion and rollback for the ML workflow. Scope and order: [STATUS.md](STATUS.md) and
+Planned and **not implemented**: a list default for the fallback, a notification channel for the alert rules, a soak of the whole stack, embeddings, and promotion and rollback for the ML workflow. Scope and order: [STATUS.md](STATUS.md) and
 [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md).
 
 ---

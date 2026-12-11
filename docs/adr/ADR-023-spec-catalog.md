@@ -1,6 +1,6 @@
 # ADR-023: A read-only catalog over the specs
 
-Status: Proposed (2026-12-11)
+Status: Accepted (2026-12-11)
 
 ## Context
 

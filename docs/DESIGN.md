@@ -329,7 +329,7 @@ The full list is in [STATUS.md](../STATUS.md). The ones that shape the design:
   local Cassandra is one node, so replication is not shown.
 - The Feast-based batch path still exists next to the spec path and is not yet defined as specs ([ADR-021](adr/ADR-021-feast-batch-path-as-baseline.md)).
 - Composite entity keys run on the generic Flink job, the record contract and the Redis store (opt-in `composite_keys=True`). Cassandra and the `published_as_of` mode still reject them. The design is in [ADR-022](adr/ADR-022-composite-entity-keys.md).
-- The specs have no catalog. [ADR-023](adr/ADR-023-spec-catalog.md) proposes a read-only one over the feature specs and the label specs. It cannot tell which labels or datasets use a feature, because no spec names another.
+- The catalog (`featureforge catalog`, [ADR-023](adr/ADR-023-spec-catalog.md)) is read-only and derived from the specs. It cannot tell which labels or datasets use a feature, because no spec names another, and it shows no live freshness per spec.
 
 <div align="right"><a href="#top">Back to top</a></div>
 
