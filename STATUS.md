@@ -8,7 +8,7 @@
 
 <div align="center">
 
-**Last updated: 2026-12-10** &nbsp;·&nbsp; [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
+**Last updated: 2026-12-11** &nbsp;·&nbsp; [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
 
 [At a glance](#at-a-glance) · [Delivered](#delivered) · [In progress](#in-progress) · [Next](#next) · [Known gaps](#known-gaps) · [Out of scope](#deliberately-out-of-scope) · [Reading the evidence](#how-to-read-the-evidence)
 
@@ -28,7 +28,7 @@ status. Claims in the README link to the test or document that proves them.
 
 <br>
 
-[README](README.md) · [Architecture](ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Platform blueprint](docs/PLATFORM_BLUEPRINT.md) · [Streaming provenance](docs/streaming-migration.md) · [ADR-008](docs/adr/ADR-008-feature-spec-design.md) · [ADR-009](docs/adr/ADR-009-spec-driven-online-stores.md) · [ADR-010](docs/adr/ADR-010-time-and-availability-model.md) · [ADR-011](docs/adr/ADR-011-history-table-layout.md) · [ADR-012](docs/adr/ADR-012-label-specs.md) · [ADR-013](docs/adr/ADR-013-online-store-protocol.md) · [ADR-014](docs/adr/ADR-014-training-datasets.md) · [ADR-015](docs/adr/ADR-015-iceberg-event-fact-store.md) · [ADR-016](docs/adr/ADR-016-feature-serving.md) · [ADR-017](docs/adr/ADR-017-operators-beyond-count.md) · [ADR-018](docs/adr/ADR-018-ml-workflow.md) · [ADR-019](docs/adr/ADR-019-per-partition-watermarks-and-source-parallelism.md) · [ADR-020](docs/adr/ADR-020-iceberg-table-maintenance.md) · [ADR-021](docs/adr/ADR-021-feast-batch-path-as-baseline.md) · [ADR-022](docs/adr/ADR-022-composite-entity-keys.md)
+[README](README.md) · [Architecture](ARCHITECTURE.md) · [Design](docs/DESIGN.md) · [Platform blueprint](docs/PLATFORM_BLUEPRINT.md) · [Streaming provenance](docs/streaming-migration.md) · [ADR-008](docs/adr/ADR-008-feature-spec-design.md) · [ADR-009](docs/adr/ADR-009-spec-driven-online-stores.md) · [ADR-010](docs/adr/ADR-010-time-and-availability-model.md) · [ADR-011](docs/adr/ADR-011-history-table-layout.md) · [ADR-012](docs/adr/ADR-012-label-specs.md) · [ADR-013](docs/adr/ADR-013-online-store-protocol.md) · [ADR-014](docs/adr/ADR-014-training-datasets.md) · [ADR-015](docs/adr/ADR-015-iceberg-event-fact-store.md) · [ADR-016](docs/adr/ADR-016-feature-serving.md) · [ADR-017](docs/adr/ADR-017-operators-beyond-count.md) · [ADR-018](docs/adr/ADR-018-ml-workflow.md) · [ADR-019](docs/adr/ADR-019-per-partition-watermarks-and-source-parallelism.md) · [ADR-020](docs/adr/ADR-020-iceberg-table-maintenance.md) · [ADR-021](docs/adr/ADR-021-feast-batch-path-as-baseline.md) · [ADR-022](docs/adr/ADR-022-composite-entity-keys.md) · [ADR-023](docs/adr/ADR-023-spec-catalog.md)
 
 </details>
 
