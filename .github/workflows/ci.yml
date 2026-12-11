@@ -604,6 +604,13 @@ jobs:
           prom/prometheus:v3.16.0
           test rules /etc/prometheus/alerts_test.yml
 
+      - name: Check the Alertmanager configuration
+        run: >-
+          docker run --rm --entrypoint amtool
+          -v "$PWD/docker/alertmanager:/etc/alertmanager:ro"
+          prom/alertmanager:v0.35.1
+          check-config /etc/alertmanager/alertmanager.yml
+
   bench-smoke:
     name: Benchmark smoke (Redis)
     runs-on: ubuntu-latest

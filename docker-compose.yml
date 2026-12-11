@@ -206,6 +206,48 @@ services:
       - ./docker/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
 
+  # Routes the alerts of Prometheus to the alert sink.
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+    depends_on:
+      - alert-sink
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - --quiet
+        - --spider
+        - http://localhost:9093/-/healthy
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./docker/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+
+  # Receives the notifications of the Alertmanager and keeps the last 200 in memory.
+  alert-sink:
+    image: python:3.13-slim
+    command: ["python", "/app/alert_sink.py"]
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:9095/healthz')"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 5s
+    ports:
+      - "127.0.0.1:9095:9095"
+    volumes:
+      - ./docker/alert-sink/alert_sink.py:/app/alert_sink.py:ro
+
   grafana:
     image: grafana/grafana:13.3.1
     environment:
