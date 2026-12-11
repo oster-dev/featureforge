@@ -207,8 +207,10 @@ Five entities and two features per request, 1,000,000 users, three runs of 30 s 
 are a target for these runs and not an SLO.
 
 At saturation the limit is the service process (about 0.92 cores with Redis, 0.97 to 0.98 cores with
-Cassandra), not the database. Why Cassandra needs more than twice the CPU per request at saturation (0.46 against 0.19 ms) is not
-profiled: it could be the partition reads, the driver or the conversion of rows.
+Cassandra), not the database. Why Cassandra needs more than twice the CPU per request at saturation (0.46 against 0.19 ms) is
+explained by a [profile](benchmarks.md): about 70 percent of the CPU of the Cassandra service
+runs in the threads of the pool, and the reader and the driver take the largest blocks. The
+conversion of rows costs about the same as with Redis.
 
 **One measured design change.** The Redis reader first ran in the thread pool, like the Cassandra
 reader. Reading Redis with `redis.asyncio` on the event loop raised the saturation of one process by

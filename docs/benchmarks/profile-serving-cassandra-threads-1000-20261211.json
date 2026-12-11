@@ -1,0 +1,64 @@
+{
+  "generated_at": "2026-12-11T10:42:19.789006+00:00",
+  "setup": {
+    "backend": "cassandra",
+    "rate": 1000,
+    "duration_s": 30.0,
+    "warmup_s": 10.0,
+    "entities": 1000000,
+    "profiler": "none, threads only",
+    "note": "The profiler costs CPU. Latency and rate of this run are not benchmark results."
+  },
+  "server_cpu_cores": 0.6694265479329812,
+  "threads": {
+    "threads": 30,
+    "busiest_cores": 0.19764802863153125,
+    "others_cores": 0.47177851930144993,
+    "system_share": 0.12933602218830692
+  },
+  "top_functions": [],
+  "run": {
+    "target_rps": 1000,
+    "scheduled": 30000,
+    "completed": 30000,
+    "achieved_rps": 999.9513232018309,
+    "errors": 0,
+    "error_rate": 0.0,
+    "entries_total": 300000,
+    "entries_not_ok": 0,
+    "entry_statuses": {
+      "ok": 300000
+    },
+    "entry_error_types": {},
+    "latency_ms": {
+      "p50": 2.685979357920587,
+      "p90": 4.027933534234762,
+      "p95": 4.604606085922569,
+      "p99": 8.27368959551674,
+      "p99.9": 19.016353521961793,
+      "max": 26.271125068888068
+    },
+    "service_ms": {
+      "p50": 2.4967705830931664,
+      "p90": 3.7979788146913056,
+      "p95": 4.342458210885524,
+      "p99": 7.839806282427153,
+      "p99.9": 18.74922471120992,
+      "max": 26.04233310557902
+    },
+    "max_in_flight": 7,
+    "reconnects": 0,
+    "duration_s": 30.0,
+    "server_cpu_cores": 0.6694265479329812,
+    "client_cpu_cores": 0.13884401296628915,
+    "workers": 4,
+    "connections_per_worker": 25,
+    "threads": {
+      "threads": 30,
+      "busiest_cores": 0.19764802863153125,
+      "others_cores": 0.47177851930144993,
+      "system_share": 0.12933602218830692
+    },
+    "repeat": 1
+  }
+}

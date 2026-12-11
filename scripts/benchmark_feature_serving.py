@@ -494,11 +494,10 @@ def start_server(
     port: int,
     budget_ms: float,
     extra_arguments: list[str] | None = None,
+    launcher: list[str] | None = None,
 ) -> subprocess.Popen[bytes]:
     command = [
-        sys.executable,
-        "-m",
-        "featureforge.service_api",
+        *(launcher or [sys.executable, "-m", "featureforge.service_api"]),
         "--redis-url",
         redis_url,
         "--port",
