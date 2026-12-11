@@ -693,7 +693,7 @@ flowchart LR
         A3[Online stores<br/>Redis and Cassandra]:::done
         A4[Feature serving<br/>measured on one laptop]:::done
         A5[Event fact store]:::done
-        CAT[Spec catalog<br/>list and describe,<br/>read-only]:::done
+        A6[Spec catalog<br/>list and describe,<br/>read-only]:::done
     end
     subgraph Wip["In progress"]
         direction TB
