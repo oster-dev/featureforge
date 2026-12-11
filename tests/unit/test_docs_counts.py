@@ -11,6 +11,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 ALERTS = ROOT / "docker" / "prometheus" / "alerts.yml"
 DRILLS = ROOT / "docs" / "drills"
+RUNBOOKS = ROOT / "docs" / "runbooks"
 DOCUMENTS = [
     "README.md",
     "STATUS.md",
@@ -40,6 +41,7 @@ DRILL_PATTERNS = [
     r"Recovery drills<br/>(\w+) reports",
     r"\b(\w+) reports, one laptop",
 ]
+RUNBOOK_PATTERNS = [r"\b(\w+) runbooks \("]
 
 
 def number(token: str) -> int | None:
@@ -68,6 +70,10 @@ def drill_count() -> int:
     return len([path for path in DRILLS.glob("*.md") if path.name != "README.md"])
 
 
+def runbook_count() -> int:
+    return len([path for path in RUNBOOKS.glob("*.md") if path.name != "README.md"])
+
+
 @pytest.mark.parametrize("name", DOCUMENTS)
 def test_alert_rule_counts_match_alerts_yml(name):
     expected = rule_count()
@@ -86,7 +92,19 @@ def test_drill_counts_match_the_reports(name):
     assert not wrong, f"{name}: docs/drills has {expected} reports, the text says {wrong}"
 
 
+@pytest.mark.parametrize("name", DOCUMENTS)
+def test_runbook_counts_match_the_files(name):
+    expected = runbook_count()
+    wrong = [
+        (line, token)
+        for line, token, value in mentions(name, RUNBOOK_PATTERNS)
+        if value != expected
+    ]
+    assert not wrong, f"{name}: docs/runbooks has {expected} runbooks, the text says {wrong}"
+
+
 def test_the_patterns_still_find_mentions():
     rules = sum(len(mentions(name, RULE_PATTERNS)) for name in DOCUMENTS)
     drills = sum(len(mentions(name, DRILL_PATTERNS)) for name in DOCUMENTS)
-    assert rules >= 8 and drills >= 4, (rules, drills)
+    runbooks = sum(len(mentions(name, RUNBOOK_PATTERNS)) for name in DOCUMENTS)
+    assert rules >= 8 and drills >= 4 and runbooks >= 1, (rules, drills, runbooks)
