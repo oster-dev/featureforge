@@ -784,6 +784,7 @@ Planned and **not implemented**: a list default for the fallback, a notification
 | [020](docs/adr/ADR-020-iceberg-table-maintenance.md) | Maintenance of the Iceberg event and history tables |
 | [021](docs/adr/ADR-021-feast-batch-path-as-baseline.md) | The Feast batch path stays as a labelled baseline |
 | [022](docs/adr/ADR-022-composite-entity-keys.md) | Composite entity keys on the streaming path |
+| [023](docs/adr/ADR-023-spec-catalog.md) | A read-only catalog over the specs |
 
 ## Principles
 
