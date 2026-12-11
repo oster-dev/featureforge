@@ -626,6 +626,7 @@ Pick a path by the time you have:
 | [notebooks/featureforge-tour.ipynb](notebooks/featureforge-tour.ipynb) | A tour from a spec to a measured service, runs without Docker |
 | [docs/benchmarks.md](docs/benchmarks.md) | Serving benchmarks: method, numbers and limits |
 | [docs/benchmarks-streaming.md](docs/benchmarks-streaming.md) | Streaming job benchmarks: method, numbers and limits |
+| [docs/benchmarks-history-join.md](docs/benchmarks-history-join.md) | Spark history join and backfill at scale: method, numbers and limits |
 | [docs/observability.md](docs/observability.md) | Prometheus and Grafana for the serving and the streaming path, the fourteen alert rules |
 | [docs/drills/](docs/drills/README.md) | Seven recovery drills: setup, numbers, what each shows and what it does not |
 | [docs/runbooks/](docs/runbooks/) | Batch path: stale features, failed backfill, failed materialization. Feature service: down, backend errors, stale entries, slow lookups, slow store, spec rollback. Streaming path: Flink target down, broker unreachable, command stalled, process stopped, records rejected, event identity conflict |
