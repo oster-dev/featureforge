@@ -849,3 +849,73 @@ Limits
 - The windows are mapped to the rates by the time since the first read. The change from 3,000 to
   5,000 req/s lies between 75 and 80 s.
 - One machine, one process, Redis in Docker Desktop.
+
+## Profile of the service per thread and per function (ADR-016)
+
+Question: where does one service process spend its CPU, and why does Cassandra need more than
+twice the CPU per request of Redis at saturation (0.46 against 0.19 ms, see above)?
+
+Method. `scripts/profile_feature_serving.py` runs the load of the benchmark at one fixed rate
+against one service process, on one macOS laptop with Redis and Cassandra in Docker, 1,000,000
+users, two features of five users per request. Two kinds of run:
+
+- `--threads-only` reads the CPU time of every thread of the service (psutil) during the
+  measured run. No profiler runs, so the numbers are not distorted.
+- Without the flag, the service runs under yappi (CPU clock, all threads, C functions not listed)
+  and the report lists the functions with the most own time. The profile starts after the
+  warm-up.
+
+Raw data: `docs/benchmarks/profile-serving-redis-threads-20261211.json`,
+`profile-serving-cassandra-threads-1000-20261211.json`,
+`profile-serving-cassandra-threads-3000-20261211.json`,
+`profile-serving-redis-functions-20261211.json` and
+`profile-serving-cassandra-functions-20261211.json`.
+
+### CPU per thread, no profiler
+
+| Backend | Target req/s | Achieved req/s | Server CPU, cores | Threads | Busiest thread | Other threads | System time | CPU per request |
+|---|---|---|---|---|---|---|---|---|
+| Redis | 3,000 | 2,999 | 0.67 | 6 | 0.67 | 0.00 | 8 % | 0.22 ms |
+| Cassandra | 1,000 | 1,000 | 0.67 | 30 | 0.20 | 0.47 | 13 % | 0.67 ms |
+| Cassandra | 3,000 | 1,972 | 0.98 | 49 | 0.27 | 0.71 | 9 % | 0.50 ms |
+
+The Cassandra run at 3,000 req/s is past saturation (p50 of 7.8 s), so its CPU per request is a
+value at saturation. Each row is one run of 30 s.
+
+With Redis, all CPU time is on one thread, the event loop. With Cassandra, about 70 percent of the
+CPU time runs in the threads of the pool, at 1,000 req/s and at saturation alike. The split does
+not depend on the load.
+
+### CPU per function, yappi
+
+Share of the own CPU time of all functions. Redis: 300 req/s for 30 s, 9,000 requests. Cassandra:
+100 req/s for 20 s, 2,000 requests.
+
+| Redis | Share | Cassandra | Share |
+|---|---|---|---|
+| `RecordDecoder.parse` | 7.3 % | `CassandraServingReader.fetch` | 8.3 % |
+| `encode_entity_value` | 4.5 % | `LibevConnection.handle_read` (driver) | 6.3 % |
+| `parse_time` | 3.7 % | `RecordDecoder.parse` | 5.1 % |
+| `Connection.pack_command` (redis-py) | 2.9 % | `encode_entity_value` | 3.1 % |
+| `_build_entry` | 2.9 % | `marshal` lambdas (driver) | 2.8 % |
+| `JSONDecoder.decode` | 2.9 % | `parse_time` | 2.5 % |
+
+Reading. With Redis the work per entry in Python code leads: decoding the stored record, parsing
+its time and building the entry. Json takes about 8 percent in all. FastAPI, Starlette and uvicorn
+are each below 1.5 percent. With Cassandra, the reader and the driver (reading the reply, decoding
+the values, framing, the locks of the driver) take about 23 percent. The decoding that Redis
+needs too (record, entity value, time and json) takes about 14 percent. The extra CPU of Cassandra
+therefore sits in the thread pool and the driver, and not in the conversion of rows into entries.
+The partition reads themselves run in the Cassandra container and do not appear in the CPU of
+the service.
+
+Limits.
+
+- yappi costs CPU: 2.5 ms per request with Redis (0.22 ms without) and 4.3 ms with Cassandra
+  (0.5 to 0.7 ms without). Functions with many calls look larger than they are. The order of the
+  large blocks holds, the single percentages do not.
+- C functions are not listed, so the time of a C call is part of its caller. The driver's C calls
+  are part of `fetch`.
+- One run per row, one machine. The CPU of the Cassandra container was not measured.
+- Reading the CPU of single threads needs a permission that macOS may refuse. The script then
+  reports no thread data and keeps the function profile.

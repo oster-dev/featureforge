@@ -1,0 +1,215 @@
+{
+  "generated_at": "2026-12-11T10:41:32.497444+00:00",
+  "setup": {
+    "backend": "cassandra",
+    "rate": 100,
+    "duration_s": 20.0,
+    "warmup_s": 5.0,
+    "entities": 1000000,
+    "profiler": "yappi, CPU clock, all threads, builtins False",
+    "note": "The profiler costs CPU. Latency and rate of this run are not benchmark results."
+  },
+  "server_cpu_cores": 0.4286092808258315,
+  "threads": {
+    "threads": 13,
+    "busiest_cores": 0.13508320174562574,
+    "others_cores": 0.2935260790802057,
+    "system_share": 0.5276498092050933
+  },
+  "top_functions": [
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/src/featureforge/cassandra_serving_reader.py:CassandraServingReader.fetch",
+      "calls": 2000,
+      "own_s": 0.5331,
+      "own_share": 0.0828
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/.venv/lib/python3.13/site-packages/cassandra/io/libevreactor.py:LibevConnection.handle_read",
+      "calls": 1353,
+      "own_s": 0.4051,
+      "own_share": 0.063
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/src/featureforge/streaming/contracts/feature_record.py:RecordDecoder.parse",
+      "calls": 20000,
+      "own_s": 0.3282,
+      "own_share": 0.051
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/src/featureforge/spec/entity_key.py:encode_entity_value",
+      "calls": 40000,
+      "own_s": 0.2027,
+      "own_share": 0.0315
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/.venv/lib/python3.13/site-packages/cassandra/marshal.py:<lambda>",
+      "calls": 114899,
+      "own_s": 0.1811,
+      "own_share": 0.0281
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/src/featureforge/streaming/contracts/feature_record.py:parse_time",
+      "calls": 40000,
+      "own_s": 0.1602,
+      "own_share": 0.0249
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/src/featureforge/feature_service.py:_build_entry",
+      "calls": 20000,
+      "own_s": 0.1492,
+      "own_share": 0.0232
+    },
+    {
+      "function": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/json/decoder.py:JSONDecoder.decode",
+      "calls": 22000,
+      "own_s": 0.1294,
+      "own_share": 0.0201
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/src/featureforge/feature_service.py:_entity_value",
+      "calls": 20000,
+      "own_s": 0.122,
+      "own_share": 0.019
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/src/featureforge/spec/compiled_expression.py:run_arithmetic",
+      "calls": 30000,
+      "own_s": 0.0955,
+      "own_share": 0.0148
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/src/featureforge/spec/model.py:FeatureSpec.keys",
+      "calls": 60000,
+      "own_s": 0.0955,
+      "own_share": 0.0148
+    },
+    {
+      "function": "<string>:<lambda>",
+      "calls": 50445,
+      "own_s": 0.084,
+      "own_share": 0.0131
+    },
+    {
+      "function": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/json/__init__.py:loads",
+      "calls": 22000,
+      "own_s": 0.0794,
+      "own_share": 0.0123
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/.venv/lib/python3.13/site-packages/fastapi/routing.py:app",
+      "calls": 2004,
+      "own_s": 0.0682,
+      "own_share": 0.0106
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/.venv/lib/python3.13/site-packages/cassandra/segment.py:SegmentCodec.encode_header",
+      "calls": 10000,
+      "own_s": 0.068,
+      "own_share": 0.0106
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/.venv/lib/python3.13/site-packages/cassandra/segment.py:SegmentCodec._encode_segment",
+      "calls": 10000,
+      "own_s": 0.0672,
+      "own_share": 0.0104
+    },
+    {
+      "function": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/threading.py:Condition.__enter__",
+      "calls": 36020,
+      "own_s": 0.062,
+      "own_share": 0.0096
+    },
+    {
+      "function": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/threading.py:Condition.__exit__",
+      "calls": 36026,
+      "own_s": 0.0598,
+      "own_share": 0.0093
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/src/featureforge/feature_service.py:_result",
+      "calls": 2000,
+      "own_s": 0.0586,
+      "own_share": 0.0091
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/src/featureforge/streaming/store_common.py:decode_read",
+      "calls": 20000,
+      "own_s": 0.0584,
+      "own_share": 0.0091
+    },
+    {
+      "function": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/threading.py:Condition.notify",
+      "calls": 26024,
+      "own_s": 0.0546,
+      "own_share": 0.0085
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/src/featureforge/feature_service.py:FeatureEntry.to_dict",
+      "calls": 20000,
+      "own_s": 0.0542,
+      "own_share": 0.0084
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/.venv/lib/python3.13/site-packages/starlette/routing.py:Route.matches",
+      "calls": 16028,
+      "own_s": 0.0519,
+      "own_share": 0.0081
+    },
+    {
+      "function": "/Users/nicoostermann/projekte/Projekte/featureforge/.venv/lib/python3.13/site-packages/uvicorn/protocols/http/httptools_impl.py:RequestResponseCycle.send",
+      "calls": 4008,
+      "own_s": 0.0512,
+      "own_share": 0.008
+    },
+    {
+      "function": "/Library/Frameworks/Python.framework/Versions/3.13/lib/python3.13/threading.py:Condition._is_owned",
+      "calls": 30482,
+      "own_s": 0.0511,
+      "own_share": 0.0079
+    }
+  ],
+  "run": {
+    "target_rps": 100,
+    "scheduled": 2000,
+    "completed": 2000,
+    "achieved_rps": 100.10994679019431,
+    "errors": 0,
+    "error_rate": 0.0,
+    "entries_total": 20000,
+    "entries_not_ok": 0,
+    "entry_statuses": {
+      "ok": 20000
+    },
+    "entry_error_types": {},
+    "latency_ms": {
+      "p50": 16.855958616361022,
+      "p90": 19.218483427539468,
+      "p95": 19.8309600003995,
+      "p99": 21.721654881257564,
+      "p99.9": 45.95496371667833,
+      "max": 47.47804207727313
+    },
+    "service_ms": {
+      "p50": 16.00462559144944,
+      "p90": 18.19403786212206,
+      "p95": 18.776943732518703,
+      "p99": 21.172029674053192,
+      "p99.9": 45.55243449774574,
+      "max": 47.18104191124439
+    },
+    "max_in_flight": 2,
+    "reconnects": 0,
+    "duration_s": 20.0,
+    "server_cpu_cores": 0.4286092808258315,
+    "client_cpu_cores": 0.0370215923646595,
+    "workers": 4,
+    "connections_per_worker": 3,
+    "threads": {
+      "threads": 13,
+      "busiest_cores": 0.13508320174562574,
+      "others_cores": 0.2935260790802057,
+      "system_share": 0.5276498092050933
+    },
+    "repeat": 1
+  }
+}
