@@ -163,6 +163,22 @@ def build_parser() -> argparse.ArgumentParser:
         help=("Spec files to validate. Defaults to every YAML file in feature_repo/specs."),
     )
 
+    catalog_parser = subparsers.add_parser(
+        "catalog",
+        help="List the feature specs and label specs and show what a spec reads and writes.",
+    )
+    catalog_commands = catalog_parser.add_subparsers(dest="catalog_command", required=True)
+    for catalog_name, catalog_help in (
+        ("list", "List every spec."),
+        ("describe", "Show one spec with the lineage that the specs state."),
+    ):
+        catalog_command = catalog_commands.add_parser(catalog_name, help=catalog_help)
+        if catalog_name == "describe":
+            catalog_command.add_argument("name", help="Name of the spec.")
+        catalog_command.add_argument("--format", choices=["table", "json"], default="table")
+        catalog_command.add_argument("--specs-dir", type=Path, default=Path("feature_repo/specs"))
+        catalog_command.add_argument("--labels-dir", type=Path, default=Path("feature_repo/labels"))
+
     validate_label_spec_parser = subparsers.add_parser(
         "validate-label-spec",
         help="Validate label spec YAML files against the label model and event contract.",
@@ -628,6 +644,60 @@ def run_validate_label_spec_command(paths: list[Path]) -> int:
     return validate_labels([str(label_path) for label_path in label_paths])
 
 
+def run_catalog_command(args: argparse.Namespace) -> int:
+    """List or describe specs. Exit codes: 0 ok, 1 invalid spec file, 2 usage or nothing found."""
+    import json
+    import sys
+    from dataclasses import asdict
+
+    from featureforge.catalog import build_catalog, describe_entry
+
+    entries, errors = build_catalog(
+        sorted(args.specs_dir.glob("*.yaml")), sorted(args.labels_dir.glob("*.yaml"))
+    )
+    for error in errors:
+        print(f"error: {error}", file=sys.stderr)
+    if errors:
+        return 1
+    if not entries:
+        print(f"error: no specs in {args.specs_dir} or {args.labels_dir}", file=sys.stderr)
+        return 2
+    if args.catalog_command == "describe":
+        entry = next((entry for entry in entries if entry.name == args.name), None)
+        if entry is None:
+            print(f"error: no spec named {args.name!r}", file=sys.stderr)
+            return 2
+        described = describe_entry(entry, entries)
+        if args.format == "json":
+            print(json.dumps(described, indent=2))
+        else:
+            for key, value in described.items():
+                print(f"{key}: {value}")
+        return 0
+    if args.format == "json":
+        print(json.dumps([asdict(entry) for entry in entries], indent=2))
+        return 0
+    from rich.table import Table
+
+    table = Table(
+        "kind", "name", "version", "owner", "entity", "source", "online", "offline", "slo / horizon"
+    )
+    for entry in entries:
+        table.add_row(
+            entry.kind,
+            entry.name,
+            str(entry.version),
+            entry.owner,
+            ",".join(entry.entity),
+            entry.source,
+            entry.online_store or "-",
+            entry.offline_table or "-",
+            entry.freshness_slo or entry.horizon or "-",
+        )
+    Console().print(table)
+    return 0
+
+
 def _parse_pairs(items: list[str], flag: str) -> dict[str, str]:
     pairs: dict[str, str] = {}
     for item in items:
@@ -1089,6 +1159,8 @@ def main() -> None:
         raise SystemExit(run_validate_spec_command(args.paths))
     elif args.command == "validate-label-spec":
         raise SystemExit(run_validate_label_spec_command(args.paths))
+    elif args.command == "catalog":
+        raise SystemExit(run_catalog_command(args))
     elif args.command == "test-spec":
         raise SystemExit(
             run_test_spec_command(
