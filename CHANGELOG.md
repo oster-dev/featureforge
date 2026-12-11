@@ -12,6 +12,11 @@ All notable changes, by topic. The delivery status and every known limit are in
   `--parallelism` takes effect, and a throughput benchmark at parallelism 1, 2 and 4
   (ADR-019).
 - A publish latency benchmark per Flink parallelism (`scripts/benchmark_publish_latency.py`, [benchmarks](docs/benchmarks-streaming.md)) at 10, 40 and 50 events/s on one laptop: parallelism 1 and 2 fall behind at 50 events/s, parallelism 4 keeps up, and its latency varies by about 2.5 s between runs with the cause open.
+- Composite entity keys on the streaming path: encoding and decoding of several entity values,
+  the record contract, the Flink plan and job, the Redis store, the materializer and serving,
+  with a test that compares the Flink output of such a spec with the Spark backfill (ADR-022).
+- The Feast batch path stays as a labelled baseline for the comparison. Publishing a backfill
+  through the store protocol and bootstrapping a new feature move to v1.1 (ADR-021).
 - Time model, publication history and published-as-of retrieval (ADR-010, ADR-011).
 - Label specs and training datasets in two modes, with an Arrow batch loader (ADR-012, ADR-014).
 - An Iceberg event fact store with an idempotent writer (ADR-015).
@@ -43,6 +48,8 @@ All notable changes, by topic. The delivery status and every known limit are in
 - The `OnlineStore` protocol with Redis and Cassandra behind one contract suite (ADR-013).
 - A feature serving service with a status per entry, metrics, a dashboard and a benchmark tool
   (ADR-016).
+- A CPU profile of the feature service per thread and per function
+  (`scripts/profile_feature_serving.py`, ADR-016).
 - A quickstart, a dev container and a tour notebook.
 - An ML workflow: a time split without a label leak, a Metaflow flow, MLflow tracking and a
   registry gate, and a staging stack with S3-compatible storage and PostgreSQL (ADR-018).
@@ -67,6 +74,8 @@ All notable changes, by topic. The delivery status and every known limit are in
 - CI starts the integration jobs without waiting for the baseline job, runs the Flink job in three
   shards, restarts the TaskManager only before modules that use Flink, and retries the Flink image
   downloads with a longer delay (#213).
+- A read-only catalog over the feature specs and the label specs (`featureforge catalog`,
+  ADR-023).
 
 ## 0.1.0
 
