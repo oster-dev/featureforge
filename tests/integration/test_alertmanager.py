@@ -11,7 +11,7 @@ import json
 import time
 import urllib.request
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -53,7 +53,7 @@ def test_prometheus_lists_the_alertmanager_as_active():
 
 def test_alertmanager_delivers_a_firing_alert_to_the_sink():
     name = f"IntegrationTest{uuid.uuid4().hex[:8]}"
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     alert = {
         "labels": {"alertname": name, "severity": "warning"},
         "annotations": {"summary": "Integration test of the alert pipeline"},
