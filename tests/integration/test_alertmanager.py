@@ -46,7 +46,9 @@ def test_prometheus_lists_the_alertmanager_as_active():
         data = _get(f"{PROMETHEUS}/api/v1/alertmanagers")["data"]["activeAlertmanagers"]
         return [a["url"] for a in data if "alertmanager:9093" in a["url"]]
 
-    _wait(active, 60, "Prometheus has no active Alertmanager. Run: docker compose restart prometheus")
+    _wait(
+        active, 60, "Prometheus has no active Alertmanager. Run: docker compose restart prometheus"
+    )
 
 
 def test_alertmanager_delivers_a_firing_alert_to_the_sink():
