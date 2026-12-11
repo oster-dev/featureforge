@@ -47,7 +47,8 @@ status. Claims in the README link to the test or document that proves them.
 | Feature serving | ![delivered](https://img.shields.io/badge/delivered-2ea043?style=flat-square) | A status per entry, a budget, metrics and measured latency on one laptop. A stopped Redis and a stopped Cassandra under load are drilled. |
 | Operations | ![in progress](https://img.shields.io/badge/in_progress-d29922?style=flat-square) | Metrics, dashboards and alert rules exist for the serving path and the streaming path: fourteen rules, each with a runbook and a `promtool` test. Seven recovery drills have a report ([docs/drills/](docs/drills/README.md)). A 30 h soak of the generic Flink job passed ([report](docs/benchmarks/soak-stream-job.md)); a soak of the whole stack and a notification channel do not exist. |
 | ML workflow | ![in progress](https://img.shields.io/badge/in_progress-d29922?style=flat-square) | A Metaflow flow trains from a dataset, tracks the run with its lineage in MLflow and registers a model that beats the constant predictor, locally and on a staging stack. Simulated events only. Promotion, rollback and AWS are open. |
-| Catalog and embeddings | ![planned](https://img.shields.io/badge/planned-6e7681?style=flat-square) | Not started. See [Next](#next). |
+| Spec catalog | ![delivered](https://img.shields.io/badge/delivered-2ea043?style=flat-square) | A read-only catalog over the feature specs and the label specs: `featureforge catalog list` and `describe` ([ADR-023](docs/adr/ADR-023-spec-catalog.md)). No usage edges and no live freshness per spec. |
+| Embeddings | ![planned](https://img.shields.io/badge/planned-6e7681?style=flat-square) | Not started. See [Next](#next). |
 
 ---
 
@@ -159,7 +160,7 @@ Order follows the [platform blueprint](docs/PLATFORM_BLUEPRINT.md):
 6. **ML workflow:** promotion to a serving alias and a rollback, real data instead of simulated events, an AWS run (design only today).
 
 
-Later: catalog and discovery, embeddings, and a repeatable profiling script (the
+Later: embeddings and a repeatable profiling script (the
 profiles of change 6 used throwaway scripts).
 
 ---
