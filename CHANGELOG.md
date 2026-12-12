@@ -79,6 +79,8 @@ All notable changes, by topic. The delivery status and every known limit are in
   ([observability](docs/observability.md#notification)).
 - A read-only catalog over the feature specs and the label specs (`featureforge catalog`,
   ADR-023).
+- A benchmark of the Spark history join and the Spark backfill up to 50 million rows on one laptop
+  (`scripts/benchmark_history_join.py`, [benchmarks](docs/benchmarks-history-join.md)).
 
 ## 0.1.0
 
