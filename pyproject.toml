@@ -96,7 +96,7 @@ spark = [
 
 streaming = [
   "prometheus-client>=0.26.0,<1.0",
-  "confluent-kafka>=2.6,<3",
+  "confluent-kafka>=2.16.2,<3",
   "redis>=4.2.2,<6",
   "pyiceberg[pyarrow,sql-sqlite,sql-postgres,pyiceberg-core]>=0.12,<0.13",
 ]
