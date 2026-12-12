@@ -2,7 +2,7 @@ name: featureforge-stream
 
 services:
   kafka:
-    image: apache/kafka:3.9.1
+    image: apache/kafka:3.9.2
     ports:
       - "127.0.0.1:9092:9092"
     environment:
