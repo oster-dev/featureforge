@@ -42,7 +42,7 @@ python scripts/smoke_feature_service.py
 | Prometheus v3.16.0 | http://127.0.0.1:9090 | scrapes every 5 s, keeps 7 days |
 | Alertmanager v0.35.1 | http://127.0.0.1:9093 | routes the alerts to the alert sink |
 | Alert sink | http://127.0.0.1:9095/alerts | keeps the last 200 notifications in memory |
-| Grafana 13.3.1 | http://127.0.0.1:3000 | anonymous viewers, admin password from `GRAFANA_ADMIN_PASSWORD` (default `admin`, local only) |
+| Grafana 13.4.0 | http://127.0.0.1:3000 | anonymous viewers, admin password from `GRAFANA_ADMIN_PASSWORD` (default `admin`, local only) |
 
 All ports are bound to 127.0.0.1. The dashboard "FeatureForge feature serving"
 and the Prometheus data source are provisioned from files in `docker/grafana`.

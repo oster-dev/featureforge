@@ -280,7 +280,7 @@ flowchart TB
 | Event fact store | Apache Iceberg table `facts.interaction_events`, idempotent by `event_id` |
 | Offline store | Partitioned Parquet (local); S3 profile documented |
 | Batch path v1: feature definitions and retrieval | Feast |
-| Observability | Prometheus v3.16.0 and Grafana 13.3.1 for the serving path, the streaming commands and Flink, fourteen alert rules with runbooks |
+| Observability | Prometheus v3.16.0 and Grafana 13.4.0 for the serving path, the streaming commands and Flink, fourteen alert rules with runbooks |
 | ML workflow | Metaflow, scikit-learn, MLflow tracking and registry; S3-compatible storage and PostgreSQL in the staging stack |
 | Contracts | Pydantic |
 | Quality | pytest, Ruff, mypy, GitHub Actions with eight jobs |

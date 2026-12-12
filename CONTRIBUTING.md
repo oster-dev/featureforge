@@ -65,9 +65,9 @@ docker compose ps                                # wait until services are healt
 | `jobmanager`, `taskmanager` | Apache Flink 1.20.3, built from `docker/flink` | default | The validation job and the generic feature job |
 | `redis` | Redis 7.4 | default | Online store of the batch path and of the specs |
 | `feature-service` | Built from `docker/service` | default | The feature serving service on port 8080 |
-| `prometheus`, `grafana` | Prometheus 3.16.0, Grafana 13.3.1 | default | Metrics and the dashboard ([docs/observability.md](docs/observability.md)) |
+| `prometheus`, `grafana` | Prometheus 3.16.0, Grafana 13.4.0 | default | Metrics and the dashboard ([docs/observability.md](docs/observability.md)) |
 | `cassandra` | Apache Cassandra 5.0.9 | profile `cassandra` | Second online store |
-| `toxiproxy` | Toxiproxy 2.12.0 | profile `fault` | Slow and broken connections for the fault tests |
+| `toxiproxy` | Toxiproxy 2.13.0 | profile `fault` | Slow and broken connections for the fault tests |
 | `iceberg-catalog` | PostgreSQL 16 | profile `catalog` | Iceberg catalog test with PostgreSQL |
 
 Reviewer walkthrough with expected output: [docs/demo.md](docs/demo.md).
