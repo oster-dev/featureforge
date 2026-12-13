@@ -8,7 +8,7 @@
 
 <div align="center">
 
-**Last updated: 2026-12-11** &nbsp;·&nbsp; [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
+**Last updated: 2026-12-13** &nbsp;·&nbsp; **Version 1.0.0** &nbsp;·&nbsp; [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
 
 [At a glance](#at-a-glance) · [Delivered](#delivered) · [In progress](#in-progress) · [Next](#next) · [Known gaps](#known-gaps) · [Out of scope](#deliberately-out-of-scope) · [Reading the evidence](#how-to-read-the-evidence)
 
@@ -207,6 +207,7 @@ Later: embeddings.
 | **Redis and published-as-of are compared on one entity only** | The parity test covers two bounded runs of one entity with the play-count spec. Several entities and the TTL expiry are not compared. |
 | **A crash between Redis and the history append makes `published_at` later than the real publication** | Training sees such a value later than serving did, never earlier (ADR-010). |
 | **`backfill-spec` from JSONL is not measured at scale** | The Spark join and the Spark backfill ran on synthetic data up to 50 million rows on one laptop, see `docs/benchmarks-history-join.md`. The CLI path of `backfill-spec` builds one Python object per event and is not measured, and neither are the Iceberg scan, skewed keys and a cluster. |
+| **The query plan of the history join was not examined** | The Spark history join took 11.0 s at 50 million versions with 20 versions per entity, 10.2 s with 200 and 14.1 s with 1000, so the time stays almost flat. Why is not established: `explain()` was not read, and an early limit of the ranking per group in Spark 3.5 is a hypothesis that was not checked (`docs/benchmarks-history-join.md`). |
 
 ### Event fact store
 

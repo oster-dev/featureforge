@@ -3,7 +3,7 @@
 All notable changes, by topic. The delivery status and every known limit are in
 [STATUS.md](STATUS.md), and single decisions are in [docs/adr](docs/adr/).
 
-## Unreleased
+## 1.0.0
 
 - Spec-driven streaming: one generic Flink job, a spec-driven store and materializer, and the
   operators count, sum, avg, min, max, ratio, `last_k` and `approx_distinct`

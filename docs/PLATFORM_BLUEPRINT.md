@@ -19,7 +19,7 @@
 > [ARCHITECTURE.md](../ARCHITECTURE.md). Delivery status is in [STATUS.md](../STATUS.md).
 > Nothing marked *planned* here is claimed as complete.
 
-**Baseline.** v0.1.0 is released and the streaming core is delivered. One generic Flink job
+**Baseline.** v1.0.0 is released and the streaming core is delivered. One generic Flink job
 runs the two original streaming features and a third feature that is defined by a YAML spec
 alone. A spec-driven store and materializer serve count, sum, min, max and ratio features on Redis or
 Cassandra behind one protocol (ADR-009, ADR-013). Publication evidence, label specs, training
