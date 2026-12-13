@@ -146,7 +146,7 @@ services:
     build:
       context: .
       dockerfile: docker/service/Dockerfile
-    image: featureforge-service:0.1.0
+    image: featureforge-service:1.0.0
     command:
       - --host
       - 0.0.0.0

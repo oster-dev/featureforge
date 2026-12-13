@@ -590,13 +590,18 @@ All three use the spec-driven store and materializer. The first two keep their t
 
 ## Status
 
-The feature store foundation is released as
-[v0.1.0](https://github.com/oster-dev/featureforge/releases/tag/v0.1.0).
-Delivered since then: spec-driven streaming features, label specs, training datasets in two modes
-(event time and published-as-of), an Iceberg event fact store, Redis and Cassandra behind one store
-contract, a feature serving service with measured latency, metrics, a quickstart and a dev
-container, alert rules with runbooks and seven recovery drills for both paths, and an ML workflow from a
-training dataset to a registered model on a local staging stack. Work in progress, planned work and known limitations are in **[STATUS.md](STATUS.md)**,
+FeatureForge 1.0.0 is a complete local reference implementation of the scope described above. It
+follows [v0.1.0](https://github.com/oster-dev/featureforge/releases/tag/v0.1.0), the feature store
+foundation. Delivered since then: spec-driven streaming features, label specs, training datasets in
+two modes (event time and published-as-of), an Iceberg event fact store, Redis and Cassandra behind
+one store contract, a feature serving service with measured latency, metrics, a quickstart and a dev
+container, alert rules with runbooks and seven recovery drills for both paths, an ML workflow from a
+training dataset to a registered model on a local staging stack, and a Spark history join and
+backfill measured up to 50 million rows.
+
+Known limits at 1.0.0: the scaling of the CLI backfill (`backfill-spec`) is not measured, Cassandra
+and `published_as_of` support one entity key, and the query plan of the history join was not
+examined. Work in progress, planned work and every known limit are in **[STATUS.md](STATUS.md)**,
 the single source for the current state.
 
 ---
