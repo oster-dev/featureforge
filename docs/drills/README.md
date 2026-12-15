@@ -15,6 +15,3 @@ Every report names the setup, the result, what it shows and what it does not sho
 | [cassandra-outage-under-load.md](cassandra-outage-under-load.md) | Cassandra | Feature service under load, before and after the reconnect fix |
 | [materializer-store-outage.md](materializer-store-outage.md) | Redis or Cassandra | Materializer and the alert `StreamCommandStopped` |
 | [spec-upgrade.md](spec-upgrade.md) | Nothing; a second spec version runs beside the first | Feature service restart under constant load, old version leaves through its TTL, and a rollback to version 1 |
-| [alert-channel.md](alert-channel.md) | Nothing; a synthetic alert is posted | Alertmanager delivery to Slack and to the alert sink |
-
-The `alert-channel.md` report checks the delivery of alerts. It is not a recovery drill and is not counted in the seven.
