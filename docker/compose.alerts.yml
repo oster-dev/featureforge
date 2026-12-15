@@ -1,0 +1,7 @@
+# Adds a Slack channel next to the alert sink.
+# docker compose -f docker-compose.yml -f docker/compose.alerts.yml up -d alertmanager alert-sink
+services:
+  alertmanager:
+    volumes:
+      - ./docker/alertmanager/alertmanager.slack.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./docker/alertmanager/secrets/slack_webhook:/etc/alertmanager/slack_webhook:ro

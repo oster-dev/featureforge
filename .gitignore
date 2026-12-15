@@ -36,3 +36,6 @@ feature_repo/data/
 /.metaflow/
 /mlflow/
 /mlruns/
+
+# Local alert channel secret
+docker/alertmanager/secrets/
