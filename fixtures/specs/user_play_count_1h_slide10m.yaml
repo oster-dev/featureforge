@@ -11,4 +11,4 @@ lateness: {watermark_delay: 10m, allowed: 30m}
 dedupe: {key: event_id, ttl: 24h}
 online: {store: redis, ttl: 2h, update_policy: append_only}
 offline: {store: iceberg, table: features.user_play_count_1h_slide10m}
-freshness_slo: 15m
+freshness_slo: 30m

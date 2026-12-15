@@ -32,7 +32,7 @@ lateness: {watermark_delay: 10m, allowed: 30m}
 dedupe: {key: event_id, ttl: 24h}
 online: {store: redis, ttl: 2h, update_policy: componentwise_monotonic}
 offline: {store: iceberg, table: features.play_seconds_extremes_history_test}
-freshness_slo: 5m
+freshness_slo: 15m
 """
 
 COUNTERS = ("play_count", "min_play_seconds", "max_play_seconds")

@@ -705,7 +705,7 @@ demo_user_unknown    missing        -                 -  -
 
 | User | Status | Why |
 |---|---|---|
-| `demo_user_fresh` | `ok` | The value is younger than the freshness SLO of 5 minutes |
+| `demo_user_fresh` | `ok` | The value is younger than the freshness SLO of 15 minutes |
 | `demo_user_old` | `stale` | The value is older than the SLO. It is still returned, marked as stale |
 | `demo_user_unknown` | `missing` | Nothing was written. The entry has no value, not a zero |
 

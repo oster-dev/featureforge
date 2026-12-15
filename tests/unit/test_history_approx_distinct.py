@@ -34,7 +34,7 @@ lateness: {watermark_delay: 10m, allowed: 30m}
 dedupe: {key: event_id, ttl: 24h}
 online: {store: redis, ttl: 2h, update_policy: window_replace}
 offline: {store: iceberg, table: features.distinct_replace_history_test}
-freshness_slo: 5m
+freshness_slo: 15m
 """
 PUBLISHED = datetime(2026, 1, 1, 11, 0, 5, tzinfo=UTC)
 
