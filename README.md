@@ -514,7 +514,7 @@ the setup, the numbers and what it does not show.
 
 </details>
 
-Not yet built: a notification channel beyond the local webhook sink, metrics of the stores and a soak of the whole stack. A 30 h soak of the generic Flink job
+Not yet built: metrics of the stores and a soak of the whole stack. An optional Slack channel is delivered ([drill](docs/drills/alert-channel.md)). A 30 h soak of the generic Flink job
 passed ([report](docs/benchmarks/soak-stream-job.md)). See [STATUS.md](STATUS.md).
 
 ### Continuous integration
