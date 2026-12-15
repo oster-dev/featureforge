@@ -3,6 +3,10 @@
 All notable changes, by topic. The delivery status and every known limit are in
 [STATUS.md](STATUS.md), and single decisions are in [docs/adr](docs/adr/).
 
+## Unreleased
+
+- The spec validator rejects a `freshness_slo` that is not greater than `lateness.watermark_delay + window.slide`. A window is emitted after the watermark passes its end, so with a SLO of 5 minutes and a watermark delay of 10 minutes the service could never return `ok` for a streaming feature. A 25-minute run of the whole stack returned 269 `ok` and 44,270 `stale` answers. The three shipped specs use 15 minutes now.
+
 ## 1.0.0
 
 - Spec-driven streaming: one generic Flink job, a spec-driven store and materializer, and the

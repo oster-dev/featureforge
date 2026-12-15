@@ -105,7 +105,7 @@ make quickstart
 
 `make quickstart` starts Redis and the feature serving service, writes two demo values for
 `user_play_count_1h` through the spec store and asks the service about three users: one with a
-fresh value (`ok`), one whose value is older than the freshness SLO of 5 minutes (`stale`) and one
+fresh value (`ok`), one whose value is older than the freshness SLO of 15 minutes (`stale`) and one
 that was never written (`missing`). `make quickstart-failure` then stops Redis and asks again:
 every entry comes back as `backend_error` and never as a zero. The first run builds the service
 image, which took 24 s of the 46 s that the whole command took on an Apple M4 Pro with a warm pip
@@ -310,7 +310,7 @@ lateness: {watermark_delay: 10m, allowed: 30m}
 dedupe: {key: event_id, ttl: 24h}
 online: {store: redis, ttl: 2h, update_policy: append_only}
 offline: {store: iceberg, table: features.user_play_count_1h}
-freshness_slo: 5m
+freshness_slo: 15m
 ```
 
 Try it on an event file without Docker:

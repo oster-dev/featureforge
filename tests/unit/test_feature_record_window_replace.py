@@ -24,7 +24,7 @@ lateness: {watermark_delay: 10m, allowed: 30m}
 dedupe: {key: event_id, ttl: 24h}
 online: {store: redis, ttl: 2h, update_policy: %s}
 offline: {store: iceberg, table: features.play_seconds_replace_record_test}
-freshness_slo: 5m
+freshness_slo: 15m
 """
 LAST_K = """\
   - {name: play_count, op: count, filter: "event_type == 'play'"}

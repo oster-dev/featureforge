@@ -229,6 +229,13 @@ class FeatureSpec(_Strict):
             )
         if self.online.ttl < self.window.size:
             raise ValueError("online.ttl must be >= window.size")
+        floor = self.lateness.watermark_delay + self.window.slide
+        if self.freshness_slo <= floor:
+            raise ValueError(
+                f"freshness_slo ({self.freshness_slo}) must be > lateness.watermark_delay "
+                f"+ window.slide ({floor}): a window is emitted after the watermark passes "
+                "its end, so the newest record is at least that old"
+            )
 
         fallback = self.online.fallback
         if fallback.policy is FallbackPolicy.DEFAULT_VALUE:

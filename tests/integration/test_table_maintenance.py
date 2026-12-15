@@ -429,7 +429,7 @@ lateness: {watermark_delay: 10m, allowed: 30m}
 dedupe: {key: event_id, ttl: 24h}
 online: {store: redis, ttl: 2h, update_policy: window_replace}
 offline: {store: iceberg, table: features.play_seconds_maintenance_test}
-freshness_slo: 5m
+freshness_slo: 15m
 """
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 
