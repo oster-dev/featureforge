@@ -6,6 +6,7 @@ All notable changes, by topic. The delivery status and every known limit are in
 ## Unreleased
 
 - The spec validator rejects a `freshness_slo` that is not greater than `lateness.watermark_delay + window.slide`. A window is emitted after the watermark passes its end, so with a SLO of 5 minutes and a watermark delay of 10 minutes the service could never return `ok` for a streaming feature. A 25-minute run of the whole stack returned 269 `ok` and 44,270 `stale` answers. The three shipped specs use 15 minutes now.
+- A 48-hour soak of the whole stack (`scripts/soak_full_stack.py`, [result](docs/soak-full-stack.md)) on the default configuration: no restart and no error, the dedupe state grows to 312 MB in 24 hours and stays flat for the next 24 hours, freshness 605 to 666 s against an SLO of 900 s.
 
 ## 1.0.0
 
