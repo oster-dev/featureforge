@@ -514,7 +514,7 @@ the setup, the numbers and what it does not show.
 
 </details>
 
-Not yet built: metrics of the stores and a soak of the whole stack. An optional Slack channel is delivered ([drill](docs/alert-delivery.md)). A 30 h soak of the generic Flink job
+Not yet built: metrics of the stores. A 48 h soak of the whole stack passed ([report](docs/soak-full-stack.md)). An optional Slack channel is delivered ([drill](docs/alert-delivery.md)). A 30 h soak of the generic Flink job
 passed ([report](docs/benchmarks/soak-stream-job.md)). See [STATUS.md](STATUS.md).
 
 ### Continuous integration
