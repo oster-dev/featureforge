@@ -786,6 +786,7 @@ Planned and **not implemented**: a list default for the fallback, a notification
 | [022](docs/adr/ADR-022-composite-entity-keys.md) | Composite entity keys on the streaming path |
 | [023](docs/adr/ADR-023-spec-catalog.md) | A read-only catalog over the specs |
 | [024](docs/adr/ADR-024-embedding-specs.md) | Embedding specs as their own spec kind |
+| [025](docs/adr/ADR-025-embedding-redis-store.md) | The Redis store for embeddings |
 
 ## Principles
 
