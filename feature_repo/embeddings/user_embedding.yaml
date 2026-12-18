@@ -1,0 +1,13 @@
+kind: embedding
+name: user_embedding
+version: 1
+owner: personalization-team
+description: Latest taste vector of a user from the two-tower model
+entity: user_id
+source: user-embeddings.validated.v1
+embedding: {dim: 8, dtype: float32, model: two-tower, model_version: "2026-12", normalized: true}
+lateness: {allowed: 30m}
+dedupe: {key: event_id, ttl: 24h}
+online: {store: redis, ttl: 48h}
+offline: {store: iceberg, table: features.user_embedding}
+freshness_slo: 24h
