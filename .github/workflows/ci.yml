@@ -254,6 +254,7 @@ jobs:
             tests/integration/test_feature_service_faults.py \
             tests/integration/test_online_store_contract.py \
             tests/integration/test_embedding_store_redis.py \
+            tests/integration/test_embedding_serving_redis.py \
             --junitxml=/tmp/featureforge-streaming-redis.xml
 
           python - <<'PYTEST_REPORT'
