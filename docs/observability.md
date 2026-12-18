@@ -54,6 +54,9 @@ and the Prometheus data source are provisioned from files in `docker/grafana`.
 | `featureforge_lookup_duration_seconds` | histogram | `backend` | time inside one lookup |
 | `featureforge_lookup_entries_total` | counter | `backend`, `status` | entries returned, by `ok`, `missing`, `stale`, `backend_error` |
 | `featureforge_lookup_requests_total` | counter | `outcome` | requests by `ok`, `request_error`, `fail_policy` |
+| `featureforge_embedding_entries_total` | counter | `backend`, `status` | embedding entries returned, by `ok`, `missing`, `stale`, `backend_error` |
+| `featureforge_embedding_requests_total` | counter | `outcome` | embedding requests by `ok` and `request_error`. `fail_policy` exists as a label value and stays zero, because embeddings have no fail policy |
+| `featureforge_embedding_lookup_duration_seconds` | histogram | `backend` | time spent on one embedding lookup, measured inside the lookup |
 | `featureforge_event_loop_lag_seconds` | histogram | none | how late the event loop wakes a task that sleeps for 20 ms |
 
 Every label has a small, fixed set of values. An entity id is never a label, and the serving

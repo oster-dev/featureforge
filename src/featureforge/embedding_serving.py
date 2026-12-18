@@ -269,3 +269,44 @@ class EmbeddingServer:
             entries=entries,
             elapsed_ms=(time.perf_counter() - started) * 1000,
         )
+
+    @property
+    def supports_async(self) -> bool:
+        """True when the reader can fetch without a worker thread."""
+        return getattr(self._reader, "has_async", False) is True
+
+    async def lookup_async(
+        self,
+        embeddings: Sequence[EmbeddingRef],
+        entities: Sequence[Mapping[str, str]],
+        *,
+        reference_time: datetime | None = None,
+    ) -> EmbeddingLookupResult:
+        started = time.perf_counter()
+        reference = _reference_time(reference_time)
+        plan = self._plan(embeddings, entities)
+
+        error_type: str | None = None
+        reads: list[EmbeddingRead] = []
+        try:
+            reads = await self._reader.fetch_async(plan)  # type: ignore[attr-defined]
+            if len(reads) != len(plan):
+                error_type = "ProtocolError"
+        except Exception as error:
+            error_type = type(error).__name__
+
+        entries = tuple(
+            build_embedding_entry(
+                spec,
+                value,
+                None if error_type is not None else reads[index],
+                error_type,
+                reference,
+            )
+            for index, (spec, value) in enumerate(plan)
+        )
+        return EmbeddingLookupResult(
+            reference_time=reference,
+            entries=entries,
+            elapsed_ms=(time.perf_counter() - started) * 1000,
+        )

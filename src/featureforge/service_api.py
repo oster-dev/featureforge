@@ -16,6 +16,7 @@ from redis.asyncio import BlockingConnectionPool as AsyncPool
 from redis.asyncio import Redis as AsyncRedis
 from starlette.concurrency import run_in_threadpool
 
+from featureforge.embedding_serving import EmbeddingRef, EmbeddingServer
 from featureforge.feature_service import (
     FailPolicyError,
     FeatureRef,
@@ -42,7 +43,23 @@ class LookupBody(_Body):
     reference_time: datetime | None = None
 
 
-def create_app(server: FeatureServer, metrics: ServiceMetrics | None = None) -> FastAPI:
+class EmbeddingRefBody(_Body):
+    name: str = Field(min_length=1)
+    version: int | None = Field(default=None, ge=1)
+
+
+class EmbeddingLookupBody(_Body):
+    embeddings: list[EmbeddingRefBody]
+    entities: list[dict[str, str]]
+    reference_time: datetime | None = None
+
+
+def create_app(
+    server: FeatureServer,
+    metrics: ServiceMetrics | None = None,
+    *,
+    embeddings: EmbeddingServer | None = None,
+) -> FastAPI:
     service_metrics = metrics if metrics is not None else ServiceMetrics()
 
     @asynccontextmanager
@@ -64,7 +81,7 @@ def create_app(server: FeatureServer, metrics: ServiceMetrics | None = None) -> 
     @app.get("/readyz")
     def readyz() -> JSONResponse:
         try:
-            ready = server.ping()
+            ready = server.ping() and (embeddings is None or embeddings.ping())
         except Exception:
             ready = False
         return JSONResponse(
@@ -99,6 +116,30 @@ def create_app(server: FeatureServer, metrics: ServiceMetrics | None = None) -> 
             )
         service_metrics.record_lookup(result.entries, result.elapsed_ms)
         return JSONResponse(result.to_dict())
+
+    if embeddings is not None:
+        embedding_server = embeddings
+
+        @app.post("/v1/embeddings/lookup")
+        async def embedding_lookup(body: EmbeddingLookupBody) -> JSONResponse:
+            refs = [EmbeddingRef(ref.name, ref.version) for ref in body.embeddings]
+            try:
+                if embedding_server.supports_async:
+                    result = await embedding_server.lookup_async(
+                        refs, body.entities, reference_time=body.reference_time
+                    )
+                else:
+                    result = await run_in_threadpool(
+                        embedding_server.lookup,
+                        refs,
+                        body.entities,
+                        reference_time=body.reference_time,
+                    )
+            except RequestError as error:
+                service_metrics.record_embedding_rejected("request_error")
+                return JSONResponse({"detail": str(error)}, status_code=422)
+            service_metrics.record_embedding_lookup(result.entries, result.elapsed_ms)
+            return JSONResponse(result.to_dict())
 
     return app
 
@@ -140,6 +181,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--cassandra-port", type=int, default=9042)
     parser.add_argument("--cassandra-keyspace", default="featureforge")
     parser.add_argument("--cassandra-local-dc", default="datacenter1")
+    parser.add_argument(
+        "--embeddings-dir",
+        type=Path,
+        default=None,
+        help="Serve the embedding specs of this directory at /v1/embeddings/lookup (Redis only).",
+    )
     parser.add_argument("--budget-ms", type=float, default=50.0)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8080)
@@ -153,14 +200,17 @@ def main(argv: Sequence[str] | None = None) -> None:
     if len(backends) != 1:
         parser.error(f"the specs must name one online store, found: {', '.join(backends)}")
 
-    def serve(server: FeatureServer) -> None:
+    def serve(server: FeatureServer, embeddings: EmbeddingServer | None = None) -> None:
         uvicorn.run(
-            create_app(server, ServiceMetrics(backends[0])),
+            create_app(server, ServiceMetrics(backends[0]), embeddings=embeddings),
             host=args.host,
             port=args.port,
             log_level="warning" if args.quiet else "info",
             access_log=not args.quiet,
         )
+
+    if args.embeddings_dir is not None and backends[0] != "redis":
+        parser.error("embeddings are served from Redis only")
 
     if backends[0] == "cassandra":
         from cassandra.query import tuple_factory
@@ -179,7 +229,12 @@ def main(argv: Sequence[str] | None = None) -> None:
                 )
             )
     elif backends[0] == "redis":
-        serve(build_server(args.specs_dir, args.redis_url, args.budget_ms))
+        embeddings = None
+        if args.embeddings_dir is not None:
+            from featureforge.embedding_service import build_embedding_server
+
+            embeddings = build_embedding_server(args.embeddings_dir, args.redis_url, args.budget_ms)
+        serve(build_server(args.specs_dir, args.redis_url, args.budget_ms), embeddings)
     else:
         parser.error(f"unsupported online store: {backends[0]}")
 
