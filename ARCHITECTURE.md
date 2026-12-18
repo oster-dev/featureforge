@@ -790,6 +790,7 @@ Planned and **not implemented**: a list default for the fallback, a notification
 | [026](docs/adr/ADR-026-embedding-cassandra-store.md) | The Cassandra store for embeddings |
 | [027](docs/adr/ADR-027-embedding-serving.md) | Serving embeddings with a status |
 | [028](docs/adr/ADR-028-embedding-endpoint.md) | The embedding endpoint of the service |
+| [029](docs/adr/ADR-029-embedding-history.md) | The embedding history table |
 
 ## Principles
 
