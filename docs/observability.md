@@ -69,6 +69,12 @@ The materializer and the event writer are commands, not services. While they run
 Prometheus scrapes them from the host as `host.docker.internal`: the job `materializer` on port
 9101 and the job `event-writer` on port 9102. Both jobs are DOWN outside of a run.
 
+The embedding materializer (ADR-030) is the exception: it is a Compose service with the profile
+`materializer`. Prometheus scrapes it inside the Compose network as the job
+`embedding-materializer` on port 9108, and the job is DOWN while the profile is not started. Its
+metrics carry `component="materializer"` like those of the command above, and the `topic` label
+tells them apart.
+
 ```bash
 python -m featureforge.streaming.materialize_spec --spec feature_repo/specs/content_play_count_1h.yaml \
   --group-id materializer --metrics-port 9101

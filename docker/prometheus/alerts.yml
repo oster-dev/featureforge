@@ -111,15 +111,15 @@ groups:
       runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-records-rejected.md
   - alert: StreamCommandStopped
     expr: |
-      up{job=~"materializer|event-writer"} == 0
+      up{job=~"materializer|event-writer|embedding-materializer"} == 0
       and on (job, instance)
-      max_over_time(up{job=~"materializer|event-writer"}[1d]) == 1
+      max_over_time(up{job=~"materializer|event-writer|embedding-materializer"}[1d]) == 1
     for: 2m
     labels:
       severity: critical
     annotations:
       summary: A streaming command stopped
-      description: Prometheus cannot scrape the materializer or the event writer, and it could be scraped within the last day. The command was stopped or it crashed. A command that was never started raises nothing, and the alert ends one day after the last successful scrape.
+      description: Prometheus cannot scrape the materializer, the embedding materializer or the event writer, and it could be scraped within the last day. The command was stopped or it crashed. A command that was never started raises nothing, and the alert ends one day after the last successful scrape.
       runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-process-stopped.md
 - name: maintenance
   rules:

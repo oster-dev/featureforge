@@ -490,7 +490,7 @@ service process. The cause of rare timeout bursts at saturation is open. See [ST
 
 ### Operations and recovery
 
-Prometheus scrapes the service, the two streaming commands and Flink. Fourteen alert rules have a
+Prometheus scrapes the service, the two streaming commands, the embedding materializer and Flink. Fourteen alert rules have a
 runbook and a `promtool` test, and seven recovery drills have a report in
 [docs/drills/](docs/drills/README.md). A drill runs from a test or a script, and its report records
 the setup, the numbers and what it does not show.
