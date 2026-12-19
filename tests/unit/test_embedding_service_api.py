@@ -139,9 +139,11 @@ def test_a_backend_failure_answers_200_with_backend_error_entries():
 
 def test_embedding_metrics_are_counted_apart_from_the_feature_metrics():
     with TestClient(make_app(EmbeddingFake({"u1": fresh()}))) as client:
-        client.post("/v1/embeddings/lookup", json=BODY)
+        response = client.post("/v1/embeddings/lookup", json=BODY)
         metrics = client.get("/metrics").text
 
+    assert response.status_code == 200, response.text
+    assert response.json()["entries"][0]["status"] == "ok", response.text
     assert 'featureforge_embedding_entries_total{backend="redis",status="ok"} 1.0' in metrics
     assert 'featureforge_embedding_requests_total{outcome="ok"} 1.0' in metrics
     assert 'featureforge_lookup_requests_total{outcome="ok"} 0.0' in metrics
