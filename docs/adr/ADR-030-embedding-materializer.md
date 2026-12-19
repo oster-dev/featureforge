@@ -39,12 +39,14 @@ bound to `FeatureSpec`, `FeatureRecord` and the `OnlineStore` protocol.
   with the real history table on a local catalog. An integration test (`test_materialize_embedding_kafka_to_history.py`) runs the command
   against Kafka, Redis and the history table and checks the end state, not the order of the
   three steps.
-- The Compose stack has no producer for the topic and no service for this command.
+- The Compose stack has no producer for the topic. The command runs as the Compose service
+  `embedding-materializer` (profile `materializer`, added 2026-12-19). It is one instance
+  only, because the history append is not atomic (ADR-029).
 - A history conflict stops the run after Redis took the write. The next start repeats the same
   conflict until an operator resolves it, as with an identity conflict of features.
 - A crash between the Redis write and the settle can leave a version out of the history. The
   replay finds an older record `stale` against a newer one that Redis already holds and appends
   no evidence for it, so `published_as_of` does not know a version that the service answered
   with. A stop by `SIGTERM` settles first and does not cause this.
-- Not built: a producer, a Cassandra target, a Compose service, an alert
+- Not built: a producer, a Cassandra target, an alert
   rule for embeddings and similarity search.
