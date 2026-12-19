@@ -242,6 +242,7 @@ jobs:
             tests/integration/test_streaming_redis_online_store_concurrency.py \
             tests/integration/test_unified_online.py \
             tests/integration/test_history_spark_read.py \
+            tests/integration/test_embedding_history_spark_read.py \
             tests/integration/test_history_postgres_catalog.py \
             tests/integration/test_published_spark.py \
             tests/integration/test_published_spark_min_max.py \
@@ -271,6 +272,7 @@ jobs:
               "test_streaming_redis_online_store_concurrency",
               "test_unified_online",
               "test_history_spark_read",
+              "test_embedding_history_spark_read",
               "test_history_postgres_catalog",
               "test_published_spark",
               "test_published_spark_min_max",
