@@ -39,7 +39,9 @@ bound to `FeatureSpec`, `FeatureRecord` and the `OnlineStore` protocol.
   with the real history table on a local catalog. An integration test (`test_materialize_embedding_kafka_to_history.py`) runs the command
   against Kafka, Redis and the history table and checks the end state, not the order of the
   three steps.
-- The Compose stack has no producer for the topic. The command runs as the Compose service
+- A producer command writes deterministic records into the topic
+  (`featureforge.streaming.produce_embedding`, added 2026-12-19) and no Compose service runs it.
+  The materializer runs as the Compose service
   `embedding-materializer` (profile `materializer`, added 2026-12-19). It is one instance
   only, because the history append is not atomic (ADR-029).
 - At its start the unbounded service waits for the first record of an empty topic, and it retries
@@ -51,5 +53,5 @@ bound to `FeatureSpec`, `FeatureRecord` and the `OnlineStore` protocol.
   replay finds an older record `stale` against a newer one that Redis already holds and appends
   no evidence for it, so `published_as_of` does not know a version that the service answered
   with. A stop by `SIGTERM` settles first and does not cause this.
-- Not built: a producer, a Cassandra target, an alert
-  rule for embeddings and similarity search.
+- Not built: a Cassandra target, an alert rule for embeddings, a producer that reads a model
+  and similarity search.

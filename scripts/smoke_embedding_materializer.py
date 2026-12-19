@@ -2,27 +2,28 @@
 
 It starts Kafka, Redis and the service on fresh volumes in a Compose project of its own, so that
 a running stack and its data stay untouched. The service starts on an empty topic and must not
-restart. After two records it must write both history rows. After a restart it must resume at the
-committed offset and keep both rows.
+restart. The producer of ADR-030 then sends records for several entities. The service must write
+every history row and one Redis key per entity. After a restart it must resume at the committed
+offset and keep every row.
 """
 
 import argparse
 import subprocess
 import sys
 import time
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from confluent_kafka import Producer
-
 from featureforge.spec.embedding_model import load_embedding_spec
-from featureforge.streaming.contracts.embedding_record import EmbeddingRecord
+from featureforge.streaming import produce_embedding
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = "featureforge-smoke"
 SERVICE = "embedding-materializer"
 SPEC_PATH = ROOT / "feature_repo" / "embeddings" / "user_embedding.yaml"
-ENTITY = "smoke_user_1"
+ENTITIES = 3
+UPDATES = 2
+RECORDS = ENTITIES * UPDATES
+SEED = 7
 HISTORY_ROWS = """\
 from pathlib import Path
 
@@ -70,27 +71,22 @@ def history_rows() -> int:
     return int(output.strip().rsplit(": ", 1)[1])
 
 
-def redis_keys() -> list[str]:
-    output = compose("exec", "-T", "redis", "redis-cli", "--scan", "--pattern", f"*{ENTITY}*")
+def wait_for_history_rows(expected: int, timeout: float) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            rows = history_rows()
+        except subprocess.CalledProcessError:
+            rows = -1
+        if rows == expected:
+            return
+        time.sleep(1)
+    raise TimeoutError(f"The history did not reach {expected} rows within {timeout:.0f} s")
+
+
+def redis_keys(pattern: str) -> list[str]:
+    output = compose("exec", "-T", "redis", "redis-cli", "--scan", "--pattern", pattern)
     return output.stdout.split()
-
-
-def produce_two_records(spec) -> None:
-    now = datetime.now(UTC).replace(microsecond=0)
-    producer = Producer({"bootstrap.servers": "127.0.0.1:9092"})
-    for n in range(2):
-        values = tuple(1.0 if i == n else 0.0 for i in range(spec.embedding.dim))
-        record = EmbeddingRecord(
-            feature_name=spec.name,
-            entity_key=spec.entity,
-            entity_value=ENTITY,
-            model_version=spec.embedding.model_version,
-            observation_time=now - timedelta(minutes=2 - n),
-            vector=values,
-        )
-        producer.produce(spec.source, key=record.entity_value, value=record.to_json())
-    if producer.flush(10) != 0:
-        raise RuntimeError("Kafka did not accept both records")
 
 
 def check(condition: bool, message: str) -> None:
@@ -101,6 +97,7 @@ def check(condition: bool, message: str) -> None:
 
 def run(timeout: float) -> None:
     spec = load_embedding_spec(SPEC_PATH)
+    entity_prefix = spec.entity.removesuffix("_id")
 
     compose("down", "-v", "--remove-orphans", check=False)
     compose("up", "-d", "--wait", "kafka", "redis")
@@ -114,15 +111,28 @@ def run(timeout: float) -> None:
     wait_for_log("holds no record yet, waiting", timeout)
     check(restart_count() == 0, "the service waits on an empty topic without a restart")
 
-    produce_two_records(spec)
-    wait_for_log("History: 2 of 2 evidence rows added", timeout)
+    produced = produce_embedding.main(
+        [
+            "--spec", str(SPEC_PATH),
+            "--entities", str(ENTITIES),
+            "--updates", str(UPDATES),
+            "--seed", str(SEED),
+        ]
+    )  # fmt: skip
+    check(produced == 0, f"the producer delivered all {RECORDS} records")
+
+    wait_for_history_rows(RECORDS, timeout)
     check(restart_count() == 0, "the service wrote its history without a restart")
-    check(len(redis_keys()) == 1, "Redis holds the latest vector of the entity")
-    check(history_rows() == 2, "the history holds both rows")
+    keys = redis_keys(f"*:{spec.name}:{entity_prefix}_*")
+    check(len(keys) == ENTITIES, "Redis holds the latest vector of each entity")
+    check(history_rows() == RECORDS, f"the history holds all {RECORDS} rows")
 
     compose("restart", SERVICE)
-    wait_for_log("start_offset=2 end_offset=2", timeout)
-    check(history_rows() == 2, "after a restart the service resumes at offset 2 with two rows")
+    wait_for_log(f"start_offset={RECORDS} end_offset={RECORDS}", timeout)
+    check(
+        history_rows() == RECORDS,
+        f"after a restart the service resumes at offset {RECORDS} with {RECORDS} rows",
+    )
 
 
 def main() -> int:
