@@ -46,6 +46,13 @@ scrape_configs:
     static_configs:
       - targets: ["host.docker.internal:9102"]
 
+  # The embedding materializer is a Compose service (profile materializer) and serves
+  # metrics on port 9108. It is DOWN while the profile is not started.
+  - job_name: embedding-materializer
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["embedding-materializer:9108"]
+
   # The table maintenance is a batch job and pushes its result when a run ends.
   # honor_labels keeps the job and table labels of the push.
   - job_name: pushgateway

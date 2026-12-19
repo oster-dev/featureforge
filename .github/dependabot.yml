@@ -62,6 +62,18 @@ updates:
     labels:
       - dependencies
 
+  - package-ecosystem: docker
+    directory: /docker/materializer
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+    labels:
+      - dependencies
+    ignore:
+      - dependency-name: python
+        versions: [">=3.14"]
+
   - package-ecosystem: docker-compose
     directory: /
     schedule:

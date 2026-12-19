@@ -175,6 +175,50 @@ services:
     volumes:
       - ./feature_repo/specs:/app/specs:ro
 
+  # Embedding materializer: Kafka to Redis and the history (ADR-030). One instance only,
+  # because the history append is not atomic (ADR-029). Start it with
+  # `docker compose --profile materializer up -d embedding-materializer`.
+  embedding-materializer:
+    build:
+      context: .
+      dockerfile: docker/materializer/Dockerfile
+    image: featureforge-materializer:1.0.0
+    profiles: ["materializer"]
+    command:
+      - --spec
+      - /app/embeddings/user_embedding.yaml
+      - --bootstrap-servers
+      - kafka:29092
+      - --redis-url
+      - redis://redis:6379/0
+      - --group-id
+      - featureforge-embedding-materializer
+      - --history-root
+      - /var/lib/featureforge/history
+      - --metrics-host
+      - 0.0.0.0
+      - --metrics-port
+      - "9108"
+    depends_on:
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9108/metrics', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    volumes:
+      - ./feature_repo/embeddings:/app/embeddings:ro
+      - embedding-history-data:/var/lib/featureforge/history
+
   # Receives the result of the table maintenance, a batch job that Prometheus cannot scrape.
   pushgateway:
     image: prom/pushgateway:v1.11.5
@@ -394,5 +438,6 @@ volumes:
   kafka-data:
   redis-data:
   iceberg-catalog-data:
+  embedding-history-data:
   cassandra-data:
   flink-savepoints:
