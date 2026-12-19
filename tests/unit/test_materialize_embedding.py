@@ -320,3 +320,95 @@ def test_the_real_history_holds_each_update_once_across_two_runs(monkeypatch, tm
     assert len(rows_after) == 3
     assert all(row["published_at"].tzinfo is not None for row in rows)
     assert {row[SPEC.entity] for row in rows} == {"user_000001", "user_000002"}
+
+
+class CoordinatorConsumer:
+    def __init__(self, codes, *, as_exception):
+        self.codes = list(codes)
+        self.as_exception = as_exception
+        self.calls = 0
+
+    def committed(self, partitions, timeout):
+        self.calls += 1
+        if self.codes:
+            error = module.KafkaError(self.codes.pop(0))
+            if self.as_exception:
+                raise module.KafkaException(error)
+            return [Mock(offset=-1001, error=error)]
+        return [Mock(offset=5, error=None)]
+
+
+@pytest.mark.parametrize("as_exception", [True, False])
+def test_a_coordinator_that_is_not_ready_is_retried(as_exception):
+    consumer = CoordinatorConsumer(
+        [module.KafkaError.NOT_COORDINATOR, module.KafkaError.COORDINATOR_NOT_AVAILABLE],
+        as_exception=as_exception,
+    )
+
+    committed = module.read_committed(consumer, Mock(), module.threading.Event(), delay_seconds=0)
+
+    assert committed.offset == 5
+    assert consumer.calls == 3
+
+
+def test_another_error_is_raised_at_once():
+    consumer = CoordinatorConsumer([module.KafkaError.UNKNOWN_TOPIC_OR_PART], as_exception=True)
+
+    with pytest.raises(module.KafkaException):
+        module.read_committed(consumer, Mock(), module.threading.Event(), delay_seconds=0)
+
+    assert consumer.calls == 1
+
+
+def test_the_retry_ends_at_the_time_limit():
+    consumer = CoordinatorConsumer([module.KafkaError.NOT_COORDINATOR] * 50, as_exception=True)
+
+    with pytest.raises(module.KafkaException):
+        module.read_committed(
+            consumer, Mock(), module.threading.Event(), timeout_seconds=0, delay_seconds=0
+        )
+
+    assert consumer.calls == 1
+
+
+def test_a_stop_signal_ends_the_retry():
+    consumer = CoordinatorConsumer([module.KafkaError.NOT_COORDINATOR] * 50, as_exception=True)
+    stop = module.threading.Event()
+    stop.set()
+
+    with pytest.raises(module.KafkaException):
+        module.read_committed(consumer, Mock(), stop, delay_seconds=0)
+
+    assert consumer.calls == 1
+
+
+class WatermarkConsumer:
+    def __init__(self, watermarks, stop=None):
+        self.watermarks = list(watermarks)
+        self.stop = stop
+
+    def get_watermark_offsets(self, partition, timeout, cached):
+        if self.stop is not None:
+            self.stop.set()
+        return self.watermarks.pop(0)
+
+
+def test_an_empty_topic_is_awaited_until_it_holds_a_record():
+    consumer = WatermarkConsumer([(0, 0), (0, 0), (0, 2)])
+    metrics = Mock()
+
+    result = module.wait_for_first_record(
+        consumer, Mock(), "topic", module.threading.Event(), metrics, delay_seconds=0
+    )
+
+    assert result == (0, 2)
+    assert metrics.polled.call_count == 3
+
+
+def test_a_stop_signal_ends_the_wait_on_an_empty_topic():
+    stop = module.threading.Event()
+    consumer = WatermarkConsumer([(0, 0)], stop=stop)
+
+    result = module.wait_for_first_record(consumer, Mock(), "topic", stop, Mock(), delay_seconds=0)
+
+    assert result is None

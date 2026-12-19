@@ -17,7 +17,7 @@ from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
-from confluent_kafka import Consumer, KafkaException, TopicPartition
+from confluent_kafka import Consumer, KafkaError, KafkaException, TopicPartition
 from redis import Redis
 
 from featureforge.spec.embedding_model import EmbeddingSpec, load_embedding_spec
@@ -98,6 +98,82 @@ def open_embedding_store(
         yield RedisEmbeddingStore(redis_client, spec, key_prefix=arguments.key_prefix)
 
 
+STARTUP_RETRY_SECONDS = 60.0
+STARTUP_RETRY_DELAY_SECONDS = 2.0
+EMPTY_TOPIC_LOG_SECONDS = 60.0
+COORDINATOR_ERRORS = frozenset(
+    {
+        KafkaError.COORDINATOR_LOAD_IN_PROGRESS,
+        KafkaError.COORDINATOR_NOT_AVAILABLE,
+        KafkaError.NOT_COORDINATOR,
+    }
+)
+
+
+def read_committed(
+    consumer: Consumer,
+    partition: TopicPartition,
+    stop: threading.Event,
+    *,
+    timeout_seconds: float = STARTUP_RETRY_SECONDS,
+    delay_seconds: float = STARTUP_RETRY_DELAY_SECONDS,
+) -> TopicPartition:
+    """Read the committed offset and retry while the group coordinator is not ready.
+
+    A broker that has just started answers with NOT_COORDINATOR for a short time. Any other
+    error, a stop signal or the end of the time limit raises the error as before.
+    """
+    deadline = time.monotonic() + timeout_seconds
+    while True:
+        try:
+            committed = consumer.committed([partition], timeout=10)[0]
+        except KafkaException as caught:
+            failure = caught
+        else:
+            if committed.error is None:
+                return committed
+            failure = KafkaException(committed.error)
+
+        error = failure.args[0]
+        if error.code() not in COORDINATOR_ERRORS or stop.is_set() or time.monotonic() >= deadline:
+            raise failure
+
+        LOGGER.warning(
+            "The group coordinator is not ready (%s), retrying in %.0f s",
+            error.name(),
+            delay_seconds,
+        )
+        stop.wait(delay_seconds)
+
+
+def wait_for_first_record(
+    consumer: Consumer,
+    partition: TopicPartition,
+    topic: str,
+    stop: threading.Event,
+    metrics: StreamMetrics,
+    *,
+    delay_seconds: float = STARTUP_RETRY_DELAY_SECONDS,
+) -> tuple[int, int] | None:
+    """Wait until an empty topic holds a record. Return None when the stop signal comes first.
+
+    The wait counts as a poll, so StreamCommandNotPolling does not fire on an empty topic.
+    """
+    last_log: float | None = None
+    while not stop.is_set():
+        low, high = consumer.get_watermark_offsets(partition, timeout=10, cached=False)
+        metrics.polled()
+        if low != high:
+            return low, high
+
+        now = time.monotonic()
+        if last_log is None or now - last_log >= EMPTY_TOPIC_LOG_SECONDS:
+            LOGGER.info("Topic %s holds no record yet, waiting", topic)
+            last_log = now
+        stop.wait(delay_seconds)
+    return None
+
+
 def settle(
     consumer: Consumer,
     partition: TopicPartition,
@@ -162,15 +238,18 @@ def materialize(
             low, high = consumer.get_watermark_offsets(partition, timeout=10, cached=False)
 
             if low == high:
-                raise RuntimeError(
-                    f"No readable records in topic {topic!r}: "
-                    f"earliest_available_offset={low}, end_offset={high}. "
-                    "Refusing to materialize an empty Kafka range."
-                )
+                if arguments.bounded:
+                    raise RuntimeError(
+                        f"No readable records in topic {topic!r}: "
+                        f"earliest_available_offset={low}, end_offset={high}. "
+                        "Refusing to materialize an empty Kafka range."
+                    )
+                watermarks = wait_for_first_record(consumer, partition, topic, stop, metrics)
+                if watermarks is None:
+                    return results
+                low, high = watermarks
 
-            committed = consumer.committed([partition], timeout=10)[0]
-            if committed.error is not None:
-                raise KafkaException(committed.error)
+            committed = read_committed(consumer, partition, stop)
 
             start = committed.offset if committed.offset >= 0 else low
             start = max(start, low)
