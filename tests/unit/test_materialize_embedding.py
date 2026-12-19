@@ -34,6 +34,7 @@ def make_arguments(**overrides):
         "group_id": "embedding-materializer-test",
         "key_prefix": "featureforge-stream:test:embedding",
         "commit_every": 1000,
+        "commit_interval_seconds": 5.0,
         "bounded": True,
     }
     values.update(overrides)

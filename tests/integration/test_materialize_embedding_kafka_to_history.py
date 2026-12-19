@@ -4,8 +4,10 @@ import contextlib
 import json
 import math
 import os
+import signal
 import subprocess
 import sys
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from uuid import uuid4
@@ -183,6 +185,96 @@ def test_vectors_reach_redis_and_history_and_survive_a_replay(tmp_path):
         assert len(history_rows(history)) == 3
     finally:
         for key in redis_client.scan_iter(match=f"{key_prefix}:*"):
+            redis_client.delete(key)
+        redis_client.close()
+        delete_topic(topic)
+
+
+def start_materializer(topic, key_prefix, group_id, history_root, *extra):
+    return subprocess.Popen(
+        [
+            sys.executable,
+            "-m",
+            "featureforge.streaming.materialize_embedding",
+            "--spec",
+            str(SPEC_PATH),
+            "--bootstrap-servers",
+            BOOTSTRAP_SERVERS,
+            "--redis-url",
+            REDIS_URL,
+            "--topic",
+            topic,
+            "--group-id",
+            group_id,
+            "--key-prefix",
+            key_prefix,
+            "--history-root",
+            str(history_root),
+            *extra,
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
+def wait_for(condition, timeout=40.0):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if condition():
+            return True
+        time.sleep(0.5)
+    return False
+
+
+def stop_materializer(process):
+    process.send_signal(signal.SIGTERM)
+    stdout, stderr = process.communicate(timeout=30)
+    assert process.returncode == 0, f"materializer failed\nstdout={stdout}\nstderr={stderr}"
+
+
+@pytest.mark.parametrize(
+    ("extra", "stop_first"),
+    [
+        (["--commit-every", "1000", "--commit-interval-seconds", "1"], False),
+        (["--commit-every", "1000", "--commit-interval-seconds", "3600"], True),
+    ],
+    ids=["interval-settles-an-idle-run", "sigterm-settles-pending-work"],
+)
+def test_a_running_materializer_settles_history_and_offset(tmp_path, extra, stop_first):
+    run_id = uuid4().hex
+    topic = f"embeddings.test-settle.{run_id}.v1"
+    key_prefix = f"featureforge-stream:test:embedding:{run_id}"
+    group_id = f"embedding-materializer-{run_id}"
+
+    create_topic(topic)
+    redis_client = Redis.from_url(REDIS_URL, decode_responses=True)
+    process = None
+    try:
+        produce(
+            topic,
+            [
+                record_json("user_000001", 0.0, OBSERVATION),
+                record_json("user_000002", 2.0, OBSERVATION),
+            ],
+        )
+        process = start_materializer(topic, key_prefix, group_id, tmp_path, *extra)
+        store = RedisEmbeddingStore(redis_client, SPEC, key_prefix=key_prefix)
+        assert wait_for(lambda: store.read("user_000002") is not None)
+
+        if stop_first:
+            assert committed_offset(topic, group_id) < 0
+            stop_materializer(process)
+        else:
+            assert wait_for(lambda: committed_offset(topic, group_id) == 2)
+
+        assert committed_offset(topic, group_id) == 2
+        history = EmbeddingHistory(open_local_catalog(tmp_path), SPEC)
+        assert [row[SPEC.entity] for row in history_rows(history)] == ["user_000001", "user_000002"]
+    finally:
+        if process is not None and process.poll() is None:
+            stop_materializer(process)
+        for key in redis_client.scan_iter(f"{key_prefix}*"):
             redis_client.delete(key)
         redis_client.close()
         delete_topic(topic)
