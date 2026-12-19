@@ -9,6 +9,9 @@ import argparse
 import contextlib
 import json
 import logging
+import signal
+import threading
+import time
 from collections import Counter
 from collections.abc import Iterator
 from datetime import UTC, datetime
@@ -53,6 +56,12 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--group-id", required=True)
     parser.add_argument("--key-prefix", default=None)
     parser.add_argument("--commit-every", type=int, default=1000)
+    parser.add_argument(
+        "--commit-interval-seconds",
+        type=float,
+        default=5.0,
+        help="Settle pending evidence and the offset after this many seconds, also when no record arrives.",
+    )
     parser.add_argument("--bounded", action="store_true")
     parser.add_argument(
         "--history-root",
@@ -104,9 +113,17 @@ def settle(
     commit_offset(consumer, partition, next_offset)
 
 
-def materialize(arguments: argparse.Namespace, spec: EmbeddingSpec) -> Counter:
+def materialize(
+    arguments: argparse.Namespace,
+    spec: EmbeddingSpec,
+    stop: threading.Event | None = None,
+) -> Counter:
+    if stop is None:
+        stop = threading.Event()
     if arguments.commit_every < 1:
         raise ValueError("--commit-every must be positive")
+    if arguments.commit_interval_seconds <= 0:
+        raise ValueError("--commit-interval-seconds must be positive")
 
     topic = arguments.topic or default_topic(spec)
     results: Counter = Counter()
@@ -180,14 +197,24 @@ def materialize(arguments: argparse.Namespace, spec: EmbeddingSpec) -> Counter:
 
             since_commit = 0
             last_offset = None
+            last_settle = time.monotonic()
 
-            while True:
+            while not stop.is_set():
                 message = consumer.poll(timeout=1.0)
                 metrics.polled()
 
                 if message is None:
                     position = start if last_offset is None else last_offset + 1
                     metrics.observe_lag(consumer, partition, position)
+                    if (
+                        since_commit
+                        and last_offset is not None
+                        and time.monotonic() - last_settle >= arguments.commit_interval_seconds
+                    ):
+                        settle(consumer, partition, last_offset + 1, history, pending)
+                        metrics.committed(consumer, partition, last_offset + 1)
+                        since_commit = 0
+                        last_settle = time.monotonic()
                     continue
 
                 if message.error():
@@ -222,10 +249,14 @@ def materialize(arguments: argparse.Namespace, spec: EmbeddingSpec) -> Counter:
                 last_offset = message_offset
                 since_commit += 1
 
-                if since_commit >= arguments.commit_every:
+                if (
+                    since_commit >= arguments.commit_every
+                    or time.monotonic() - last_settle >= arguments.commit_interval_seconds
+                ):
                     settle(consumer, partition, last_offset + 1, history, pending)
                     metrics.committed(consumer, partition, last_offset + 1)
                     since_commit = 0
+                    last_settle = time.monotonic()
 
                 if arguments.bounded and last_offset + 1 >= high:
                     break
@@ -247,7 +278,10 @@ def main(argv: list[str] | None = None) -> None:
 
     arguments = parse_arguments(argv)
     spec = load_embedding_spec(arguments.spec)
-    results = materialize(arguments, spec)
+    stop = threading.Event()
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(signum, lambda *_: stop.set())
+    results = materialize(arguments, spec, stop)
     print(json.dumps({"store_results": dict(sorted(results.items()))}, indent=2))
 
 

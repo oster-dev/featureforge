@@ -24,6 +24,12 @@ bound to `FeatureSpec`, `FeatureRecord` and the `OnlineStore` protocol.
 - **Store.** Redis only. A spec that names Cassandra is refused with a clear error.
 - **Failures.** An invalid record, a store conflict or a history conflict stops the run. Nothing
   beyond the last settled write is committed.
+- **Settling.** (Added 2026-12-19.) The pending evidence is appended and the offset is committed
+  after `--commit-every` records, after `--commit-interval-seconds` (default 5) also when no
+  record arrives, and when the command receives `SIGTERM` or `SIGINT`. The first version
+  settled only after `--commit-every` records and at the end of a bounded run, so a service with
+  little traffic kept its history and offset open without limit and lost both on `SIGTERM`.
+  A failure still raises without a settle.
 
 ## Consequences
 
@@ -36,5 +42,9 @@ bound to `FeatureSpec`, `FeatureRecord` and the `OnlineStore` protocol.
 - The Compose stack has no producer for the topic and no service for this command.
 - A history conflict stops the run after Redis took the write. The next start repeats the same
   conflict until an operator resolves it, as with an identity conflict of features.
+- A crash between the Redis write and the settle can leave a version out of the history. The
+  replay finds an older record `stale` against a newer one that Redis already holds and appends
+  no evidence for it, so `published_as_of` does not know a version that the service answered
+  with. A stop by `SIGTERM` settles first and does not cause this.
 - Not built: a producer, a Cassandra target, a Compose service, an alert
   rule for embeddings and similarity search.

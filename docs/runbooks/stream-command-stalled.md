@@ -34,12 +34,15 @@ Read the log of the command in the terminal where it runs. Look for a failed or 
 
 1. If the store is down or slow, fix the store first, see
    [feature-service-backend-errors.md](feature-service-backend-errors.md).
-2. If the loop hangs while the store is healthy, stop the command and start it again. It resumes at
-   the committed offset. A batch is committed only after its write and the writes are idempotent, so
+2. If the loop hangs while the store is healthy, stop the command with `SIGTERM` or Ctrl-C and start it
+   again. The embedding materializer settles its pending batch on that signal. If a store call
+   hangs, the command does not stop within a few seconds and has to be killed. It resumes at the
+   committed offset. A batch is committed only after its write and the writes are idempotent, so
    a restart repeats work and loses nothing.
 3. If the command is healthy but slower than the producer, measure first. Then a larger
    `--commit-every` of the materializer or `--batch-size` of the event writer writes fewer, larger
-   batches.
+   batches. `--commit-interval-seconds` of the embedding materializer limits how long a partial
+   batch waits when the traffic is low.
 
 ## What not to do
 
