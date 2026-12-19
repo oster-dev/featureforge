@@ -44,7 +44,7 @@ docker compose --profile materializer logs --tail 50 embedding-materializer
 
 `restart: unless-stopped` starts it again after a crash. An alert that lasts means that the service
 was stopped (`docker compose stop`, or the profile is down) or that it fails at each start, for
-example on an empty topic or with `NOT_COORDINATOR` right after a broker start (STATUS.md).
+example because the topic does not exist.
 
 ## What to do
 

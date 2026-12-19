@@ -42,6 +42,9 @@ bound to `FeatureSpec`, `FeatureRecord` and the `OnlineStore` protocol.
 - The Compose stack has no producer for the topic. The command runs as the Compose service
   `embedding-materializer` (profile `materializer`, added 2026-12-19). It is one instance
   only, because the history append is not atomic (ADR-029).
+- At its start the unbounded service waits for the first record of an empty topic, and it retries
+  the committed offset for up to 60 s while the group coordinator is not ready. A bounded run
+  still refuses an empty topic, and a missing topic still stops the command.
 - A history conflict stops the run after Redis took the write. The next start repeats the same
   conflict until an operator resolves it, as with an identity conflict of features.
 - A crash between the Redis write and the settle can leave a version out of the history. The
