@@ -531,7 +531,7 @@ All of the above run in CI on every pull request and push to `main`, plus a nigh
 | ML staging stack | The training flow runs against S3-compatible storage, PostgreSQL and an MLflow server. The job fails on a skipped test |
 | Prometheus alert rules | `promtool` checks the configuration and runs the unit tests of the alert rules |
 | Benchmark smoke (Redis) | The serving benchmark runs end to end against Redis with a short preset |
-| Embedding materializer service smoke | The Compose service starts on an empty topic without a restart, writes the history rows of two records and resumes at its committed offset after a restart |
+| Embedding materializer service smoke | The Compose service starts on an empty topic without a restart, writes the history rows of six records from the producer and resumes at its committed offset after a restart |
 
 The serving, the Cassandra and the ML staging job fail on a skipped test, so skipped never looks like proven.
 
