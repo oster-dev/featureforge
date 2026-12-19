@@ -30,10 +30,11 @@ bound to `FeatureSpec`, `FeatureRecord` and the `OnlineStore` protocol.
 - The Kafka loop exists twice, about 100 lines. A shared loop is a later refactor with the tests
   of both paths as a safety net.
 - The order is shown with a fake consumer, a fake store and a fake history, and the idempotence
-  with the real history table on a local catalog. No test runs Kafka and Redis together for
-  embeddings.
+  with the real history table on a local catalog. An integration test (`test_materialize_embedding_kafka_to_history.py`) runs the command
+  against Kafka, Redis and the history table and checks the end state, not the order of the
+  three steps.
 - The Compose stack has no producer for the topic and no service for this command.
 - A history conflict stops the run after Redis took the write. The next start repeats the same
   conflict until an operator resolves it, as with an identity conflict of features.
-- Not built: a producer, a Kafka integration test, a Cassandra target, a Compose service, an alert
+- Not built: a producer, a Cassandra target, a Compose service, an alert
   rule for embeddings and similarity search.
