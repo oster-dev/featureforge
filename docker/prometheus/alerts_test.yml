@@ -321,7 +321,7 @@ tests:
         severity: critical
       exp_annotations:
         summary: A streaming command stopped
-        description: Prometheus cannot scrape the materializer or the event writer, and it could be scraped within the last day. The command was stopped or it crashed. A command that was never started raises nothing, and the alert ends one day after the last successful scrape.
+        description: Prometheus cannot scrape the materializer, the embedding materializer or the event writer, and it could be scraped within the last day. The command was stopped or it crashed. A command that was never started raises nothing, and the alert ends one day after the last successful scrape.
         runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-process-stopped.md
 - interval: 1m
   input_series:
@@ -333,6 +333,25 @@ tests:
   - eval_time: 20m
     alertname: StreamCommandStopped
     exp_alerts: []
+- interval: 1m
+  input_series:
+  - series: up{job="embedding-materializer",instance="embedding-materializer:9108"}
+    values: 1x9 0x40
+  alert_rule_test:
+  - eval_time: 5m
+    alertname: StreamCommandStopped
+    exp_alerts: []
+  - eval_time: 20m
+    alertname: StreamCommandStopped
+    exp_alerts:
+    - exp_labels:
+        job: embedding-materializer
+        instance: embedding-materializer:9108
+        severity: critical
+      exp_annotations:
+        summary: A streaming command stopped
+        description: Prometheus cannot scrape the materializer, the embedding materializer or the event writer, and it could be scraped within the last day. The command was stopped or it crashed. A command that was never started raises nothing, and the alert ends one day after the last successful scrape.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-process-stopped.md
 - interval: 1m
   input_series:
   - series: featureforge_table_maintenance_last_success_timestamp_seconds{job="table_maintenance",table="facts.interaction_events"}

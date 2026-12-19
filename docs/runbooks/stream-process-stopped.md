@@ -4,8 +4,10 @@ Alert: `StreamCommandStopped` (critical).
 
 ## Symptom
 
-Prometheus cannot scrape the materializer (port 9101) or the event writer (port 9102), and it could
-within the last day. The label `job` of the alert names the command.
+Prometheus cannot scrape the materializer (port 9101), the event writer (port 9102) or the embedding
+materializer (port 9108), and it could be scraped
+within the last day. The label `job` of the alert names the command: `materializer`, `event-writer` or
+`embedding-materializer`.
 
 ## What it means
 
@@ -33,6 +35,17 @@ docker compose exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-se
 Read the log in the terminal where the command ran. Look for an exception, a failed connection to
 Kafka or to a store, or a process that the system killed.
 
+The embedding materializer runs as a Compose service, not in a terminal:
+
+```bash
+docker compose --profile materializer ps embedding-materializer
+docker compose --profile materializer logs --tail 50 embedding-materializer
+```
+
+`restart: unless-stopped` starts it again after a crash. An alert that lasts means that the service
+was stopped (`docker compose stop`, or the profile is down) or that it fails at each start, for
+example on an empty topic or with `NOT_COORDINATOR` right after a broker start (STATUS.md).
+
 ## What to do
 
 If the log of the event writer says that an event is already known with another payload,
@@ -45,6 +58,10 @@ follow [event-identity-conflict.md](event-identity-conflict.md). A restart fails
    loses nothing.
 3. Check that the alert ends, that `featureforge_stream_last_poll_timestamp_seconds` advances and
    that the lag falls.
+
+For the embedding materializer, start the service with
+`docker compose --profile materializer up -d embedding-materializer`. It resumes at the
+committed offset as well.
 
 ## What not to do
 
