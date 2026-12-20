@@ -69,6 +69,30 @@ committed offset as well.
 
 Never reset the consumer group to the latest offset to clear the lag. That skips updates silently.
 
+## A record that the parser refuses
+
+The embedding materializer stops at a record that the parser refuses, and the restart policy starts it again at the same
+offset, so it fails at each start. The log names the record: `Materialization failed at partition=0 offset=N`, followed
+by the `ValueError`. The [drill](../drills/embedding-poison-record.md) ran this way out:
+
+1. Read the offset `N` from the log (`docker compose --profile materializer logs --tail 100 embedding-materializer`).
+   Find the producer that wrote the record and fix it first, or the next record is refused too.
+2. Stop the service. The group must be empty for a reset, and a stopped service does not restart:
+   `docker compose --profile materializer stop embedding-materializer`.
+3. Look at the committed offset. Since the change of 2026-12-20 it stands on the refused record:
+   `docker compose exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server kafka:29092 --describe --group featureforge-embedding-materializer`.
+4. Plan the reset behind the record with the offset from the log, then execute it. The tool prints the plan on one line:
+   `... --reset-offsets --group featureforge-embedding-materializer --topic user-embeddings.validated.v1:0 --to-offset <N+1> --dry-run`
+   and, if `NEW-OFFSET` is `N+1`, the same command with `--execute`.
+5. Start the service: `docker compose --profile materializer up -d embedding-materializer`. In the drill it was healthy after
+   6 s and had committed up to the end of the log after about 17 s. Check that `up` is 1 and that the lag falls.
+
+The skipped record is lost. The newest-wins rule lets the next update of that entity replace it. Before the change of
+2026-12-20 a skip also lost the history rows of the records between the committed offset and the refused one (2 rows in the
+drill), and a service of an older version can still do that.
+
+Never reset to the latest offset to get rid of the loop. That skips every record behind the refused one.
+
 ## See also
 
 [stream-command-stalled.md](stream-command-stalled.md)

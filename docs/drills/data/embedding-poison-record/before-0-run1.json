@@ -1,0 +1,30 @@
+{
+  "unsettled": 0,
+  "after": 3,
+  "loop_seconds": 60.0,
+  "bad_offset_from_log": 3,
+  "state_in_loop": {
+    "current": 3,
+    "log_end": 4,
+    "lag": 1
+  },
+  "committed_in_loop": 3,
+  "unsettled_before_bad": 0,
+  "seconds_until_group_empty": 0.9484880000818521,
+  "stop_to_reset_seconds": 20.076712667010725,
+  "reset_planned": null,
+  "reset_executed": null,
+  "reset_exit_code": 0,
+  "seconds_until_healthy": 6.19799237488769,
+  "seconds_until_caught_up": 16.654878083849326,
+  "final_state": {
+    "current": 7,
+    "log_end": 7,
+    "lag": 0
+  },
+  "history_rows_before": 3,
+  "history_rows_after": 6,
+  "history_rows_expected_if_nothing_lost": 6,
+  "history_rows_missing": 0,
+  "date": "2026-12-20"
+}

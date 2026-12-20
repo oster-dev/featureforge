@@ -76,7 +76,7 @@ flowchart TB
 
     subgraph Ops["Operations"]
         direction LR
-        PROM[Prometheus and Grafana<br/>16 alert rules · runbooks] --- DRILL[Recovery drills<br/>8 reports]
+        PROM[Prometheus and Grafana<br/>16 alert rules · runbooks] --- DRILL[Recovery drills<br/>9 reports]
     end
 
     GEN --> PD
@@ -109,7 +109,7 @@ flowchart TB
 | Batch path v1: retrieval and materialization | Feast, point-in-time joins |
 | ML workflow | A Metaflow flow trains from a training dataset, MLflow tracks the run with the lineage of the dataset and registers a model behind a gate (ADR-018) |
 | Observability | Prometheus metrics of the service, the two streaming commands and Flink, provisioned Grafana dashboards, sixteen alert rules with runbooks, an open-load benchmark with a compare script |
-| Recovery | Eight recovery drills with a report each ([docs/drills/](docs/drills/README.md)) |
+| Recovery | Nine recovery drills with a report each ([docs/drills/](docs/drills/README.md)) |
 | Quality | pytest, Ruff, mypy, eight CI jobs |
 
 ---
@@ -754,7 +754,7 @@ Planned and **not implemented**: a list default for the fallback, a notification
 - Serving is measured on one laptop with one service process. The budget is a socket timeout
   and not a deadline over the whole request. Rare bursts of `backend_error` from timeouts
   appeared with both backends, and the cause is open ([docs/benchmarks.md](docs/benchmarks.md)).
-- Alert rules reach an Alertmanager and a webhook sink, and no real channel is connected. Eight recovery drills ran on one laptop with one
+- Alert rules reach an Alertmanager and a webhook sink, and no real channel is connected. Nine recovery drills ran on one laptop with one
   small setup each. A 30 h soak of the generic Flink job passed ([report](docs/benchmarks/soak-stream-job.md)). There is no soak of the whole stack.
 - The TaskManager instability seen in CI is isolated, not explained.
 

@@ -1,0 +1,32 @@
+{
+  "unsettled": 3,
+  "after": 3,
+  "loop_seconds": 60.0,
+  "bad_offset_from_log": 6,
+  "state_in_loop": {
+    "current": 6,
+    "log_end": 7,
+    "lag": 1
+  },
+  "committed_in_loop": 6,
+  "unsettled_before_bad": 0,
+  "seconds_until_group_empty": 0.9662027091253549,
+  "stop_to_reset_seconds": 2.8953910002019256,
+  "reset_plan_raw": "\nGROUP                          TOPIC                          PARTITION  NEW-OFFSET     featureforge-embedding-materializer user-embeddings.validated.v1   0          7              ",
+  "reset_execute_raw": "\nGROUP                          TOPIC                          PARTITION  NEW-OFFSET     featureforge-embedding-materializer user-embeddings.validated.v1   0          7              ",
+  "reset_planned": 7,
+  "reset_executed": 7,
+  "reset_exit_code": 0,
+  "seconds_until_healthy": 6.235717624891549,
+  "seconds_until_caught_up": 16.667733083944768,
+  "final_state": {
+    "current": 10,
+    "log_end": 10,
+    "lag": 0
+  },
+  "history_rows_before": 3,
+  "history_rows_after": 9,
+  "history_rows_expected_if_nothing_lost": 9,
+  "history_rows_missing": 0,
+  "date": "2026-12-20"
+}
