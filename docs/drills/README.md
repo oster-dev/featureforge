@@ -1,7 +1,7 @@
 # Recovery drills
 
 <div align="center">
-<img src="../images/recovery-drills.svg" alt="Eight recovery drills with their main number: JobManager loss 45.7 s, TaskManager loss under load 25.6 to 31.8 s, Kafka broker restart and outage with 0 duplicates, Redis stopped under load 7.3 to 8.3 s, Cassandra stopped under load 16 to 18 s after the fix, store stopped under the materializer 0.2 s to exit code 1, spec upgrade with a longest gap of 0.45 s at the service restart, embedding materializer in a restart loop 135 to 140 s from the fault to the alert, refused record skipped with 0 history rows lost (2 before the fix)." width="820">
+<img src="../images/recovery-drills.svg" alt="Nine recovery drills with their main number: JobManager loss 45.7 s, TaskManager loss under load 25.6 to 31.8 s, Kafka broker restart and outage with 0 duplicates, Redis stopped under load 7.3 to 8.3 s, Cassandra stopped under load 16 to 18 s after the fix, store stopped under the materializer 0.2 s to exit code 1, spec upgrade with a longest gap of 0.45 s at the service restart, embedding materializer in a restart loop 135 to 140 s from the fault to the alert, refused record skipped with 0 history rows lost (2 before the fix)." width="820">
 </div>
 
 Every report names the setup, the result, what it shows and what it does not show. All runs are local, on one laptop, with synthetic data. A result is a measurement of that run, not a guarantee.
