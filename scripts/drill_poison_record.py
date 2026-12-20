@@ -1,19 +1,19 @@
-#!/usr/bin/env python
-"""Drill: skip a record that the parser refuses, for the embedding materializer (ADR-030).
+"""Drill: records that the parser refuses, for the embedding materializer (ADR-031).
 
     python scripts/drill_poison_record.py --dry-run
-    python scripts/drill_poison_record.py --unsettled 0
-    python scripts/drill_poison_record.py --unsettled 3
+    python scripts/drill_poison_record.py --rejected 1
+    python scripts/drill_poison_record.py --rejected 3 --spacing 20
 
 The script starts the stack of drill_crash_loop.py and lets the embedding materializer run healthy.
-With --unsettled N it then sends N valid records and the refused record right after each other, so
-the N records are written to Redis before the failure but are not settled. The service stops at the
-refused record and the restart policy starts it again in a loop. After --loop-seconds the script
-reads the offset from the log and the committed offset from the group, stops the service, waits until
-the group is empty, sets the committed offset behind the refused record with kafka-consumer-groups,
-sends --after valid records, starts the service and measures the time until it is healthy and has
-caught up. It compares the rows of the history table with the number of valid records that were
-sent. The report goes to output/drills/. Run it alone: it uses the ports 9090 and 9092 of the host.
+It then sends --before valid records, --rejected refused records (--spacing seconds apart) and
+--after valid records. The service counts and skips the refused records. The script measures whether
+the service keeps running (one start, no failure in the log), the count in Prometheus, the state of
+the alert StreamRecordsRejected, the time until the group has caught up, and compares the rows of the
+history table with the number of valid records that were sent. The report goes to output/drills/.
+Run it alone: it uses the ports 9090 and 9092 of the host.
+
+Before ADR-031 the service stopped at a refused record, and an earlier version of this script
+measured the way out with an offset reset (report of 2026-12-20, ADR-030).
 """
 
 from __future__ import annotations
@@ -25,6 +25,8 @@ import re
 import subprocess
 import sys
 import time
+import urllib.parse
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -40,9 +42,13 @@ _spec.loader.exec_module(base)
 OUTPUT_DIR = ROOT / "output" / "drills"
 GROUP = "featureforge-embedding-materializer"
 GROUPS_TOOL = "/opt/kafka/bin/kafka-consumer-groups.sh"
-INITIAL = 6
-STATES = {"Stable", "Empty", "Dead", "PreparingRebalance", "CompletingRebalance"}
-FAILED = re.compile(r"Materialization failed at partition=(\d+) offset=(\d+)")
+PROMETHEUS = "http://127.0.0.1:9090"
+COUNT_QUERY = 'sum(featureforge_stream_records_total{outcome=~"rejected_.*"})'
+ALERT_QUERY = 'ALERTS{alertname="StreamRecordsRejected"}'
+REJECTED = re.compile(r"Record rejected: reason=(\w+) partition=(\d+) offset=(\d+)")
+STARTS = re.compile(r"\bStart: spec=")
+FAILED = "Materialization failed"
+WARM_RECORDS = 3
 HISTORY_ROWS = """\
 from pathlib import Path
 
@@ -56,10 +62,17 @@ print("history rows:", history.table.scan().to_arrow().num_rows)
 """
 
 
-def parse_failed_offset(log: str) -> tuple[int, int] | None:
-    """The partition and offset of the last failure that the service logged."""
-    found = FAILED.findall(log)
-    return (int(found[-1][0]), int(found[-1][1])) if found else None
+def parse_rejected(log: str) -> list[tuple[str, int, int]]:
+    """Reason, partition and offset of each record that the service rejected, in log order."""
+    return [(reason, int(part), int(offset)) for reason, part, offset in REJECTED.findall(log)]
+
+
+def count_starts(log: str) -> int:
+    return len(STARTS.findall(log))
+
+
+def count_failures(log: str) -> int:
+    return log.count(FAILED)
 
 
 def _number(token: str) -> int | None:
@@ -78,25 +91,30 @@ def parse_describe(text: str, topic: str, partition: int) -> dict[str, int | Non
     return None
 
 
-def parse_state(text: str) -> str | None:
-    for line in text.splitlines():
-        for token in line.split():
-            if token in STATES:
-                return token
-    return None
+def parse_vector(payload: dict[str, Any]) -> float | None:
+    """The sum of an instant vector of Prometheus, or None when it is empty."""
+    results = payload.get("data", {}).get("result", [])
+    if not results:
+        return None
+    return sum(float(item["value"][1]) for item in results)
 
 
-def parse_reset_plan(text: str, topic: str, partition: int) -> int | None:
-    """The new offset of the partition. The tool prints the header and the row on one line."""
-    parts = text.split()
-    for index, token in enumerate(parts[:-2]):
-        if token == topic and parts[index + 1] == str(partition):
-            return _number(parts[index + 2])
-    return None
+def alert_states(payload: dict[str, Any]) -> list[str]:
+    results = payload.get("data", {}).get("result", [])
+    return sorted(item["metric"].get("alertstate", "") for item in results)
 
 
 def history_missing(expected: int, observed: int) -> int:
     return expected - observed
+
+
+def prometheus(query: str) -> dict[str, Any]:
+    url = f"{PROMETHEUS}/api/v1/query?{urllib.parse.urlencode({'query': query})}"
+    try:
+        with urllib.request.urlopen(url, timeout=10) as response:
+            return json.load(response)
+    except (OSError, ValueError):
+        return {}
 
 
 def kafka_groups(*arguments: str) -> tuple[int, str]:
@@ -129,6 +147,14 @@ def produce(entities: int, seed: int) -> None:
         raise RuntimeError("the producer did not deliver its records")
 
 
+def send_invalid(topic: str) -> None:
+    base.compose(
+        "exec", "-T", "kafka", "/opt/kafka/bin/kafka-console-producer.sh",
+        "--bootstrap-server", "kafka:29092", "--topic", topic,
+        input_text=base.INVALID_RECORD + "\n",
+    )  # fmt: skip
+
+
 def wait_until(check, timeout: float, pause: float = 2.0) -> float | None:
     begin = time.monotonic()
     while time.monotonic() - begin < timeout:
@@ -158,81 +184,60 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     compose("up", "-d", "--build", "--wait", base.SERVICE)
     compose("up", "-d", "--wait", "prometheus")
 
-    produce(3, 7)
+    produce(WARM_RECORDS, 7)
     base.wait_for_up(90)
     time.sleep(args.warmup)
     rows_before = history_rows()
 
-    if args.unsettled:
-        produce(args.unsettled, 8)
-    compose(
-        "exec", "-T", "kafka", "/opt/kafka/bin/kafka-console-producer.sh",
-        "--bootstrap-server", "kafka:29092", "--topic", topic,
-        input_text=base.INVALID_RECORD + "\n",
-    )  # fmt: skip
-    time.sleep(args.loop_seconds)
-
-    failed = parse_failed_offset(
-        compose("logs", "--no-color", "--tail", "400", base.SERVICE, check=False)
-    )
-    if failed is None:
-        raise RuntimeError("the log does not name the offset of a failure")
-    partition, bad_offset = failed
-    _, text = kafka_groups("--describe", "--group", GROUP)
-    in_loop = parse_describe(text, topic, partition)
-
-    compose("stop", base.SERVICE)
-    stopped = time.monotonic()
-    empty_after = wait_until(
-        lambda: parse_state(kafka_groups("--describe", "--group", GROUP, "--state")[1]) == "Empty",
-        args.empty_timeout,
-        5.0,
-    )
-    scope = (f"{topic}:{partition}", "--to-offset", str(bad_offset + 1))
-    _, plan_text = kafka_groups(
-        "--reset-offsets", "--group", GROUP, "--topic", scope[0], *scope[1:], "--dry-run"
-    )
-    planned = parse_reset_plan(plan_text, topic, partition)
-    code, execute_text = kafka_groups(
-        "--reset-offsets", "--group", GROUP, "--topic", scope[0], *scope[1:], "--execute"
-    )
-    executed = parse_reset_plan(execute_text, topic, partition)
-    reset_seconds = time.monotonic() - stopped
-
+    if args.before:
+        produce(args.before, 8)
+    for index in range(args.rejected):
+        if index:
+            time.sleep(args.spacing)
+        send_invalid(topic)
     produce(args.after, 9)
-    started = time.monotonic()
-    compose("up", "-d", "--wait", base.SERVICE)
-    healthy = time.monotonic() - started
+    sent = time.monotonic()
 
     def caught_up() -> bool:
-        state = parse_describe(kafka_groups("--describe", "--group", GROUP)[1], topic, partition)
+        state = parse_describe(kafka_groups("--describe", "--group", GROUP)[1], topic, 0)
         return state is not None and state["lag"] == 0 and state["current"] == state["log_end"]
 
     caught = wait_until(caught_up, args.catch_up_timeout, 2.0)
+    caught_seconds = (time.monotonic() - sent) if caught is not None else None
+
+    def counted() -> bool:
+        value = parse_vector(prometheus(COUNT_QUERY))
+        return value is not None and value >= args.rejected
+
+    counted_after = wait_until(counted, args.metric_wait, 5.0)
+    count = parse_vector(prometheus(COUNT_QUERY))
+    time.sleep(args.alert_wait)
+    states = alert_states(prometheus(ALERT_QUERY))
+
+    log = compose("logs", "--no-color", "--tail", "2000", base.SERVICE, check=False)
+    rejected = parse_rejected(log)
     time.sleep(args.settle_wait)
     rows_after = history_rows()
-    expected = rows_before + args.unsettled + args.after
-    final = parse_describe(kafka_groups("--describe", "--group", GROUP)[1], topic, partition)
+    expected = rows_before + args.before + args.after
+    final = parse_describe(kafka_groups("--describe", "--group", GROUP)[1], topic, 0)
     result = {
-        "unsettled": args.unsettled,
+        "before": args.before,
+        "rejected": args.rejected,
+        "spacing_seconds": args.spacing,
         "after": args.after,
-        "loop_seconds": args.loop_seconds,
-        "bad_offset_from_log": bad_offset,
-        "state_in_loop": in_loop,
-        "committed_in_loop": in_loop["current"] if in_loop else None,
-        "unsettled_before_bad": (bad_offset - in_loop["current"])
-        if in_loop and in_loop["current"] is not None
-        else None,
-        "seconds_until_group_empty": empty_after,
-        "stop_to_reset_seconds": reset_seconds,
-        "reset_plan_raw": plan_text,
-        "reset_execute_raw": execute_text,
-        "reset_planned": planned,
-        "reset_executed": executed,
-        "reset_exit_code": code,
-        "seconds_until_healthy": healthy,
-        "seconds_until_caught_up": (time.monotonic() - started) if caught is not None else None,
+        "rejected_in_log": [
+            {"reason": reason, "partition": part, "offset": offset}
+            for reason, part, offset in rejected
+        ],
+        "service_starts": count_starts(log),
+        "failures_in_log": count_failures(log),
+        "seconds_until_caught_up_after_the_last_send": caught_seconds,
         "final_state": final,
+        "expected_log_end": WARM_RECORDS + args.before + args.rejected + args.after,
+        "rejected_count_in_prometheus": count,
+        "seconds_until_counted_after_caught_up": counted_after,
+        "alert_wait_seconds": args.alert_wait,
+        "alert_states": states,
         "history_rows_before": rows_before,
         "history_rows_after": rows_after,
         "history_rows_expected_if_nothing_lost": expected,
@@ -240,30 +245,35 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "date": time.strftime("%Y-%m-%d", time.gmtime()),
     }
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    (OUTPUT_DIR / f"poison-record-unsettled-{args.unsettled}.json").write_text(
+    (OUTPUT_DIR / f"poison-record-rejected-{args.rejected}.json").write_text(
         json.dumps(result, indent=2) + "\n"
     )
     return result
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Drill: skip a record that the parser refuses.")
-    parser.add_argument("--unsettled", type=int, default=0, help="valid records right before it")
-    parser.add_argument("--after", type=int, default=3, help="valid records behind the skip")
-    parser.add_argument("--loop-seconds", type=float, default=60.0)
+    parser = argparse.ArgumentParser(description="Drill: records that the parser refuses.")
+    parser.add_argument(
+        "--before", type=int, default=3, help="valid records before the first fault"
+    )
+    parser.add_argument("--rejected", type=int, default=1, help="refused records")
+    parser.add_argument("--spacing", type=float, default=20.0, help="seconds between refused ones")
+    parser.add_argument("--after", type=int, default=3, help="valid records behind the last fault")
     parser.add_argument("--warmup", type=float, default=30.0)
-    parser.add_argument("--empty-timeout", type=float, default=180.0)
     parser.add_argument("--catch-up-timeout", type=float, default=120.0)
+    parser.add_argument("--metric-wait", type=float, default=60.0)
+    parser.add_argument("--alert-wait", type=float, default=45.0)
     parser.add_argument("--settle-wait", type=float, default=8.0)
     parser.add_argument("--keep", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
+    if args.rejected < 1:
+        parser.error("--rejected must be at least 1")
     if args.dry_run:
+        print(f"project {base.PROJECT}, group {GROUP}")
         print(
-            f"project {base.PROJECT}, group {GROUP}, {args.unsettled} valid records before the fault"
-        )
-        print(
-            f"loop {args.loop_seconds:.0f} s, then stop, reset behind the record, {args.after} valid records"
+            f"{args.before} valid records, {args.rejected} refused ones {args.spacing:.0f} s apart, "
+            f"{args.after} valid records, then {args.alert_wait:.0f} s for the alert"
         )
         return 0
     try:

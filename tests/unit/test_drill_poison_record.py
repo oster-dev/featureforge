@@ -18,15 +18,60 @@ featureforge-embedding-materializer {TOPIC} 0          6               7        
 """
 
 
-def test_the_last_logged_failure_gives_partition_and_offset():
+def vector(*values):
+    result = [{"metric": {}, "value": [1.0, str(value)]} for value in values]
+    return {"status": "success", "data": {"resultType": "vector", "result": result}}
+
+
+def test_the_rejected_records_of_the_log_give_reason_partition_and_offset():
     log = (
-        "ERROR x Materialization failed at partition=0 offset=6\n"
-        "ValueError: record fields do not match\n"
-        "ERROR x Materialization failed at partition=0 offset=9\n"
+        "WARNING x Record rejected: reason=rejected_embedding_contract_violation "
+        "partition=0 offset=6 detail=bad\n"
+        "INFO x something else\n"
+        "WARNING x Record rejected: reason=rejected_tombstone partition=0 offset=9 detail=x\n"
     )
 
-    assert drill.parse_failed_offset(log) == (0, 9)
-    assert drill.parse_failed_offset("nothing here") is None
+    assert drill.parse_rejected(log) == [
+        ("rejected_embedding_contract_violation", 0, 6),
+        ("rejected_tombstone", 0, 9),
+    ]
+    assert drill.parse_rejected("nothing here") == []
+
+
+def test_the_starts_and_the_failures_of_the_service_are_counted():
+    log = (
+        "INFO x Start: spec=user_embedding topic=t group=g start_offset=0 end_offset=3 bounded=False\n"
+        "ERROR x Materialization failed at partition=0 offset=4\n"
+    )
+
+    assert drill.count_starts(log) == 1
+    assert drill.count_failures(log) == 1
+    assert drill.count_starts("") == 0
+    assert drill.count_failures("") == 0
+
+
+def test_a_vector_is_summed_and_an_empty_one_is_none():
+    assert drill.parse_vector(vector(1)) == 1.0
+    assert drill.parse_vector(vector(1, 2)) == 3.0
+    assert drill.parse_vector(vector()) is None
+    assert drill.parse_vector({}) is None
+
+
+def test_the_states_of_an_alert_are_listed():
+    payload = {
+        "data": {
+            "result": [
+                {
+                    "metric": {"alertname": "StreamRecordsRejected", "alertstate": "pending"},
+                    "value": [1, "1"],
+                }
+            ]
+        }
+    }
+
+    assert drill.alert_states(payload) == ["pending"]
+    assert drill.alert_states(vector()) == []
+    assert drill.alert_states({}) == []
 
 
 def test_describe_reads_current_end_and_lag_of_the_partition():
@@ -41,33 +86,6 @@ def test_describe_keeps_a_missing_value_as_none():
     assert drill.parse_describe(text, TOPIC, 0) == {"current": None, "log_end": 7, "lag": None}
 
 
-def test_the_state_of_a_group_is_found_in_its_row():
-    text = (
-        "GROUP COORDINATOR (ID) ASSIGNMENT-STRATEGY STATE #MEMBERS\n"
-        "featureforge-embedding-materializer kafka:9092 (1) range Empty 0\n"
-    )
-
-    assert drill.parse_state(text) == "Empty"
-    assert drill.parse_state("Error: group does not exist") is None
-
-
-def test_the_reset_plan_names_the_new_offset():
-    text = f"GROUP TOPIC PARTITION NEW-OFFSET\nfeatureforge-embedding-materializer {TOPIC} 0 7\n"
-
-    assert drill.parse_reset_plan(text, TOPIC, 0) == 7
-    assert drill.parse_reset_plan("Error: group is not inactive", TOPIC, 0) is None
-
-
 def test_missing_history_rows_are_expected_minus_observed():
     assert drill.history_missing(12, 9) == 3
     assert drill.history_missing(12, 12) == 0
-
-
-def test_the_reset_plan_may_be_printed_on_one_line():
-    text = (
-        "\nGROUP                          TOPIC                          PARTITION  NEW-OFFSET     "
-        f"featureforge-embedding-materializer {TOPIC}   0          7              "
-    )
-
-    assert drill.parse_reset_plan(text, TOPIC, 0) == 7
-    assert drill.parse_reset_plan(text, TOPIC, 1) is None

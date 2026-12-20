@@ -18,6 +18,11 @@ All notable changes, by topic. The delivery status and every known limit are in
   `rejected_tombstone`, `rejected_invalid_encoding`, `rejected_invalid_json` and
   `rejected_embedding_contract_violation`, and it stops after more than `--max-consecutive-rejected`
   (default 100) of them in a row (ADR-031). `StreamRecordsRejected` covers them.
+- The drill `scripts/drill_poison_record.py` now measures this skip. With one refused record the service
+  is not restarted, the count in Prometheus is 1, the group has caught up 7.0 s after the last record, no
+  history row is missing and no alert is active. With three refused records 20 s apart
+  `StreamRecordsRejected` is `pending`. The report keeps the measurement of the offset reset from before
+  ADR-031.
 
 ## 1.0.0
 

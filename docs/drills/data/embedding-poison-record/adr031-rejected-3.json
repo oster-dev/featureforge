@@ -1,0 +1,43 @@
+{
+  "before": 3,
+  "rejected": 3,
+  "spacing_seconds": 20.0,
+  "after": 3,
+  "rejected_in_log": [
+    {
+      "reason": "rejected_embedding_contract_violation",
+      "partition": 0,
+      "offset": 6
+    },
+    {
+      "reason": "rejected_embedding_contract_violation",
+      "partition": 0,
+      "offset": 7
+    },
+    {
+      "reason": "rejected_embedding_contract_violation",
+      "partition": 0,
+      "offset": 8
+    }
+  ],
+  "service_starts": 1,
+  "failures_in_log": 0,
+  "seconds_until_caught_up_after_the_last_send": 7.040934291901067,
+  "final_state": {
+    "current": 12,
+    "log_end": 12,
+    "lag": 0
+  },
+  "expected_log_end": 12,
+  "rejected_count_in_prometheus": 3.0,
+  "seconds_until_counted_after_caught_up": 0.003593000117689371,
+  "alert_wait_seconds": 45.0,
+  "alert_states": [
+    "pending"
+  ],
+  "history_rows_before": 3,
+  "history_rows_after": 9,
+  "history_rows_expected_if_nothing_lost": 9,
+  "history_rows_missing": 0,
+  "date": "2026-12-20"
+}
