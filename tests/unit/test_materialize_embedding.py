@@ -35,6 +35,7 @@ def make_arguments(**overrides):
         "key_prefix": "featureforge-stream:test:embedding",
         "commit_every": 1000,
         "commit_interval_seconds": 5.0,
+        "max_consecutive_rejected": 100,
         "bounded": True,
     }
     values.update(overrides)
@@ -146,7 +147,16 @@ class FakeHistory:
 
 
 class Run:
-    def __init__(self, monkeypatch, *, messages, outcomes, history_factory, commit_every=1000):
+    def __init__(
+        self,
+        monkeypatch,
+        *,
+        messages,
+        outcomes,
+        history_factory,
+        commit_every=1000,
+        max_consecutive_rejected=100,
+    ):
         self.actions = []
         self.consumer = FakeConsumer(high=len(messages), messages=messages, actions=self.actions)
         self.history = history_factory(self.actions)
@@ -159,7 +169,9 @@ class Run:
         monkeypatch.setattr(module, "open_embedding_store", open_store)
         monkeypatch.setattr(module, "Consumer", Mock(return_value=self.consumer))
         monkeypatch.setattr(module, "open_history", Mock(return_value=self.history))
-        self.arguments = make_arguments(commit_every=commit_every)
+        self.arguments = make_arguments(
+            commit_every=commit_every, max_consecutive_rejected=max_consecutive_rejected
+        )
 
     def run(self):
         return module.materialize(self.arguments, SPEC)
@@ -260,7 +272,7 @@ def test_a_failed_append_commits_no_offset(monkeypatch):
     assert run.consumer.commits == []
 
 
-def test_an_invalid_record_stops_the_run_before_any_write(monkeypatch):
+def test_an_invalid_record_is_counted_and_skipped(monkeypatch):
     run = Run(
         monkeypatch,
         messages=[message(0, dim=DIM + 1)],
@@ -268,11 +280,10 @@ def test_an_invalid_record_stops_the_run_before_any_write(monkeypatch):
         history_factory=fake_history,
     )
 
-    with pytest.raises(ValueError):
-        run.run()
+    results = run.run()
 
-    assert run.actions == []
-    assert run.consumer.commits == []
+    assert results == {"rejected_embedding_contract_violation": 1}
+    assert run.actions == [("commit", 1)]
 
 
 def test_a_cassandra_spec_is_refused():
@@ -414,90 +425,97 @@ def test_a_stop_signal_ends_the_wait_on_an_empty_topic():
     assert result is None
 
 
-def test_a_refused_record_settles_the_records_before_it(monkeypatch):
+def test_a_refused_record_between_valid_ones_is_skipped(monkeypatch):
     run = Run(
         monkeypatch,
-        messages=[message(0, "user_000001"), message(1, "user_000002"), message(2, dim=DIM + 1)],
+        messages=[message(0, "user_000001"), message(1, dim=DIM + 1), message(2, "user_000002")],
         outcomes=["written", "written"],
         history_factory=fake_history,
     )
 
-    with pytest.raises(ValueError, match="embedding must be a list"):
-        run.run()
+    results = run.run()
 
+    assert results == {"written": 2, "rejected_embedding_contract_violation": 1}
     assert run.actions == [
         ("write", "user_000001"),
         ("write", "user_000002"),
         ("append", ["user_000001", "user_000002"]),
-        ("commit", 2),
-    ]
-    assert run.consumer.commits == [2]
-
-
-def test_a_tombstone_settles_the_records_before_it(monkeypatch):
-    run = Run(
-        monkeypatch,
-        messages=[message(0), FakeMessage(1, None)],
-        outcomes=["written"],
-        history_factory=fake_history,
-    )
-
-    with pytest.raises(ValueError, match="tombstones"):
-        run.run()
-
-    assert run.actions == [
-        ("write", "user_000001"),
-        ("append", ["user_000001"]),
-        ("commit", 1),
+        ("commit", 3),
     ]
 
 
-def test_a_refused_record_after_a_settle_commits_nothing_new(monkeypatch):
+def test_each_kind_of_refusal_has_its_own_outcome(monkeypatch):
     run = Run(
         monkeypatch,
-        messages=[message(0), message(1, dim=DIM + 1)],
-        outcomes=["written"],
-        history_factory=fake_history,
-        commit_every=1,
-    )
-
-    with pytest.raises(ValueError):
-        run.run()
-
-    assert run.actions == [
-        ("write", "user_000001"),
-        ("append", ["user_000001"]),
-        ("commit", 1),
-    ]
-    assert run.consumer.commits == [1]
-
-
-def test_without_a_history_a_refused_record_commits_the_written_ones(monkeypatch):
-    run = Run(
-        monkeypatch,
-        messages=[message(0), message(1, dim=DIM + 1)],
-        outcomes=["written"],
+        messages=[
+            FakeMessage(0, None),
+            FakeMessage(1, b"\xff\xff\xff"),
+            FakeMessage(2, b"{not json"),
+            message(3, dim=DIM + 1),
+        ],
+        outcomes=[],
         history_factory=no_history,
     )
 
-    with pytest.raises(ValueError):
-        run.run()
+    results = run.run()
 
-    assert run.actions == [("write", "user_000001"), ("commit", 1)]
+    assert results == {
+        "rejected_tombstone": 1,
+        "rejected_invalid_encoding": 1,
+        "rejected_invalid_json": 1,
+        "rejected_embedding_contract_violation": 1,
+    }
+    assert run.actions == [("commit", 4)]
 
 
-def test_a_failed_settle_before_a_refused_record_commits_nothing(monkeypatch):
+def test_a_run_of_refusals_beyond_the_limit_stops_after_settling(monkeypatch):
     run = Run(
         monkeypatch,
-        messages=[message(0), message(1, dim=DIM + 1)],
+        messages=[
+            message(0, "user_000001"),
+            message(1, dim=DIM + 1),
+            message(2, dim=DIM + 1),
+            message(3, dim=DIM + 1),
+        ],
         outcomes=["written"],
-        history_factory=lambda actions: FakeHistory(actions, error=RuntimeError("catalog down")),
+        history_factory=fake_history,
+        max_consecutive_rejected=2,
     )
 
-    with pytest.raises(RuntimeError, match="catalog down"):
+    with pytest.raises(RuntimeError, match="3 records in a row were rejected"):
         run.run()
 
-    assert run.consumer.commits == []
+    assert run.actions == [
+        ("write", "user_000001"),
+        ("append", ["user_000001"]),
+        ("commit", 3),
+    ]
+
+
+def test_a_valid_record_resets_the_count_of_refusals(monkeypatch):
+    run = Run(
+        monkeypatch,
+        messages=[
+            message(0, dim=DIM + 1),
+            message(1, dim=DIM + 1),
+            message(2, "user_000001"),
+            message(3, dim=DIM + 1),
+            message(4, dim=DIM + 1),
+        ],
+        outcomes=["written"],
+        history_factory=no_history,
+        max_consecutive_rejected=2,
+    )
+
+    results = run.run()
+
+    assert results == {"rejected_embedding_contract_violation": 4, "written": 1}
+    assert run.actions == [("write", "user_000001"), ("commit", 5)]
+
+
+def test_the_limit_of_refusals_must_be_positive():
+    with pytest.raises(ValueError, match="--max-consecutive-rejected must be positive"):
+        module.materialize(make_arguments(max_consecutive_rejected=0), SPEC)
 
 
 def written_then_store_down():

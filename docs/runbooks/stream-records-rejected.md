@@ -1,10 +1,10 @@
-# Runbook: the event writer rejects records
+# Runbook: a streaming command rejects records
 
 Alert: `StreamRecordsRejected` (warning).
 
 ## Symptom
 
-The event writer counted rejected payloads for ten minutes.
+The event writer or the embedding materializer counted rejected payloads for ten minutes.
 
 ## What it means
 
@@ -12,6 +12,11 @@ A payload is rejected as `rejected_invalid_json`, `rejected_invalid_encoding`,
 `rejected_event_contract_violation` or `rejected_tombstone`. Rejected payloads are counted and not
 stored, because they are not facts, and the offset moves past them. A sustained rejection points to a
 producer that breaks the event contract.
+
+The embedding materializer counts the same way (ADR-031). A record that breaks the contract of its
+parser is `rejected_embedding_contract_violation`, and it stops only when more than
+`--max-consecutive-rejected` records in a row (default 100) are rejected. The label `component` of
+`featureforge_stream_records_total` tells the commands apart.
 
 ## First checks
 

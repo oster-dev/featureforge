@@ -57,6 +57,15 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--key-prefix", default=None)
     parser.add_argument("--commit-every", type=int, default=1000)
     parser.add_argument(
+        "--max-consecutive-rejected",
+        type=int,
+        default=100,
+        help=(
+            "Stop the run when more than this many records in a row are rejected "
+            "(default %(default)s). A valid record resets the count."
+        ),
+    )
+    parser.add_argument(
         "--commit-interval-seconds",
         type=float,
         default=5.0,
@@ -174,6 +183,15 @@ def wait_for_first_record(
     return None
 
 
+def rejection_reason(error: ValueError) -> str:
+    """The outcome of a record that the parser refuses; the names follow the event writer."""
+    if isinstance(error, UnicodeDecodeError):
+        return "rejected_invalid_encoding"
+    if isinstance(error, json.JSONDecodeError):
+        return "rejected_invalid_json"
+    return "rejected_embedding_contract_violation"
+
+
 def settle(
     consumer: Consumer,
     partition: TopicPartition,
@@ -200,6 +218,8 @@ def materialize(
         raise ValueError("--commit-every must be positive")
     if arguments.commit_interval_seconds <= 0:
         raise ValueError("--commit-interval-seconds must be positive")
+    if arguments.max_consecutive_rejected < 1:
+        raise ValueError("--max-consecutive-rejected must be positive")
 
     topic = arguments.topic or default_topic(spec)
     results: Counter = Counter()
@@ -276,6 +296,7 @@ def materialize(
 
             since_commit = 0
             last_offset = None
+            consecutive_rejected = 0
             last_settle = time.monotonic()
 
             while not stop.is_set():
@@ -301,40 +322,56 @@ def materialize(
 
                 metrics.saw(message)
 
+                record = None
+                reason = ""
+                detail = ""
                 try:
                     payload = message.value()
                     if payload is None:
-                        raise ValueError("Embedding tombstones are not supported")
+                        reason = "rejected_tombstone"
+                        detail = "Embedding tombstones are not supported"
+                    else:
+                        record = parse_embedding_record(payload, spec)
+                except ValueError as error:
+                    reason = rejection_reason(error)
+                    detail = str(error)
 
-                    record = parse_embedding_record(payload, spec)
-                except ValueError:
-                    LOGGER.exception(
-                        "Materialization failed at partition=%s offset=%s",
+                if record is None:
+                    LOGGER.warning(
+                        "Record rejected: reason=%s partition=%s offset=%s detail=%s",
+                        reason,
                         message.partition(),
                         message.offset(),
+                        detail,
                     )
-                    # A refused record changes nothing. The records before it are written, so
-                    # settle them first: the committed offset then stands on the refused record.
-                    if since_commit and last_offset is not None:
-                        settle(consumer, partition, last_offset + 1, history, pending)
-                        metrics.committed(consumer, partition, last_offset + 1)
-                    raise
-
-                try:
-                    outcome = store.write(record)
-                    results[outcome] += 1
-                    metrics.record(outcome)
-                    if history is not None and outcome != "stale":
-                        pending.append(
-                            EmbeddingEvidence(record=record, published_at=datetime.now(UTC))
+                    results[reason] += 1
+                    metrics.record(reason)
+                    consecutive_rejected += 1
+                    if consecutive_rejected > arguments.max_consecutive_rejected:
+                        if since_commit and last_offset is not None:
+                            settle(consumer, partition, last_offset + 1, history, pending)
+                            metrics.committed(consumer, partition, last_offset + 1)
+                        raise RuntimeError(
+                            f"{consecutive_rejected} records in a row were rejected, "
+                            f"the last at offset {message.offset()}: {detail}"
                         )
-                except Exception:
-                    LOGGER.exception(
-                        "Materialization failed at partition=%s offset=%s",
-                        message.partition(),
-                        message.offset(),
-                    )
-                    raise
+                else:
+                    consecutive_rejected = 0
+                    try:
+                        outcome = store.write(record)
+                        results[outcome] += 1
+                        metrics.record(outcome)
+                        if history is not None and outcome != "stale":
+                            pending.append(
+                                EmbeddingEvidence(record=record, published_at=datetime.now(UTC))
+                            )
+                    except Exception:
+                        LOGGER.exception(
+                            "Materialization failed at partition=%s offset=%s",
+                            message.partition(),
+                            message.offset(),
+                        )
+                        raise
 
                 message_offset = message.offset()
                 if message_offset is None:

@@ -792,6 +792,7 @@ Planned and **not implemented**: a list default for the fallback, a notification
 | [028](docs/adr/ADR-028-embedding-endpoint.md) | The embedding endpoint of the service |
 | [029](docs/adr/ADR-029-embedding-history.md) | The embedding history table |
 | [030](docs/adr/ADR-030-embedding-materializer.md) | The embedding materializer |
+| [031](docs/adr/ADR-031-embedding-rejected-records.md) | Rejected records in the embedding materializer |
 
 ## Principles
 

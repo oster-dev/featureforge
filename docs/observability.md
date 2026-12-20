@@ -103,7 +103,7 @@ not a delay of the pipeline. The server listens on 127.0.0.1 unless `--metrics-h
 | `StreamBrokerUnreachable` | critical | a command reports no Kafka broker in state UP for 2 minutes | [stream-broker-unreachable](runbooks/stream-broker-unreachable.md) |
 | `StreamCommandStopped` | critical | a command could be scraped within the last day and cannot be scraped for 2 minutes | [stream-process-stopped](runbooks/stream-process-stopped.md) |
 | `StreamLagNotFalling` | warning | the lag is above 5,000 records and has not fallen for 10 minutes | [stream-command-stalled](runbooks/stream-command-stalled.md) |
-| `StreamRecordsRejected` | warning | the event writer rejects records for 10 minutes | [stream-records-rejected](runbooks/stream-records-rejected.md) |
+| `StreamRecordsRejected` | warning | a streaming command rejects records for 10 minutes | [stream-records-rejected](runbooks/stream-records-rejected.md) |
 
 The thresholds are starting values, not SLOs. The alerts about the poll time and the lag need a running command. The alert about a stopped
 command needs a scrape within the last day, so a command that was never started raises nothing,

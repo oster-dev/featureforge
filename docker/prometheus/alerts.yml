@@ -106,7 +106,7 @@ groups:
     labels:
       severity: warning
     annotations:
-      summary: The event writer rejects records
+      summary: A streaming command rejects records
       description: Payloads are rejected as invalid JSON, invalid encoding, tombstones or contract violations. They are counted and not stored. A sustained rejection points to a producer that breaks the event contract.
       runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-records-rejected.md
   - alert: StreamCommandStopped
