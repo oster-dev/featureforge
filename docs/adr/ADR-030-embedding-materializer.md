@@ -23,13 +23,17 @@ bound to `FeatureSpec`, `FeatureRecord` and the `OnlineStore` protocol.
 - **Topic.** The default is `source` of the spec. The topic must have one partition.
 - **Store.** Redis only. A spec that names Cassandra is refused with a clear error.
 - **Failures.** An invalid record, a store conflict or a history conflict stops the run. Nothing
-  beyond the last settled write is committed.
+  beyond the last settled write is committed. (Changed 2026-12-20.) A record that the parser
+  refuses, a tombstone included, changes nothing, so the run settles its pending evidence and
+  its offset first and then raises. The committed offset then stands on the refused record and
+  no history row of an earlier record is lost. A failure of the store or of the history still
+  raises without a settle.
 - **Settling.** (Added 2026-12-19.) The pending evidence is appended and the offset is committed
   after `--commit-every` records, after `--commit-interval-seconds` (default 5) also when no
   record arrives, and when the command receives `SIGTERM` or `SIGINT`. The first version
   settled only after `--commit-every` records and at the end of a bounded run, so a service with
   little traffic kept its history and offset open without limit and lost both on `SIGTERM`.
-  A failure still raises without a settle.
+  A failure of the store or of the history still raises without a settle.
 
 ## Consequences
 

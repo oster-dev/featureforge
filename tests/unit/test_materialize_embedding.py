@@ -412,3 +412,109 @@ def test_a_stop_signal_ends_the_wait_on_an_empty_topic():
     result = module.wait_for_first_record(consumer, Mock(), "topic", stop, Mock(), delay_seconds=0)
 
     assert result is None
+
+
+def test_a_refused_record_settles_the_records_before_it(monkeypatch):
+    run = Run(
+        monkeypatch,
+        messages=[message(0, "user_000001"), message(1, "user_000002"), message(2, dim=DIM + 1)],
+        outcomes=["written", "written"],
+        history_factory=fake_history,
+    )
+
+    with pytest.raises(ValueError, match="embedding must be a list"):
+        run.run()
+
+    assert run.actions == [
+        ("write", "user_000001"),
+        ("write", "user_000002"),
+        ("append", ["user_000001", "user_000002"]),
+        ("commit", 2),
+    ]
+    assert run.consumer.commits == [2]
+
+
+def test_a_tombstone_settles_the_records_before_it(monkeypatch):
+    run = Run(
+        monkeypatch,
+        messages=[message(0), FakeMessage(1, None)],
+        outcomes=["written"],
+        history_factory=fake_history,
+    )
+
+    with pytest.raises(ValueError, match="tombstones"):
+        run.run()
+
+    assert run.actions == [
+        ("write", "user_000001"),
+        ("append", ["user_000001"]),
+        ("commit", 1),
+    ]
+
+
+def test_a_refused_record_after_a_settle_commits_nothing_new(monkeypatch):
+    run = Run(
+        monkeypatch,
+        messages=[message(0), message(1, dim=DIM + 1)],
+        outcomes=["written"],
+        history_factory=fake_history,
+        commit_every=1,
+    )
+
+    with pytest.raises(ValueError):
+        run.run()
+
+    assert run.actions == [
+        ("write", "user_000001"),
+        ("append", ["user_000001"]),
+        ("commit", 1),
+    ]
+    assert run.consumer.commits == [1]
+
+
+def test_without_a_history_a_refused_record_commits_the_written_ones(monkeypatch):
+    run = Run(
+        monkeypatch,
+        messages=[message(0), message(1, dim=DIM + 1)],
+        outcomes=["written"],
+        history_factory=no_history,
+    )
+
+    with pytest.raises(ValueError):
+        run.run()
+
+    assert run.actions == [("write", "user_000001"), ("commit", 1)]
+
+
+def test_a_failed_settle_before_a_refused_record_commits_nothing(monkeypatch):
+    run = Run(
+        monkeypatch,
+        messages=[message(0), message(1, dim=DIM + 1)],
+        outcomes=["written"],
+        history_factory=lambda actions: FakeHistory(actions, error=RuntimeError("catalog down")),
+    )
+
+    with pytest.raises(RuntimeError, match="catalog down"):
+        run.run()
+
+    assert run.consumer.commits == []
+
+
+def written_then_store_down():
+    yield "written"
+    raise RuntimeError("store down")
+
+
+def test_a_store_failure_still_raises_without_a_settle(monkeypatch):
+    run = Run(
+        monkeypatch,
+        messages=[message(0, "user_000001"), message(1, "user_000002")],
+        outcomes=written_then_store_down(),
+        history_factory=fake_history,
+    )
+
+    with pytest.raises(RuntimeError, match="store down"):
+        run.run()
+
+    assert run.actions == [("write", "user_000001"), ("write", "user_000002")]
+    assert run.consumer.commits == []
