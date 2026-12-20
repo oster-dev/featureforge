@@ -32,9 +32,11 @@ past it. The alert `StreamRecordsRejected` and its runbook cover that.
 
 ## Consequences
 
-- A producer that breaks single records no longer stops the service. The first signal is the
-  warning `StreamRecordsRejected` after 10 minutes and no longer the critical
-  `StreamCommandStopped` after 2 minutes.
+- A producer that breaks single records no longer stops the service. A lone rejected record
+  leaves the count and a WARNING line with its offset, and it fires no alert: the alert reads
+  the rate of the counter, and a series that starts at 1 has no increase for Prometheus. A
+  sustained rejection fires the warning `StreamRecordsRejected` after 10 minutes and no longer
+  the critical `StreamCommandStopped` after 2 minutes.
 - A rejected update is lost for its entity until the next update of that entity replaces it,
   because the newest write wins. The record can be read from the topic until its retention ends.
 - A run of up to 100 rejected records is tolerated. A longer run stops the service, and the
