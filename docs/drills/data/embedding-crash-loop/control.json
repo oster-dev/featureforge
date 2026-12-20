@@ -1,0 +1,21 @@
+{
+  "starts": 0,
+  "uptimes": [],
+  "delays": [],
+  "exit_codes": [],
+  "still_running": false,
+  "up_samples": 61,
+  "up_share": 0.01639344262295082,
+  "up_changes": 1,
+  "longest_down_seconds": 300.0,
+  "longest_up_seconds": 5.0,
+  "first_pending_after": 19.999729871749878,
+  "pending_seconds": 120.0,
+  "first_firing_after": 139.99972987174988,
+  "firing_seconds": 165.0,
+  "mode": "control",
+  "observe_seconds": 300.0,
+  "final_state": "exited exit=0 restarts=0",
+  "log_tail": "embedding-materializer-1  | 2026-12-20 11:14:43,208 INFO __main__ Topic user-embeddings.validated.v1 holds no record yet, waiting\nembedding-materializer-1  | 2026-12-20 11:14:55,248 INFO __main__ Start: spec=user_embedding topic=user-embeddings.validated.v1 group=featureforge-embedding-materializer start_offset=0 end_offset=6 bounded=False\nembedding-materializer-1  | 2026-12-20 11:15:00,318 INFO __main__ History: 6 of 6 evidence rows added\nembedding-materializer-1  | {\nembedding-materializer-1  |   \"store_results\": {\nembedding-materializer-1  |     \"written\": 6\nembedding-materializer-1  |   }\nembedding-materializer-1  | }\n",
+  "date": "2026-12-20"
+}

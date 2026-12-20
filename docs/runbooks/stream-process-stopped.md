@@ -46,6 +46,8 @@ docker compose --profile materializer logs --tail 50 embedding-materializer
 was stopped (`docker compose stop`, or the profile is down) or that it fails at each start, for
 example because the topic does not exist.
 
+In a restart loop `docker compose ps` shows `Restarting` and the log shows the same exception at each start, for example a record that the parser refuses. Docker waits longer before each restart, up to about a minute. In the [drill](../drills/embedding-crash-loop.md) the alert fired 135 s to 140 s after the fault.
+
 ## What to do
 
 If the log of the event writer says that an event is already known with another payload,

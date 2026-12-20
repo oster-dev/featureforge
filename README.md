@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="docs/images/hero.svg" alt="FeatureForge: one YAML feature spec drives a Flink job, a guarded materializer, an online store on Redis or Cassandra and a serving API with a status for every value. Events and accepted updates are also kept in Iceberg and feed point-in-time training datasets. A Metaflow flow trains from a dataset and registers a model in MLflow. Prometheus and Grafana watch the platform with sixteen alert rules, and seven recovery drills have a report each." width="100%">
+<img src="docs/images/hero.svg" alt="FeatureForge: one YAML feature spec drives a Flink job, a guarded materializer, an online store on Redis or Cassandra and a serving API with a status for every value. Events and accepted updates are also kept in Iceberg and feed point-in-time training datasets. A Metaflow flow trains from a dataset and registers a model in MLflow. Prometheus and Grafana watch the platform with sixteen alert rules, and eight recovery drills have a report each." width="100%">
 
 [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/oster-dev/featureforge)](https://github.com/oster-dev/featureforge/releases)
@@ -78,7 +78,7 @@ The serving service answers every entity and feature with `ok`, `missing`, `stal
 - **Online/offline parity** for one entity over two runs ([test](tests/integration/test_materialize_spec_kafka_to_history.py)).
 - **Feature serving** from Redis or Cassandra behind one contract, measured on one laptop ([ADR-016](docs/adr/ADR-016-feature-serving.md), [benchmarks](docs/benchmarks.md)).
 - **Flink job parallelism** with one watermark per Kafka partition, measured at 1.60 times the throughput at parallelism 2 and 2.56 times at parallelism 4 on one laptop ([ADR-019](docs/adr/ADR-019-per-partition-watermarks-and-source-parallelism.md), [benchmarks](docs/benchmarks-streaming.md)).
-- **Recovery drills** with a report each: a JobManager loss, a TaskManager loss under load, a Kafka broker outage, Redis and Cassandra stopped under load, and a store stopped under the materializer. Sixteen alert rules have runbooks and `promtool` tests ([drills](docs/drills/README.md), [observability](docs/observability.md)).
+- **Recovery drills** with a report each: a JobManager loss, a TaskManager loss under load, a Kafka broker outage, Redis and Cassandra stopped under load, a store stopped under the materializer, a spec upgrade and the embedding materializer in a restart loop. Sixteen alert rules have runbooks and `promtool` tests ([drills](docs/drills/README.md), [observability](docs/observability.md)).
 - **An ML workflow** from a training dataset to a registered model: a time split without a label leak, MLflow tracking with the lineage of the dataset, a gate before the registry and a staging stack ([ADR-018](docs/adr/ADR-018-ml-workflow.md)). Simulated events only.
 
 The platform is the spec-driven path. The Feast-based batch path is batch path v1. It serves the
@@ -251,7 +251,7 @@ flowchart TB
 
     subgraph Ops["Operations"]
         direction LR
-        PROM[Prometheus and Grafana<br/>16 alert rules · runbooks] --- DRILL[Recovery drills<br/>7 reports]
+        PROM[Prometheus and Grafana<br/>16 alert rules · runbooks] --- DRILL[Recovery drills<br/>8 reports]
     end
 
     GEN --> PD
@@ -339,7 +339,7 @@ Every row links to the test that proves it. Open a group to see its rows.
 | [Training datasets and history](#training-datasets-and-history) | 15 | Two explicit modes, the leakage rule, pinned snapshots, the event fact store |
 | [Online stores and feature serving](#online-stores-and-feature-serving) | 9 | One store contract for Redis and Cassandra, a status per entry, fault drills |
 | [Online access](#online-access) | 1 | Batch and streaming features through one client |
-| [Operations and recovery](#operations-and-recovery) | 7 | Alert rules with runbooks, metrics of every command, seven recovery drills with a report |
+| [Operations and recovery](#operations-and-recovery) | 7 | Alert rules with runbooks, metrics of every command, eight recovery drills with a report |
 
 ### Offline and training data
 
@@ -491,12 +491,12 @@ service process. The cause of rare timeout bursts at saturation is open. See [ST
 ### Operations and recovery
 
 Prometheus scrapes the service, the two streaming commands, the embedding materializer and Flink. Sixteen alert rules have a
-runbook and a `promtool` test, and seven recovery drills have a report in
+runbook and a `promtool` test, and eight recovery drills have a report in
 [docs/drills/](docs/drills/README.md). A drill runs from a test or a script, and its report records
 the setup, the numbers and what it does not show.
 
 <div align="center">
-<img src="docs/images/recovery-drills.svg" alt="Seven recovery drills, each run on one laptop: JobManager loss, resubmitted from a retained checkpoint in 45.7 s. TaskManager loss under 10 events per second, running again after 25.6 to 31.8 s with no event lost or counted twice. Kafka broker restart and 130 s outage, no duplicate. Redis stopped for 180 s under 1,000 requests per second, ok again after 7.3 to 8.3 s. Cassandra stopped under load, ok again after 16 to 18 s with the reconnection fix. Online store stopped under the materializer, exit after 0.2 s and a clean resume. Spec upgrade with two versions side by side, longest gap 0.45 s at the service restart." width="820">
+<img src="docs/images/recovery-drills.svg" alt="Eight recovery drills, each run on one laptop: JobManager loss, resubmitted from a retained checkpoint in 45.7 s. TaskManager loss under 10 events per second, running again after 25.6 to 31.8 s with no event lost or counted twice. Kafka broker restart and 130 s outage, no duplicate. Redis stopped for 180 s under 1,000 requests per second, ok again after 7.3 to 8.3 s. Cassandra stopped under load, ok again after 16 to 18 s with the reconnection fix. Online store stopped under the materializer, exit after 0.2 s and a clean resume. Spec upgrade with two versions side by side, longest gap 0.45 s at the service restart. Embedding materializer in a restart loop, Docker starts it 19 times in 10 minutes and the alert StreamCommandStopped fires 135 to 140 s after the fault." width="820">
 </div>
 
 <details>
@@ -596,7 +596,7 @@ follows [v0.1.0](https://github.com/oster-dev/featureforge/releases/tag/v0.1.0),
 foundation. Delivered since then: spec-driven streaming features, label specs, training datasets in
 two modes (event time and published-as-of), an Iceberg event fact store, Redis and Cassandra behind
 one store contract, a feature serving service with measured latency, metrics, a quickstart and a dev
-container, alert rules with runbooks and seven recovery drills for both paths, an ML workflow from a
+container, alert rules with runbooks and eight recovery drills for both paths, an ML workflow from a
 training dataset to a registered model on a local staging stack, and a Spark history join and
 backfill measured up to 50 million rows.
 
@@ -634,7 +634,7 @@ Pick a path by the time you have:
 | [docs/benchmarks-streaming.md](docs/benchmarks-streaming.md) | Streaming job benchmarks: method, numbers and limits |
 | [docs/benchmarks-history-join.md](docs/benchmarks-history-join.md) | Spark history join and backfill at scale: method, numbers and limits |
 | [docs/observability.md](docs/observability.md) | Prometheus and Grafana for the serving and the streaming path, the sixteen alert rules |
-| [docs/drills/](docs/drills/README.md) | Seven recovery drills: setup, numbers, what each shows and what it does not |
+| [docs/drills/](docs/drills/README.md) | Eight recovery drills: setup, numbers, what each shows and what it does not |
 | [docs/runbooks/](docs/runbooks/) | Batch path: stale features, failed backfill, failed materialization. Feature service: down, backend errors, stale entries, slow lookups, slow store, spec rollback. Streaming path: Flink target down, broker unreachable, command stalled, process stopped, records rejected, event identity conflict |
 | [docs/aws-production-profile.md](docs/aws-production-profile.md) | Documented AWS mapping (S3, DynamoDB) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Local setup and test execution |

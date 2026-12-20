@@ -1,0 +1,30 @@
+{
+  "starts": 3,
+  "uptimes": [
+    0.6154289245605469,
+    0.6001536846160889,
+    0.6155972480773926
+  ],
+  "delays": [
+    60.03192949295044,
+    60.032586336135864
+  ],
+  "exit_codes": [
+    1
+  ],
+  "still_running": false,
+  "up_samples": 121,
+  "up_share": 0.008264462809917356,
+  "up_changes": 1,
+  "longest_down_seconds": 600.0,
+  "longest_up_seconds": 5.0,
+  "first_pending_after": 19.999747037887573,
+  "pending_seconds": 120.0,
+  "first_firing_after": 139.99974703788757,
+  "firing_seconds": 465.0,
+  "mode": "crash-loop",
+  "observe_seconds": 600.0,
+  "final_state": "restarting exit=1 restarts=19",
+  "log_tail": "embedding-materializer-1  |     return EmbeddingDecoder(spec).parse(payload)\nembedding-materializer-1  |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^\nembedding-materializer-1  |   File \"/usr/local/lib/python3.13/site-packages/featureforge/streaming/contracts/embedding_record.py\", line 79, in parse\nembedding-materializer-1  |     raise ValueError(\nembedding-materializer-1  |     ...<3 lines>...\nembedding-materializer-1  |     )\nembedding-materializer-1  | ValueError: record fields do not match spec user_embedding: missing ['embedding', 'feature_name', 'feature_schema_version', 'model_version', 'observation_time', 'user_id'], unexpected ['not']\nembedding-materializer-1  | Traceback (most recent call last):\nembedding-materializer-1  |   File \"<frozen runpy>\", line 203, in _run_module_as_main\nembedding-materializer-1  |   File \"<frozen runpy>\", line 88, in _run_code\nembedding-materializer-1  |   File \"/usr/local/lib/python3.13/site-packages/featureforge/streaming/materialize_embedding.py\", line 368, in <module>\nembedding-materializer-1  |     main()\nembedding-materializer-1  |     ~~~~^^\nembedding-materializer-1  |   File \"/usr/local/lib/python3.13/site-packages/featureforge/streaming/materialize_embedding.py\", line 363, in main\nembedding-materializer-1  |     results = materialize(arguments, spec, stop)\nembedding-materializer-1  |   File \"/usr/local/lib/python3.13/site-packages/featureforge/streaming/materialize_embedding.py\", line 309, in materialize\nembedding-materializer-1  |     record = parse_embedding_record(payload, spec)\nembedding-materializer-1  |   File \"/usr/local/lib/python3.13/site-packages/featureforge/streaming/contracts/embedding_record.py\", line 105, in parse_embedding_record\nembedding-materializer-1  |     return EmbeddingDecoder(spec).parse(payload)\nembedding-materializer-1  |            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^\nembedding-materializer-1  |   File \"/usr/local/lib/python3.13/site-packages/featureforge/streaming/contracts/embedding_record.py\", line 79, in parse\nembedding-materializer-1  |     raise ValueError(\nembedding-materializer-1  |     ...<3 lines>...\nembedding-materializer-1  |     )\nembedding-materializer-1  | ValueError: record fields do not match spec user_embedding: missing ['embedding', 'feature_name', 'feature_schema_version', 'model_version', 'observation_time', 'user_id'], unexpected ['not']\n",
+  "date": "2026-12-20"
+}
