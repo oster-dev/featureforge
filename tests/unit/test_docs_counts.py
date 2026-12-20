@@ -19,6 +19,7 @@ DOCUMENTS = [
     "CHANGELOG.md",
     "docs/observability.md",
     "docs/PLATFORM_BLUEPRINT.md",
+    "docs/drills/README.md",
     "docs/images/hero.svg",
     "docs/images/header-observability.svg",
 ]
