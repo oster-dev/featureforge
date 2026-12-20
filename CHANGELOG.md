@@ -10,7 +10,7 @@ All notable changes, by topic. The delivery status and every known limit are in
 - The embedding materializer (ADR-030) runs as a Compose service with the profile `materializer`, a health check, a history volume and the Prometheus job `embedding-materializer`. It settles its history and its offset on an interval and on SIGTERM. At its start it waits for the first record of an empty topic and for the group coordinator, for up to 60 s. `StreamCommandStopped` covers the new job.
 - `scripts/smoke_embedding_materializer.py` checks the service on fresh volumes in a Compose project of its own: it waits on an empty topic without a restart, writes the history rows of the six records that the producer sends and resumes at its committed offset after a restart. The CI job `embedding-materializer-smoke` runs it.
 - `python -m featureforge.streaming.produce_embedding` writes deterministic embedding records into the topic of an embedding spec: N entities with K updates each, unit-length float32 vectors from one seed, and the last round at `--end`. Every record passes the parser of the materializer before the send, and the exit code is 1 when a delivery fails. The smoke check uses it.
-- `EmbeddingServiceBackendErrors` and `EmbeddingServiceStaleEntries` read the embedding metrics of the endpoint (ADR-028) and have a runbook and a `promtool` test each. The documents count sixteen alert rules. A latency alert waits for a latency measurement.
+- `EmbeddingServiceBackendErrors` and `EmbeddingServiceStaleEntries` read the embedding metrics of the endpoint (ADR-028) and have a runbook and a `promtool` test each. The documents count seventeen alert rules.
 - A drill, `scripts/drill_crash_loop.py`, brings the embedding materializer into a restart loop with one record that the parser refuses. Docker started it 19 times in 10 minutes with pauses of up to 60 s, and `StreamCommandStopped` fired 135 s to 140 s after the fault, as after a stop. The documents count nine recovery drills.
 - The embedding materializer settles its pending evidence and its offset before it raises on a record that the parser refuses. The committed offset then stands on that record, and skipping it with `kafka-consumer-groups --reset-offsets` loses no history row. Before the change a skip lost the 2 rows of the records between the committed offset and the refused one (ADR-030).
 - A drill, `scripts/drill_poison_record.py`, skips a refused record with an offset reset and compares the rows of the history. `stream-process-stopped.md` has the steps.
@@ -23,6 +23,7 @@ All notable changes, by topic. The delivery status and every known limit are in
   history row is missing and no alert is active. With three refused records 20 s apart
   `StreamRecordsRejected` is `pending`. The report keeps the measurement of the offset reset from before
   ADR-031.
+- `scripts/benchmark_embedding_serving.py` measures `POST /v1/embeddings/lookup` at fixed request rates with 8, 128 and 768 numbers per vector ([report](docs/benchmarks-embeddings.md)). One process answers 4,000 req/s with 8 numbers, 1,000 with 128 and 300 with 768 at a client p99 up to 25 ms, and it saturates at about 5,700, 2,040 and 470 req/s. Past the limit the service keeps answering with status 200 and fails entries with a `TimeoutError`, 3.7 to 6.0 percent of them at 768 numbers and 500 req/s. `EmbeddingServiceLatencyHigh` fires at a p99 of the lookup duration above 50 ms for 5 minutes, the default budget of the service. The documents count seventeen alert rules.
 
 ## 1.0.0
 
@@ -75,7 +76,7 @@ All notable changes, by topic. The delivery status and every known limit are in
 - An ML workflow: a time split without a label leak, a Metaflow flow, MLflow tracking and a
   registry gate, and a staging stack with S3-compatible storage and PostgreSQL (ADR-018).
 - Observability for the streaming path: metrics of the materializer, the event writer and Flink, a
-  Grafana dashboard, and sixteen alert rules with a runbook and a `promtool` test each.
+  Grafana dashboard, and seventeen alert rules with a runbook and a `promtool` test each.
 - Two runbooks without an alert of their own: a slow store, with the Redis baseline of the dev
   stack, and a spec rollback, which the spec upgrade drill covers with a rollback scenario.
 - Nine recovery drills with a report each: a JobManager loss, a TaskManager loss under load, a Kafka

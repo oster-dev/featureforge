@@ -1,19 +1,22 @@
-# Runbook: embedding service, backend errors and stale entries
+# Runbook: embedding service, backend errors, stale entries and slow lookups
 
-Alerts: `EmbeddingServiceBackendErrors` (critical), `EmbeddingServiceStaleEntries` (warning).
+Alerts: `EmbeddingServiceBackendErrors` (critical), `EmbeddingServiceStaleEntries` (warning),
+`EmbeddingServiceLatencyHigh` (warning).
 
 They read the embedding metrics of the endpoint `POST /v1/embeddings/lookup` (ADR-028). The
 `FeatureService*` alerts read other metrics and stay silent for it.
 
 ## Symptom
 
-More than 1 percent of the embedding entries come back as `backend_error`, or more than 10 percent
-come back as `stale`.
+More than 1 percent of the embedding entries come back as `backend_error`, more than 10 percent
+come back as `stale`, or the p99 of the embedding lookup duration is above 50 ms for five minutes.
 
 ## First checks
 
 ```bash
 curl -s http://127.0.0.1:8080/metrics | grep featureforge_embedding_entries_total
+curl -s http://127.0.0.1:8080/metrics | grep featureforge_embedding_lookup_duration_seconds
+docker stats --no-stream
 docker compose ps redis
 docker compose exec redis redis-cli ping
 docker compose --profile materializer ps embedding-materializer
@@ -28,6 +31,10 @@ docker compose --profile materializer logs --tail 50 embedding-materializer
 | `EmbeddingServiceBackendErrors` | Every entry is a `backend_error` and `redis-cli ping` answers `PONG` | The reader raises for another reason. Read the log of the service (`docker compose logs feature-service --tail 100`) |
 | `EmbeddingServiceStaleEntries` | The embedding materializer is not running or its lag grows | The vectors are older than the `freshness_slo` of the spec (24 h for `user_embedding`). See [stream-process-stopped.md](stream-process-stopped.md) and [stream-command-stalled.md](stream-command-stalled.md) |
 | `EmbeddingServiceStaleEntries` | The materializer runs and its lag is zero | No new vectors reach the topic, or their observation time lies after the reference time. Look at the job that writes `user-embeddings.validated.v1` |
+| `EmbeddingServiceLatencyHigh` | The CPU of the service is near one core | The process is saturated. One process saturated at about 5,700 requests per second with 8 numbers per vector, about 2,040 with 128 and about 470 with 768 ([benchmarks-embeddings.md](../benchmarks-embeddings.md)) |
+| `EmbeddingServiceLatencyHigh` | The CPU of the service is low and the lookup duration is high | The Redis store is slow. Look at `docker compose exec redis redis-cli slowlog get 10` and [store-slow.md](store-slow.md) |
+
+The alert compares the p99 of the lookup duration with 50 ms, the default budget (`--budget-ms`) and the socket timeout of the Redis read. Past the saturation point the service keeps answering with status 200 and fails entries with a `TimeoutError`, so `EmbeddingServiceBackendErrors` follows (the benchmark failed 3.7 to 6.0 percent of the entries at 768 numbers and 500 requests per second). A saturated process whose lookups still end within the budget does not fire this alert (8 numbers per vector at 6,000 requests per second had a histogram p99 of 48 ms).
 
 A vector that nobody refreshes for 48 hours expires from Redis (`online.ttl`) and the entry turns
 `missing`. A long stop of the materializer therefore ends in `missing` and not in `stale`, and
@@ -38,7 +45,8 @@ neither alert fires for `missing`.
 1. Bring the store or the embedding materializer back
    (`docker compose --profile materializer up -d embedding-materializer`). It resumes at its
    committed offset.
-2. Confirm that the share of `backend_error` or `stale` falls in Prometheus and the alert resolves.
+2. Confirm that the share of `backend_error` or `stale`, or the p99 of the lookup duration, falls in Prometheus and the alert resolves.
+3. For `EmbeddingServiceLatencyHigh` caused by saturation, reduce the load or find the client that sends it. There is one process and no scale-out yet.
 
 ## What not to do
 
@@ -50,3 +58,6 @@ record pass.
 The alerts are shown by the `promtool` unit tests in `docker/prometheus/alerts_test.yml`. No
 recovery drill ran for the embedding endpoint, so the time between a fault and the alert is not
 measured.
+
+The limits behind `EmbeddingServiceLatencyHigh` are measured in
+[benchmarks-embeddings.md](../benchmarks-embeddings.md).

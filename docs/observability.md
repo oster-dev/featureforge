@@ -117,12 +117,13 @@ The event writer also stops when it finds an event with a known `event_id` and a
 
 ## Embedding alerts
 
-Two rules read the embedding metrics of the endpoint (`featureforge_embedding_entries_total`). The embedding materializer needs none of its own: its metrics carry `component="materializer"`, so the streaming alerts above cover it, and `StreamCommandStopped` names the job `embedding-materializer`. There is no latency alert for the endpoint, because its latency is not measured yet (STATUS.md).
+Three rules read the embedding metrics of the endpoint (`featureforge_embedding_entries_total` and `featureforge_embedding_lookup_duration_seconds`). The embedding materializer needs none of its own: its metrics carry `component="materializer"`, so the streaming alerts above cover it, and `StreamCommandStopped` names the job `embedding-materializer`. There is no latency alert for the endpoint, because its latency is not measured yet (STATUS.md).
 
 | Alert | Severity | Fires when | Runbook |
 |---|---|---|---|
 | `EmbeddingServiceBackendErrors` | critical | more than 1 percent of the embedding entries are `backend_error` for 2 minutes | [embedding service](runbooks/embedding-service.md) |
 | `EmbeddingServiceStaleEntries` | warning | more than 10 percent of the embedding entries are `stale` for 10 minutes | [embedding service](runbooks/embedding-service.md) |
+| `EmbeddingServiceLatencyHigh` | warning | p99 of the embedding lookup duration above 50 ms for 5 minutes | [embedding service](runbooks/embedding-service.md) |
 
 ## Maintenance alerts
 
@@ -192,8 +193,8 @@ and the limits are in [benchmarks.md](benchmarks.md), "Event loop lag at saturat
 
 ## Alert rules
 
-`docker/prometheus/alerts.yml` holds sixteen rules: the six for the serving path below, the six of
-[Streaming alerts](#streaming-alerts), the two of [Embedding alerts](#embedding-alerts) and the two of [Maintenance alerts](#maintenance-alerts). Prometheus loads them in the
+`docker/prometheus/alerts.yml` holds seventeen rules: the six for the serving path below, the six of
+[Streaming alerts](#streaming-alerts), the three of [Embedding alerts](#embedding-alerts) and the two of [Maintenance alerts](#maintenance-alerts). Prometheus loads them in the
 Compose stack and lists them at [http://127.0.0.1:9090/alerts](http://127.0.0.1:9090/alerts). There
 is an Alertmanager that routes each alert to a webhook sink, see [Notification](#notification). The thresholds are starting values, not SLOs.
 

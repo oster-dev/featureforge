@@ -141,6 +141,15 @@ groups:
       summary: More than 10 percent of the embedding entries are stale
       description: Vectors are older than the freshness SLO of the embedding spec, 24 hours for user_embedding, or lie after the reference time. The embedding materializer may be stopped or behind. The threshold is a starting value.
       runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/embedding-service.md
+  - alert: EmbeddingServiceLatencyHigh
+    expr: histogram_quantile(0.99, sum by (le) (rate(featureforge_embedding_lookup_duration_seconds_bucket[5m]))) > 0.05
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: The p99 of the embedding lookup duration is above 50 ms
+      description: The histogram measures the time inside the lookup, without HTTP handling. 50 ms is the default budget of the service, the socket timeout of the Redis read, and entries start to fail with a timeout past it. The threshold is a starting value, not an SLO.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/embedding-service.md
 - name: maintenance
   rules:
   - alert: TableMaintenanceStale
