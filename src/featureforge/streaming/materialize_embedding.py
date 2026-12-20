@@ -307,6 +307,20 @@ def materialize(
                         raise ValueError("Embedding tombstones are not supported")
 
                     record = parse_embedding_record(payload, spec)
+                except ValueError:
+                    LOGGER.exception(
+                        "Materialization failed at partition=%s offset=%s",
+                        message.partition(),
+                        message.offset(),
+                    )
+                    # A refused record changes nothing. The records before it are written, so
+                    # settle them first: the committed offset then stands on the refused record.
+                    if since_commit and last_offset is not None:
+                        settle(consumer, partition, last_offset + 1, history, pending)
+                        metrics.committed(consumer, partition, last_offset + 1)
+                    raise
+
+                try:
                     outcome = store.write(record)
                     results[outcome] += 1
                     metrics.record(outcome)
