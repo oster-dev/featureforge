@@ -121,6 +121,26 @@ groups:
       summary: A streaming command stopped
       description: Prometheus cannot scrape the materializer, the embedding materializer or the event writer, and it could be scraped within the last day. The command was stopped or it crashed. A command that was never started raises nothing, and the alert ends one day after the last successful scrape.
       runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-process-stopped.md
+- name: embedding-service
+  rules:
+  - alert: EmbeddingServiceBackendErrors
+    expr: sum(rate(featureforge_embedding_entries_total{status="backend_error"}[2m])) / sum(rate(featureforge_embedding_entries_total[2m])) > 0.01
+    for: 2m
+    labels:
+      severity: critical
+    annotations:
+      summary: More than 1 percent of the embedding entries are backend_error
+      description: The reader of the embedding store raises, for example because Redis times out or refuses connections, and every entry of the request turns into backend_error. The threshold is a starting value, not an SLO.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/embedding-service.md
+  - alert: EmbeddingServiceStaleEntries
+    expr: sum(rate(featureforge_embedding_entries_total{status="stale"}[5m])) / sum(rate(featureforge_embedding_entries_total[5m])) > 0.1
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: More than 10 percent of the embedding entries are stale
+      description: Vectors are older than the freshness SLO of the embedding spec, 24 hours for user_embedding, or lie after the reference time. The embedding materializer may be stopped or behind. The threshold is a starting value.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/embedding-service.md
 - name: maintenance
   rules:
   - alert: TableMaintenanceStale

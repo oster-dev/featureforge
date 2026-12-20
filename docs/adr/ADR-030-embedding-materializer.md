@@ -53,5 +53,5 @@ bound to `FeatureSpec`, `FeatureRecord` and the `OnlineStore` protocol.
   replay finds an older record `stale` against a newer one that Redis already holds and appends
   no evidence for it, so `published_as_of` does not know a version that the service answered
   with. A stop by `SIGTERM` settles first and does not cause this.
-- Not built: a Cassandra target, an alert rule for embeddings, a producer that reads a model
+- Not built: a Cassandra target, an alert rule for the latency of the endpoint, a producer that reads a model
   and similarity search.

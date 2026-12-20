@@ -10,6 +10,7 @@ All notable changes, by topic. The delivery status and every known limit are in
 - The embedding materializer (ADR-030) runs as a Compose service with the profile `materializer`, a health check, a history volume and the Prometheus job `embedding-materializer`. It settles its history and its offset on an interval and on SIGTERM. At its start it waits for the first record of an empty topic and for the group coordinator, for up to 60 s. `StreamCommandStopped` covers the new job.
 - `scripts/smoke_embedding_materializer.py` checks the service on fresh volumes in a Compose project of its own: it waits on an empty topic without a restart, writes the history rows of the six records that the producer sends and resumes at its committed offset after a restart. The CI job `embedding-materializer-smoke` runs it.
 - `python -m featureforge.streaming.produce_embedding` writes deterministic embedding records into the topic of an embedding spec: N entities with K updates each, unit-length float32 vectors from one seed, and the last round at `--end`. Every record passes the parser of the materializer before the send, and the exit code is 1 when a delivery fails. The smoke check uses it.
+- `EmbeddingServiceBackendErrors` and `EmbeddingServiceStaleEntries` read the embedding metrics of the endpoint (ADR-028) and have a runbook and a `promtool` test each. The documents count sixteen alert rules. A latency alert waits for a latency measurement.
 
 ## 1.0.0
 
@@ -62,7 +63,7 @@ All notable changes, by topic. The delivery status and every known limit are in
 - An ML workflow: a time split without a label leak, a Metaflow flow, MLflow tracking and a
   registry gate, and a staging stack with S3-compatible storage and PostgreSQL (ADR-018).
 - Observability for the streaming path: metrics of the materializer, the event writer and Flink, a
-  Grafana dashboard, and fourteen alert rules with a runbook and a `promtool` test each.
+  Grafana dashboard, and sixteen alert rules with a runbook and a `promtool` test each.
 - Two runbooks without an alert of their own: a slow store, with the Redis baseline of the dev
   stack, and a spec rollback, which the spec upgrade drill covers with a rollback scenario.
 - Seven recovery drills with a report each: a JobManager loss, a TaskManager loss under load, a Kafka

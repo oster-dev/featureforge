@@ -409,3 +409,50 @@ tests:
   - eval_time: 20m
     alertname: PushgatewayDown
     exp_alerts: []
+- interval: 15s
+  input_series:
+  - series: featureforge_embedding_entries_total{backend="redis",status="ok"}
+    values: 0+200x80
+  - series: featureforge_embedding_entries_total{backend="redis",status="backend_error"}
+    values: 0+1x80
+  - series: featureforge_embedding_entries_total{backend="redis",status="stale"}
+    values: 0+10x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: EmbeddingServiceBackendErrors
+    exp_alerts: []
+  - eval_time: 15m
+    alertname: EmbeddingServiceStaleEntries
+    exp_alerts: []
+- interval: 15s
+  input_series:
+  - series: featureforge_embedding_entries_total{backend="redis",status="ok"}
+    values: 0+100x80
+  - series: featureforge_embedding_entries_total{backend="redis",status="backend_error"}
+    values: 0+5x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: EmbeddingServiceBackendErrors
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+      exp_annotations:
+        summary: More than 1 percent of the embedding entries are backend_error
+        description: The reader of the embedding store raises, for example because Redis times out or refuses connections, and every entry of the request turns into backend_error. The threshold is a starting value, not an SLO.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/embedding-service.md
+- interval: 15s
+  input_series:
+  - series: featureforge_embedding_entries_total{backend="redis",status="ok"}
+    values: 0+90x80
+  - series: featureforge_embedding_entries_total{backend="redis",status="stale"}
+    values: 0+20x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: EmbeddingServiceStaleEntries
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: More than 10 percent of the embedding entries are stale
+        description: Vectors are older than the freshness SLO of the embedding spec, 24 hours for user_embedding, or lie after the reference time. The embedding materializer may be stopped or behind. The threshold is a starting value.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/embedding-service.md
