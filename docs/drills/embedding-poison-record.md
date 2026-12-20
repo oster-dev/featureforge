@@ -1,31 +1,81 @@
-# Drill: skipping a record that the parser refuses (embedding materializer)
+# Drill: records that the parser refuses (embedding materializer)
 
 Date: 2026-12-20. Script: [`drill_poison_record.py`](../../scripts/drill_poison_record.py). Tests of its
-evaluation: [`test_drill_poison_record.py`](../../tests/unit/test_drill_poison_record.py). Tests of the change
-that the drill led to: [`test_materialize_embedding.py`](../../tests/unit/test_materialize_embedding.py). Data of
-the four runs: [`data/embedding-poison-record/`](data/embedding-poison-record/).
+evaluation: [`test_drill_poison_record.py`](../../tests/unit/test_drill_poison_record.py). Tests of the
+behavior: [`test_materialize_embedding.py`](../../tests/unit/test_materialize_embedding.py). Decision:
+[ADR-031](../adr/ADR-031-embedding-rejected-records.md). Data of all runs:
+[`data/embedding-poison-record/`](data/embedding-poison-record/).
+
+The report measures the service since ADR-031, which counts and skips a refused record. The last section keeps
+the measurement from before the ADR, when the service stopped at such a record and an operator had to set the
+group behind it. The script of that measurement is the one of commit `1dbab65`; the script in the repository
+measures the current behavior.
 
 ## Setup
 
-The stack is the one of the [restart loop drill](embedding-crash-loop.md): Kafka, Redis, Prometheus and the
-Compose service `embedding-materializer`, on fresh volumes. The producer sends 3 valid records and the service
-runs healthy for 30 s. With `--unsettled N` the script then sends N valid records and one record that the parser
-refuses (`{"not": "an embedding record"}`) right after each other, so that the N records are written to Redis
-before the failure and may not be settled. The service stops at the refused record and the restart policy starts
-it again in a loop for 60 s.
+The stack is the one of the [restart loop drill](embedding-crash-loop.md): Kafka, Redis and Prometheus, and the
+Compose service `embedding-materializer`, on fresh volumes. The producer sends 3 valid records and the service runs
+healthy for 30 s. The script then sends 3 valid records, `--rejected` records that the parser refuses (the
+`INVALID_RECORD` of `drill_crash_loop.py`, `--spacing` seconds apart) and 3 valid records behind them.
 
-The script reads the failure from the log (`Materialization failed at partition=0 offset=N`) and the committed
-offset of the group with `kafka-consumer-groups --describe`. It stops the service, waits until the group is
-empty, plans the reset with `--reset-offsets --to-offset N+1 --dry-run` and executes it. Then it sends 3 valid
-records behind the refused one, starts the service and measures the time until it is healthy and until the
-committed offset stands at the end of the log. At the end it compares the rows of the history table with the
-number of valid records that were sent. The script needs Docker and runs about 3 minutes, so CI does not run it.
+It reads the log of the service (starts of the process, lines `Record rejected`, lines `Materialization failed`),
+the group with `kafka-consumer-groups --describe`, the count `featureforge_stream_records_total` for the outcomes
+`rejected_*` and the state of `StreamRecordsRejected` from the API of Prometheus after 45 s, and the rows of the
+history table. The script needs Docker and runs about 3 minutes, so CI does not run it.
 
 ## Result
 
-| Measure | Before, 0 before | Before, 3 before, run 1 | Before, 3 before, run 2 | After the change, 3 before |
+| Measure | `--rejected 1` | `--rejected 3 --spacing 20` |
+|---|---|---|
+| Valid records before / refused / valid behind | 3 / 1 / 3 | 3 / 3 / 3 |
+| Offsets of the refused records, from the log | 6 | 6, 7, 8 |
+| Reason in the log | `rejected_embedding_contract_violation` | the same, three times |
+| Starts of the service | 1 | 1 |
+| Lines `Materialization failed` | 0 | 0 |
+| Group caught up after the last send | 7.0 s | 7.0 s |
+| Offset and lag at the end | 10 of 10, lag 0 | 12 of 12, lag 0 |
+| Count of rejected records in Prometheus | 1 | 3 |
+| `StreamRecordsRejected` after 45 s | no series | `pending` |
+| History rows expected / found | 9 / 9 | 9 / 9 |
+| History rows missing | 0 | 0 |
+
+## What it shows
+
+The service keeps running. The log holds one start and no line `Materialization failed`, and the valid records
+behind the refused ones reached the history without a restart (9 of 9 rows). Each refused record was logged with
+its reason and offset and was counted: the count was 1 and 3 in Prometheus when the group had caught up.
+
+The offset moved past the refused records (10 of 10, 12 of 12, lag 0), 7.0 s after the last record. That fits the
+commit interval of 5 s and the poll step of 2 s of the script, but the time was not split further. No manual step
+was needed, so the reset of the second part is not part of the way out any more.
+
+The alert follows the rate of the counter. One refused record left no series of the alert after 45 s. Three
+refused records 20 s apart put it in the state `pending`. The drill shows this result and not its cause: the run with
+one record was not repeated with a counter that starts at 0. The alert needs 10 minutes in `pending` to fire,
+and the run did not wait for that. The rule itself is tested with `promtool` in `alerts_test.yml`.
+
+## What it does not show
+
+- One kind of refused record: the record of `drill_crash_loop.py`. A tombstone, invalid JSON and invalid encoding
+  are covered by unit tests with a fake consumer, not by this drill.
+- The limit `--max-consecutive-rejected`. Its default of 100 is an assumption, and the stop and the restart after it
+  are shown by unit tests only.
+- The vectors in Redis. The drill compares the rows of the history table.
+- The cost of a skipped update for a reader. The record is lost, and the newest-wins rule lets the next update of that
+  entity replace it. This was not measured.
+- A firing alert, as said above.
+- One run per case, on one laptop with synthetic data.
+
+## Before ADR-031
+
+The service stopped at a refused record, and the restart policy started it again at the same offset, so it failed
+at each start. The script read the offset from the log, stopped the service, waited until the group was empty, set
+the committed offset with `kafka-consumer-groups --reset-offsets --to-offset <offset + 1>` (dry run first), sent 3
+valid records behind the refused one, started the service and compared the rows of the history table. With
+`--unsettled N` it sent N valid records right before the refused one.
+
+| Measure | 0 before | 3 before, run 1 | 3 before, run 2 | 3 before, after the change of #301 |
 |---|---|---|---|---|
-| Valid records right before the refused one | 0 | 3 | 3 | 3 |
 | Offset of the refused record, from the log | 3 | 6 | 6 | 6 |
 | Committed offset in the loop | 3 | 4 | 4 | 6 |
 | Records written but not settled | 0 | 2 | 2 | 0 |
@@ -33,40 +83,15 @@ number of valid records that were sent. The script needs Docker and runs about 3
 | Reset planned / executed | not read | not read | 7 / 7 | 7 / 7 |
 | Service healthy after the start | 6.2 s | 6.2 s | 6.2 s | 6.2 s |
 | Committed offset at the end of the log, after the start | 16.7 s | 16.8 s | 16.7 s | 16.7 s |
-| Offset and lag at the end | 7 of 7, lag 0 | 10 of 10, lag 0 | 10 of 10, lag 0 | 10 of 10, lag 0 |
 | History rows expected / found | 6 / 6 | 9 / 7 | 9 / 7 | 9 / 9 |
 | History rows missing | 0 | 2 | 2 | 0 |
 
-The times after the start count from `docker compose up`. About 10 s of the 16.7 s lie between the healthy service
-and the commit. The commit interval of the service is 5 s and the script polls every 2 s.
+The way out worked: with the service stopped, `--to-offset` set to the logged offset plus 1 let the service read the
+records behind the refused one without lag. Before the change of #301 a skip lost the history rows of the records
+between the committed offset and the refused one (2 rows, in both runs), because the failure raised without a
+settle. The change settled the records before the refused one first, and the last run lost none. ADR-031 then made
+the stop unnecessary for a single refused record.
 
 In the first two runs the script did not read the plan of the reset, because `kafka-consumer-groups` prints the
-header and the row on one line. The reset worked, as the end offset shows. The field `stop_to_reset_seconds` of the
-first two files counts to the end of the run and not to the reset. Both mistakes are fixed in the script, and the
-last two runs show the plan and the real time (2.9 s).
-
-## What it shows
-
-The way out works. With the service stopped, `--to-offset` set to the logged offset plus 1 let the service read the
-3 later records without lag. A group that is not a member stays empty, so the wait for an empty group took 1 s: in the
-restart loop the process is a member only for a fraction of a second.
-
-Before the change the committed offset could stand before the refused record (4 against 6). The 2 records in
-between were written to Redis, but their evidence was not yet in the history, and the failure raised without a settle.
-A skip to offset 7 left them out for good, so 2 rows were missing, in both runs with 3 records before the refused one.
-
-After the change the service settles its pending evidence and its offset when the parser refuses a record, and then
-raises. The committed offset stood on the refused record (6) and no row was missing. A failure of the store or the
-history still raises without a settle, and the tests of the change cover both.
-
-## What it does not show
-
-- One kind of refused record: a JSON object with wrong fields. Invalid JSON, a wrong dimension and a tombstone are
-  covered by unit tests with a fake consumer, not by this drill.
-- The vectors in Redis. The 2 unsettled records were written before the failure, and the drill compares only the rows of
-  the history.
-- What the skipped update costs a reader. The record is lost, and the newest-wins rule lets the next update of that
-  entity replace it. This was not measured.
-- A history conflict and a store failure. They still raise without a settle, and no skip is shown for them.
-- The alert during this drill. The restart loop drill covers it.
-- One run after the change, two before it, on one laptop with synthetic data, 3 records before and 3 after.
+header and the row on one line, and its field `stop_to_reset_seconds` counted to the end of the run. Both mistakes
+were fixed before the last two runs.

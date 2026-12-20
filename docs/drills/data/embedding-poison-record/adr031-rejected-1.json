@@ -1,0 +1,31 @@
+{
+  "before": 3,
+  "rejected": 1,
+  "spacing_seconds": 20.0,
+  "after": 3,
+  "rejected_in_log": [
+    {
+      "reason": "rejected_embedding_contract_violation",
+      "partition": 0,
+      "offset": 6
+    }
+  ],
+  "service_starts": 1,
+  "failures_in_log": 0,
+  "seconds_until_caught_up_after_the_last_send": 6.963296792004257,
+  "final_state": {
+    "current": 10,
+    "log_end": 10,
+    "lag": 0
+  },
+  "expected_log_end": 10,
+  "rejected_count_in_prometheus": 1.0,
+  "seconds_until_counted_after_caught_up": 0.0039539579302072525,
+  "alert_wait_seconds": 45.0,
+  "alert_states": [],
+  "history_rows_before": 3,
+  "history_rows_after": 9,
+  "history_rows_expected_if_nothing_lost": 9,
+  "history_rows_missing": 0,
+  "date": "2026-12-20"
+}
