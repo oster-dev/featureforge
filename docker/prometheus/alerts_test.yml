@@ -456,3 +456,45 @@ tests:
         summary: More than 10 percent of the embedding entries are stale
         description: Vectors are older than the freshness SLO of the embedding spec, 24 hours for user_embedding, or lie after the reference time. The embedding materializer may be stopped or behind. The threshold is a starting value.
         runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/embedding-service.md
+- interval: 15s
+  input_series:
+  - series: featureforge_embedding_lookup_duration_seconds_bucket{backend="redis",le="0.005"}
+    values: 0+0x80
+  - series: featureforge_embedding_lookup_duration_seconds_bucket{backend="redis",le="0.01"}
+    values: 0+0x80
+  - series: featureforge_embedding_lookup_duration_seconds_bucket{backend="redis",le="0.025"}
+    values: 0+0x80
+  - series: featureforge_embedding_lookup_duration_seconds_bucket{backend="redis",le="0.05"}
+    values: 0+0x80
+  - series: featureforge_embedding_lookup_duration_seconds_bucket{backend="redis",le="0.1"}
+    values: 0+100x80
+  - series: featureforge_embedding_lookup_duration_seconds_bucket{backend="redis",le="+Inf"}
+    values: 0+100x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: EmbeddingServiceLatencyHigh
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: The p99 of the embedding lookup duration is above 50 ms
+        description: The histogram measures the time inside the lookup, without HTTP handling. 50 ms is the default budget of the service, the socket timeout of the Redis read, and entries start to fail with a timeout past it. The threshold is a starting value, not an SLO.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/embedding-service.md
+- interval: 15s
+  input_series:
+  - series: featureforge_embedding_lookup_duration_seconds_bucket{backend="redis",le="0.005"}
+    values: 0+0x80
+  - series: featureforge_embedding_lookup_duration_seconds_bucket{backend="redis",le="0.01"}
+    values: 0+0x80
+  - series: featureforge_embedding_lookup_duration_seconds_bucket{backend="redis",le="0.025"}
+    values: 0+100x80
+  - series: featureforge_embedding_lookup_duration_seconds_bucket{backend="redis",le="0.05"}
+    values: 0+100x80
+  - series: featureforge_embedding_lookup_duration_seconds_bucket{backend="redis",le="0.1"}
+    values: 0+100x80
+  - series: featureforge_embedding_lookup_duration_seconds_bucket{backend="redis",le="+Inf"}
+    values: 0+100x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: EmbeddingServiceLatencyHigh
+    exp_alerts: []

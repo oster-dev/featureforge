@@ -21,6 +21,7 @@ import importlib.metadata
 import json
 import math
 import multiprocessing
+import os
 import platform
 import resource
 import subprocess
@@ -37,7 +38,12 @@ from urllib.parse import urlparse
 import numpy as np
 
 TOKEN = "__E__"
-PATH = "/v1/features/lookup"
+TARGET = os.environ.get("FEATUREFORGE_BENCH_TARGET", "features")
+FEATURE_PATH = "/v1/features/lookup"
+EMBEDDING_PATH = "/v1/embeddings/lookup"
+EMBEDDING_NAME = "user_embedding"
+EMBEDDING_VERSION = 1
+PATH = EMBEDDING_PATH if TARGET == "embeddings" else FEATURE_PATH
 OBSERVATION = datetime(2026, 1, 2, 12, tzinfo=UTC)
 FEATURES = ("user_play_count_1h", "user_skip_rate_24h")
 PERCENTILES = (50.0, 90.0, 95.0, 99.0, 99.9)
@@ -71,6 +77,19 @@ def make_payloads(
                 if len(chosen) == per_request:
                     break
         body = {**base, "entities": [{"user_id": f"u{rank}"} for rank in chosen]}
+        payloads.append(json.dumps(body, separators=(",", ":")).encode())
+    return payloads
+
+
+def make_embedding_payloads(
+    entities: int, per_request: int, count: int, seed: int, reference_time: str
+) -> list[bytes]:
+    """The same users as make_payloads, asked for the embedding instead of the features."""
+    payloads = []
+    for raw in make_payloads(entities, per_request, count, seed, reference_time):
+        body = json.loads(raw)
+        del body["features"]
+        body["embeddings"] = [{"name": EMBEDDING_NAME, "version": EMBEDDING_VERSION}]
         payloads.append(json.dumps(body, separators=(",", ":")).encode())
     return payloads
 
@@ -202,7 +221,8 @@ def worker_main(arguments: tuple[Any, ...]) -> LoadResult:
     host, port, rate, count, connections, entities, per_request, seed, reference, start_at = (
         arguments
     )
-    payloads = make_payloads(entities, per_request, count, seed, reference)
+    build = make_embedding_payloads if TARGET == "embeddings" else make_payloads
+    payloads = build(entities, per_request, count, seed, reference)
     start = time.perf_counter() + max(0.0, start_at - time.time())
     return asyncio.run(run_load(host, port, rate, payloads, connections, start))
 

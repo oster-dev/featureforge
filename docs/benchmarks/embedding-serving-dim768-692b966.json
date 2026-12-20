@@ -1,0 +1,994 @@
+{
+  "generated_at": "2026-12-20T21:19:15.965612+00:00",
+  "setup": {
+    "entities": 100000,
+    "backend": "redis",
+    "redis_keys": 100001,
+    "redis_used_memory_bytes": 1653742200,
+    "entities_per_request": 5,
+    "embedding": "user_embedding",
+    "dim": 768,
+    "dtype": "float32",
+    "response_bytes": 82219,
+    "access_pattern": "Zipf-like, exponent about 1",
+    "budget_ms": 50.0,
+    "warmup_s": 10.0,
+    "repeats": 3,
+    "service": "one uvicorn process, access log off"
+  },
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M4 Pro",
+    "logical_cpus": 14,
+    "memory_bytes": 25769803776,
+    "python": "3.13.9",
+    "packages": {
+      "fastapi": "0.141.1",
+      "uvicorn": "0.53.0",
+      "starlette": "1.6.0",
+      "redis": "5.3.1",
+      "pydantic": "2.13.5",
+      "numpy": "2.5.3",
+      "psutil": "7.2.2"
+    },
+    "redis_server": "7.4.12",
+    "redis_aof_enabled": true,
+    "git": {
+      "commit": "692b966595afa8d9b8e5316438fc68d0b2dda1d8",
+      "dirty": true
+    }
+  },
+  "results": [
+    {
+      "target_rps": 50,
+      "scheduled": 1500,
+      "completed": 1500,
+      "achieved_rps": 50.09911650971443,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 7500,
+      "entries_not_ok": 0,
+      "entry_statuses": {
+        "ok": 7500
+      },
+      "entry_error_types": {},
+      "latency_ms": {
+        "p50": 15.567395952530205,
+        "p90": 19.757729140110317,
+        "p95": 21.126724616624415,
+        "p99": 27.01119841542095,
+        "p99.9": 29.430729782907296,
+        "max": 30.169250210747123
+      },
+      "service_ms": {
+        "p50": 14.468187466263771,
+        "p90": 18.50356669165194,
+        "p95": 19.588837120682,
+        "p99": 25.803072196431458,
+        "p99.9": 28.301398216281108,
+        "max": 29.061792185530066
+      },
+      "max_in_flight": 1,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.2259985472657692,
+      "client_cpu_cores": 0.08419638423177338,
+      "workers": 4,
+      "connections_per_worker": 2,
+      "server_histogram": {
+        "lookups": 1500.0,
+        "mean_ms": 9.06582672536994,
+        "p50_ms": 8.309178743961352,
+        "p99_ms": 24.72772277227723
+      },
+      "repeat": 1
+    },
+    {
+      "target_rps": 50,
+      "scheduled": 1500,
+      "completed": 1500,
+      "achieved_rps": 50.07827575372942,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 7500,
+      "entries_not_ok": 0,
+      "entry_statuses": {
+        "ok": 7500
+      },
+      "entry_error_types": {},
+      "latency_ms": {
+        "p50": 16.87012508045882,
+        "p90": 23.48828292451799,
+        "p95": 24.747408414259553,
+        "p99": 29.820017216261476,
+        "p99.9": 32.66834994382233,
+        "max": 33.23370893485844
+      },
+      "service_ms": {
+        "p50": 15.773145481944084,
+        "p90": 22.35764169599861,
+        "p95": 23.553158389404416,
+        "p99": 28.880474446341395,
+        "p99.9": 31.456648278981504,
+        "max": 32.13591710664332
+      },
+      "max_in_flight": 1,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.232931816797672,
+      "client_cpu_cores": 0.0851876669953829,
+      "workers": 4,
+      "connections_per_worker": 2,
+      "server_histogram": {
+        "lookups": 1500.0,
+        "mean_ms": 12.918051809072495,
+        "p50_ms": 13.944162436548224,
+        "p99_ms": 34.375
+      },
+      "repeat": 2
+    },
+    {
+      "target_rps": 50,
+      "scheduled": 1500,
+      "completed": 1500,
+      "achieved_rps": 50.098768121475125,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 7500,
+      "entries_not_ok": 0,
+      "entry_statuses": {
+        "ok": 7500
+      },
+      "entry_error_types": {},
+      "latency_ms": {
+        "p50": 15.385875478386879,
+        "p90": 21.343412483111027,
+        "p95": 22.97087892657146,
+        "p99": 27.924562485422936,
+        "p99.9": 30.508170080371247,
+        "max": 30.678833136335015
+      },
+      "service_ms": {
+        "p50": 14.397437451407313,
+        "p90": 20.20929954014719,
+        "p95": 21.88975600292906,
+        "p99": 26.814794107340273,
+        "p99.9": 29.687465141993094,
+        "max": 30.014833202585578
+      },
+      "max_in_flight": 1,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.22999231419544794,
+      "client_cpu_cores": 0.08600386566961976,
+      "workers": 4,
+      "connections_per_worker": 2,
+      "server_histogram": {
+        "lookups": 1500.0,
+        "mean_ms": 11.6557174862052,
+        "p50_ms": 12.406143344709898,
+        "p99_ms": 24.94880546075085
+      },
+      "repeat": 3
+    },
+    {
+      "target_rps": 100,
+      "scheduled": 3000,
+      "completed": 3000,
+      "achieved_rps": 100.0689793557041,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 15000,
+      "entries_not_ok": 0,
+      "entry_statuses": {
+        "ok": 15000
+      },
+      "entry_error_types": {},
+      "latency_ms": {
+        "p50": 10.133124538697302,
+        "p90": 13.72177507728338,
+        "p95": 16.498123016208392,
+        "p99": 23.356236142571998,
+        "p99.9": 27.63940249290364,
+        "max": 34.45966704748571
+      },
+      "service_ms": {
+        "p50": 9.28914558608085,
+        "p90": 12.878624931909144,
+        "p95": 15.55608983617275,
+        "p99": 22.350777147803424,
+        "p99.9": 26.535240088357124,
+        "max": 34.3019999563694
+      },
+      "max_in_flight": 1,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.2993926597382396,
+      "client_cpu_cores": 0.10875732886761863,
+      "workers": 4,
+      "connections_per_worker": 3,
+      "server_histogram": {
+        "lookups": 3000.0,
+        "mean_ms": 7.512123733758926,
+        "p50_ms": 7.458745874587459,
+        "p99_ms": 24.44291609353508
+      },
+      "repeat": 1
+    },
+    {
+      "target_rps": 100,
+      "scheduled": 3000,
+      "completed": 3000,
+      "achieved_rps": 100.09284584343888,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 15000,
+      "entries_not_ok": 0,
+      "entry_statuses": {
+        "ok": 15000
+      },
+      "entry_error_types": {},
+      "latency_ms": {
+        "p50": 8.92743794247508,
+        "p90": 11.97380875237286,
+        "p95": 15.260520367883142,
+        "p99": 21.931687025353302,
+        "p99.9": 24.63425846421161,
+        "max": 25.95679205842316
+      },
+      "service_ms": {
+        "p50": 8.000958594493568,
+        "p90": 11.098457989282906,
+        "p95": 14.326869184151267,
+        "p99": 20.812199297361072,
+        "p99.9": 23.52409813879059,
+        "max": 24.87304201349616
+      },
+      "max_in_flight": 1,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.29568857400899556,
+      "client_cpu_cores": 0.10670980256286852,
+      "workers": 4,
+      "connections_per_worker": 3,
+      "server_histogram": {
+        "lookups": 3000.0,
+        "mean_ms": 5.3687952246206505,
+        "p50_ms": 5.385977337110482,
+        "p99_ms": 22.71573604060914
+      },
+      "repeat": 2
+    },
+    {
+      "target_rps": 100,
+      "scheduled": 3000,
+      "completed": 3000,
+      "achieved_rps": 100.08496115247159,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 15000,
+      "entries_not_ok": 0,
+      "entry_statuses": {
+        "ok": 15000
+      },
+      "entry_error_types": {},
+      "latency_ms": {
+        "p50": 9.680729010142386,
+        "p90": 13.111603958532214,
+        "p95": 15.162062703166146,
+        "p99": 21.970507886726406,
+        "p99.9": 24.845084784086843,
+        "max": 27.560624992474914
+      },
+      "service_ms": {
+        "p50": 8.822666481137276,
+        "p90": 12.145959003828464,
+        "p95": 14.225891442038103,
+        "p99": 20.88472048752009,
+        "p99.9": 23.77310352050705,
+        "max": 26.49550000205636
+      },
+      "max_in_flight": 1,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.296474992555467,
+      "client_cpu_cores": 0.10774753893675075,
+      "workers": 4,
+      "connections_per_worker": 3,
+      "server_histogram": {
+        "lookups": 3000.0,
+        "mean_ms": 6.633831610359873,
+        "p50_ms": 6.44702842377261,
+        "p99_ms": 23.875
+      },
+      "repeat": 3
+    },
+    {
+      "target_rps": 200,
+      "scheduled": 6000,
+      "completed": 6000,
+      "achieved_rps": 200.06150612943236,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 30000,
+      "entries_not_ok": 0,
+      "entry_statuses": {
+        "ok": 30000
+      },
+      "entry_error_types": {},
+      "latency_ms": {
+        "p50": 7.523062522523105,
+        "p90": 10.871279751881957,
+        "p95": 15.037779056001455,
+        "p99": 20.201024869456887,
+        "p99.9": 22.770578881027358,
+        "max": 24.20720807276666
+      },
+      "service_ms": {
+        "p50": 6.932228920049965,
+        "p90": 9.943837695755064,
+        "p95": 14.134433423168964,
+        "p99": 19.28892325842753,
+        "p99.9": 21.729288442991855,
+        "max": 23.163249948993325
+      },
+      "max_in_flight": 2,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.4697140231319798,
+      "client_cpu_cores": 0.16383562684256522,
+      "workers": 4,
+      "connections_per_worker": 5,
+      "server_histogram": {
+        "lookups": 6000.0,
+        "mean_ms": 4.8989132807667675,
+        "p50_ms": 4.098414795244386,
+        "p99_ms": 22.44318181818182
+      },
+      "repeat": 1
+    },
+    {
+      "target_rps": 200,
+      "scheduled": 6000,
+      "completed": 6000,
+      "achieved_rps": 200.04211358542065,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 30000,
+      "entries_not_ok": 0,
+      "entry_statuses": {
+        "ok": 30000
+      },
+      "entry_error_types": {},
+      "latency_ms": {
+        "p50": 8.395416429266334,
+        "p90": 11.940221115946773,
+        "p95": 14.859085704665635,
+        "p99": 20.725438271183535,
+        "p99.9": 23.81142524024482,
+        "max": 24.97612521983683
+      },
+      "service_ms": {
+        "p50": 7.641353993676603,
+        "p90": 11.075958632864058,
+        "p95": 14.061379304621372,
+        "p99": 19.76503151236103,
+        "p99.9": 22.880750822601886,
+        "max": 23.920667124912143
+      },
+      "max_in_flight": 2,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.47474937091485153,
+      "client_cpu_cores": 0.16406041188315015,
+      "workers": 4,
+      "connections_per_worker": 5,
+      "server_histogram": {
+        "lookups": 6000.0,
+        "mean_ms": 6.310858551723261,
+        "p50_ms": 5.8510638297872335,
+        "p99_ms": 23.214285714285715
+      },
+      "repeat": 2
+    },
+    {
+      "target_rps": 200,
+      "scheduled": 6000,
+      "completed": 6000,
+      "achieved_rps": 200.03890896167638,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 30000,
+      "entries_not_ok": 0,
+      "entry_statuses": {
+        "ok": 30000
+      },
+      "entry_error_types": {},
+      "latency_ms": {
+        "p50": 8.568874443881214,
+        "p90": 11.803470575250687,
+        "p95": 15.487766603473583,
+        "p99": 20.837774341925982,
+        "p99.9": 23.031351037789157,
+        "max": 23.716208059340715
+      },
+      "service_ms": {
+        "p50": 7.522999541833997,
+        "p90": 10.28810855932534,
+        "p95": 14.30463128490374,
+        "p99": 19.625757816247646,
+        "p99.9": 21.653873809613334,
+        "max": 22.52745791338384
+      },
+      "max_in_flight": 2,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.47122061141677496,
+      "client_cpu_cores": 0.16253810300715543,
+      "workers": 4,
+      "connections_per_worker": 5,
+      "server_histogram": {
+        "lookups": 6000.0,
+        "mean_ms": 5.833480593787196,
+        "p50_ms": 5.29379760609358,
+        "p99_ms": 22.77777777777778
+      },
+      "repeat": 3
+    },
+    {
+      "target_rps": 300,
+      "scheduled": 9000,
+      "completed": 9000,
+      "achieved_rps": 300.026871996727,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 45000,
+      "entries_not_ok": 0,
+      "entry_statuses": {
+        "ok": 45000
+      },
+      "entry_error_types": {},
+      "latency_ms": {
+        "p50": 7.513645337894559,
+        "p90": 12.03989579807967,
+        "p95": 15.018645545933394,
+        "p99": 19.195853013079613,
+        "p99.9": 23.72089193016297,
+        "max": 46.839999966323376
+      },
+      "service_ms": {
+        "p50": 6.554374936968088,
+        "p90": 10.716670332476498,
+        "p95": 13.686437357682724,
+        "p99": 17.73202599026263,
+        "p99.9": 21.965910194441708,
+        "max": 37.030624924227595
+      },
+      "max_in_flight": 3,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.6242021747476939,
+      "client_cpu_cores": 0.21456767523106948,
+      "workers": 4,
+      "connections_per_worker": 8,
+      "server_histogram": {
+        "lookups": 9000.0,
+        "mean_ms": 5.127443882403895,
+        "p50_ms": 4.773540995345507,
+        "p99_ms": 22.388663967611336
+      },
+      "repeat": 1
+    },
+    {
+      "target_rps": 300,
+      "scheduled": 9000,
+      "completed": 9000,
+      "achieved_rps": 300.0171830637454,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 45000,
+      "entries_not_ok": 0,
+      "entry_statuses": {
+        "ok": 45000
+      },
+      "entry_error_types": {},
+      "latency_ms": {
+        "p50": 7.689417223446071,
+        "p90": 12.101100152358413,
+        "p95": 15.069181227590889,
+        "p99": 19.247638997621834,
+        "p99.9": 21.845390729140494,
+        "max": 24.743041722103953
+      },
+      "service_ms": {
+        "p50": 6.641271174885333,
+        "p90": 10.9259539982304,
+        "p95": 13.811916019767514,
+        "p99": 17.669205404818065,
+        "p99.9": 20.655705617275107,
+        "max": 22.693624952808022
+      },
+      "max_in_flight": 2,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.6230926272126905,
+      "client_cpu_cores": 0.21599091606051538,
+      "workers": 4,
+      "connections_per_worker": 8,
+      "server_histogram": {
+        "lookups": 9000.0,
+        "mean_ms": 5.3486962916019065,
+        "p50_ms": 5.184827252959652,
+        "p99_ms": 22.373540856031127
+      },
+      "repeat": 2
+    },
+    {
+      "target_rps": 300,
+      "scheduled": 9000,
+      "completed": 9000,
+      "achieved_rps": 300.00690223696586,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 45000,
+      "entries_not_ok": 0,
+      "entry_statuses": {
+        "ok": 45000
+      },
+      "entry_error_types": {},
+      "latency_ms": {
+        "p50": 7.4992087902501225,
+        "p90": 12.244842178188264,
+        "p95": 15.268458263017235,
+        "p99": 19.498551764991134,
+        "p99.9": 22.546457104384906,
+        "max": 26.330792112275958
+      },
+      "service_ms": {
+        "p50": 6.57564599532634,
+        "p90": 11.072991997934878,
+        "p95": 13.891018112190062,
+        "p99": 17.95454724924639,
+        "p99.9": 20.920068364590414,
+        "max": 25.02225013449788
+      },
+      "max_in_flight": 2,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.6239890380039821,
+      "client_cpu_cores": 0.21429649567680592,
+      "workers": 4,
+      "connections_per_worker": 8,
+      "server_histogram": {
+        "lookups": 9000.0,
+        "mean_ms": 5.156904609951501,
+        "p50_ms": 4.782885174418605,
+        "p99_ms": 22.462406015037594
+      },
+      "repeat": 3
+    },
+    {
+      "target_rps": 500,
+      "scheduled": 15000,
+      "completed": 15000,
+      "achieved_rps": 476.25570621475794,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 75000,
+      "entries_not_ok": 3035,
+      "entry_statuses": {
+        "ok": 71965,
+        "backend_error": 3035
+      },
+      "entry_error_types": {
+        "TimeoutError": 3035
+      },
+      "latency_ms": {
+        "p50": 720.4921874217689,
+        "p90": 1359.6387000754476,
+        "p95": 1438.3725898107514,
+        "p99": 1542.6137234503403,
+        "p99.9": 1603.5289574558858,
+        "max": 1637.8854580689222
+      },
+      "service_ms": {
+        "p50": 105.41558358818293,
+        "p90": 146.67408724781126,
+        "p95": 159.75276448298243,
+        "p99": 179.29945535724988,
+        "p99.9": 200.1188164267232,
+        "max": 229.39958306960762
+      },
+      "max_in_flight": 193,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.9492471920469304,
+      "client_cpu_cores": 0.3087403273572701,
+      "workers": 4,
+      "connections_per_worker": 13,
+      "server_histogram": {
+        "lookups": 15000.0,
+        "mean_ms": 73.21724841155422,
+        "p50_ms": 70.93585237258348,
+        "p99_ms": 243.62786745964314
+      },
+      "repeat": 1
+    },
+    {
+      "target_rps": 500,
+      "scheduled": 15000,
+      "completed": 15000,
+      "achieved_rps": 470.5488082345991,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 75000,
+      "entries_not_ok": 4470,
+      "entry_statuses": {
+        "ok": 70530,
+        "backend_error": 4470
+      },
+      "entry_error_types": {
+        "TimeoutError": 4470
+      },
+      "latency_ms": {
+        "p50": 770.9891659906134,
+        "p90": 1710.5151576921344,
+        "p95": 1879.559739155229,
+        "p99": 2152.633468671702,
+        "p99.9": 2221.2057540728733,
+        "max": 2245.323833078146
+      },
+      "service_ms": {
+        "p50": 106.74866707995534,
+        "p90": 148.20865381043404,
+        "p95": 161.3607838284224,
+        "p99": 184.8422502866015,
+        "p99.9": 221.33924491307891,
+        "max": 264.04125010594726
+      },
+      "max_in_flight": 268,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.9366519198643547,
+      "client_cpu_cores": 0.3143804173271666,
+      "workers": 4,
+      "connections_per_worker": 13,
+      "server_histogram": {
+        "lookups": 15000.0,
+        "mean_ms": 74.53779240969259,
+        "p50_ms": 72.5010725010725,
+        "p99_ms": 243.8423645320197
+      },
+      "repeat": 2
+    },
+    {
+      "target_rps": 500,
+      "scheduled": 15000,
+      "completed": 15000,
+      "achieved_rps": 463.8384939102087,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 75000,
+      "entries_not_ok": 2760,
+      "entry_statuses": {
+        "ok": 72240,
+        "backend_error": 2760
+      },
+      "entry_error_types": {
+        "TimeoutError": 2760
+      },
+      "latency_ms": {
+        "p50": 1208.0225830432028,
+        "p90": 2147.683203825727,
+        "p95": 2254.266116407234,
+        "p99": 2409.9556485796347,
+        "p99.9": 2519.9324339663212,
+        "max": 2580.5162501055747
+      },
+      "service_ms": {
+        "p50": 108.63487492315471,
+        "p90": 150.99019166082144,
+        "p95": 165.22614823188633,
+        "p99": 186.11833459464833,
+        "p99.9": 206.29507383867224,
+        "max": 227.9745419509709
+      },
+      "max_in_flight": 295,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.944074888898139,
+      "client_cpu_cores": 0.31973734988429037,
+      "workers": 4,
+      "connections_per_worker": 13,
+      "server_histogram": {
+        "lookups": 15000.0,
+        "mean_ms": 75.15124944231162,
+        "p50_ms": 72.3117076808352,
+        "p99_ms": 244.05862160021124
+      },
+      "repeat": 3
+    },
+    {
+      "target_rps": 750,
+      "scheduled": 22500,
+      "completed": 22500,
+      "achieved_rps": 472.66482342646026,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 112500,
+      "entries_not_ok": 4825,
+      "entry_statuses": {
+        "ok": 107675,
+        "backend_error": 4825
+      },
+      "entry_error_types": {
+        "TimeoutError": 4825
+      },
+      "latency_ms": {
+        "p50": 8646.04958333075,
+        "p90": 15747.67137526069,
+        "p95": 16693.62776913913,
+        "p99": 17425.90658011613,
+        "p99.9": 17672.559332375185,
+        "max": 17748.478041496128
+      },
+      "service_ms": {
+        "p50": 163.3560205809772,
+        "p90": 207.0063910679892,
+        "p95": 223.2601476018317,
+        "p99": 273.48745081806544,
+        "p99.9": 371.4095849879094,
+        "max": 487.40895884111524
+      },
+      "max_in_flight": 2077,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.9534984390452,
+      "client_cpu_cores": 0.30364764510599496,
+      "workers": 4,
+      "connections_per_worker": 19,
+      "server_histogram": {
+        "lookups": 22500.0,
+        "mean_ms": 125.19529319783258,
+        "p50_ms": 149.32234432234432,
+        "p99_ms": 250.0
+      },
+      "repeat": 1
+    },
+    {
+      "target_rps": 750,
+      "scheduled": 22500,
+      "completed": 22500,
+      "achieved_rps": 472.49872159794455,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 112500,
+      "entries_not_ok": 4715,
+      "entry_statuses": {
+        "ok": 107785,
+        "backend_error": 4715
+      },
+      "entry_error_types": {
+        "TimeoutError": 4715
+      },
+      "latency_ms": {
+        "p50": 8803.526062634774,
+        "p90": 15878.55841247365,
+        "p95": 16783.93544203136,
+        "p99": 17482.99772714032,
+        "p99.9": 17681.657436946876,
+        "max": 17755.27058262378
+      },
+      "service_ms": {
+        "p50": 163.66168740205467,
+        "p90": 207.21002938225868,
+        "p95": 224.01303496444598,
+        "p99": 275.83869023015717,
+        "p99.9": 346.1501798224669,
+        "max": 451.61587512120605
+      },
+      "max_in_flight": 2098,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.9548161300121336,
+      "client_cpu_cores": 0.30257954385253943,
+      "workers": 4,
+      "connections_per_worker": 19,
+      "server_histogram": {
+        "lookups": 22500.0,
+        "mean_ms": 125.20555367992363,
+        "p50_ms": 149.11855036855036,
+        "p99_ms": 250.0
+      },
+      "repeat": 2
+    },
+    {
+      "target_rps": 750,
+      "scheduled": 22500,
+      "completed": 22500,
+      "achieved_rps": 472.73821367021435,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 112500,
+      "entries_not_ok": 5095,
+      "entry_statuses": {
+        "ok": 107405,
+        "backend_error": 5095
+      },
+      "entry_error_types": {
+        "TimeoutError": 5095
+      },
+      "latency_ms": {
+        "p50": 8840.648082899861,
+        "p90": 15876.80037089158,
+        "p95": 16777.08635139279,
+        "p99": 17435.601561113726,
+        "p99.9": 17717.497320834784,
+        "max": 17790.55662546307
+      },
+      "service_ms": {
+        "p50": 163.9657081104815,
+        "p90": 207.23128824029118,
+        "p95": 223.87906013755125,
+        "p99": 278.18392073735595,
+        "p99.9": 363.53776632324127,
+        "max": 522.5659578572959
+      },
+      "max_in_flight": 2103,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.9541871549685825,
+      "client_cpu_cores": 0.3027217676428112,
+      "workers": 4,
+      "connections_per_worker": 19,
+      "server_histogram": {
+        "lookups": 22500.0,
+        "mean_ms": 125.50048552950223,
+        "p50_ms": 148.90824337585866,
+        "p99_ms": 250.0
+      },
+      "repeat": 3
+    },
+    {
+      "target_rps": 1000,
+      "scheduled": 30000,
+      "completed": 30000,
+      "achieved_rps": 470.93659293477447,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 150000,
+      "entries_not_ok": 6185,
+      "entry_statuses": {
+        "ok": 143815,
+        "backend_error": 6185
+      },
+      "entry_error_types": {
+        "TimeoutError": 6185
+      },
+      "latency_ms": {
+        "p50": 16750.920417020097,
+        "p90": 30291.37989594601,
+        "p95": 31980.61678961385,
+        "p99": 33383.83544057375,
+        "p99.9": 33845.53525178415,
+        "max": 33895.866834092885
+      },
+      "service_ms": {
+        "p50": 219.43160449154675,
+        "p90": 292.5120960688219,
+        "p95": 329.66571104479954,
+        "p99": 408.9954473380931,
+        "p99.9": 518.1181127287003,
+        "max": 724.0010830573738
+      },
+      "max_in_flight": 4000,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.9546868810015203,
+      "client_cpu_cores": 0.29921386585844933,
+      "workers": 4,
+      "connections_per_worker": 25,
+      "server_histogram": {
+        "lookups": 30000.0,
+        "mean_ms": 176.31540039683847,
+        "p50_ms": 163.8414728482286,
+        "p99_ms": 250.0
+      },
+      "repeat": 1
+    },
+    {
+      "target_rps": 1000,
+      "scheduled": 30000,
+      "completed": 30000,
+      "achieved_rps": 467.6862655499161,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 150000,
+      "entries_not_ok": 5770,
+      "entry_statuses": {
+        "ok": 144230,
+        "backend_error": 5770
+      },
+      "entry_error_types": {
+        "TimeoutError": 5770
+      },
+      "latency_ms": {
+        "p50": 17005.439687520266,
+        "p90": 30725.6650833413,
+        "p95": 32379.308895894792,
+        "p99": 33804.71347177401,
+        "p99.9": 34146.780870720286,
+        "max": 34243.034209124744
+      },
+      "service_ms": {
+        "p50": 221.4314374141395,
+        "p90": 291.7569213546813,
+        "p95": 326.21094579808414,
+        "p99": 406.7795433686115,
+        "p99.9": 581.129593469213,
+        "max": 847.929083975032
+      },
+      "max_in_flight": 4001,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.9523001771144525,
+      "client_cpu_cores": 0.2986335262642743,
+      "workers": 4,
+      "connections_per_worker": 25,
+      "server_histogram": {
+        "lookups": 30000.0,
+        "mean_ms": 177.57734297541126,
+        "p50_ms": 165.45873910814967,
+        "p99_ms": 250.0
+      },
+      "repeat": 2
+    },
+    {
+      "target_rps": 1000,
+      "scheduled": 30000,
+      "completed": 30000,
+      "achieved_rps": 470.94510148335183,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 150000,
+      "entries_not_ok": 7050,
+      "entry_statuses": {
+        "ok": 142950,
+        "backend_error": 7050
+      },
+      "entry_error_types": {
+        "TimeoutError": 7050
+      },
+      "latency_ms": {
+        "p50": 16925.454604323022,
+        "p90": 30411.00282066036,
+        "p95": 32070.14928507851,
+        "p99": 33425.37055580411,
+        "p99.9": 33740.15654057474,
+        "max": 33801.904584048316
+      },
+      "service_ms": {
+        "p50": 219.0013334620744,
+        "p90": 292.7759076934308,
+        "p95": 327.66584150958806,
+        "p99": 400.1840159948913,
+        "p99.9": 544.5372136642741,
+        "max": 750.7251671049744
+      },
+      "max_in_flight": 3987,
+      "reconnects": 0,
+      "duration_s": 30.0,
+      "server_cpu_cores": 0.9502416888434728,
+      "client_cpu_cores": 0.2973399837235039,
+      "workers": 4,
+      "connections_per_worker": 25,
+      "server_histogram": {
+        "lookups": 30000.0,
+        "mean_ms": 176.99453842791263,
+        "p50_ms": 165.3863880780458,
+        "p99_ms": 250.0
+      },
+      "repeat": 3
+    }
+  ]
+}
