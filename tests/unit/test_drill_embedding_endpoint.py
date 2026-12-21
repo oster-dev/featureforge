@@ -166,3 +166,39 @@ def test_the_pool_size_is_passed_to_the_benchmark_only_when_set(tmp_path):
     assert "--redis-pool-size" not in drill.benchmark_command(plain, tmp_path / "r.json", 720)
     command = drill.benchmark_command(sized, tmp_path / "r.json", 720)
     assert command[command.index("--redis-pool-size") + 1] == "200"
+
+
+def lag_text(low, mid, total, seconds):
+    return (
+        f'featureforge_event_loop_lag_seconds_bucket{{le="0.025"}} {low}\n'
+        f'featureforge_event_loop_lag_seconds_bucket{{le="0.05"}} {mid}\n'
+        f'featureforge_event_loop_lag_seconds_bucket{{le="+Inf"}} {total}\n'
+        f"featureforge_event_loop_lag_seconds_sum {seconds}\n"
+        f"featureforge_event_loop_lag_seconds_count {total}\n"
+    )
+
+
+def test_the_lag_of_a_window_comes_from_the_difference_of_two_scrapes():
+    from pytest import approx
+
+    timeline = [
+        (0.0, {"lag": drill.parse_lag(lag_text(0, 0, 0, 0))}),
+        (10.0, {"lag": drill.parse_lag(lag_text(90, 98, 100, 1.5))}),
+    ]
+    lag = drill.lag_window(timeline, 0.0, 10.0)
+    assert lag["wakeups_per_s"] == approx(10.0)
+    assert lag["mean_ms"] == approx(15.0)
+    assert lag["share_over_50ms"] == approx(0.02)
+    assert lag["p99_ms"] == approx(50.0)
+
+
+def test_the_lag_quantile_interpolates_inside_a_bucket_like_prometheus():
+    from pytest import approx
+
+    buckets = {0.025: 90.0, 0.05: 100.0, float("inf"): 100.0}
+    assert drill.lag_quantile(buckets, 0.99) == approx(0.0475)
+    assert drill.lag_quantile({}, 0.99) is None
+
+
+def test_a_window_without_lag_in_the_scrapes_has_no_lag():
+    assert drill.lag_window([(0.0, {}), (1.0, {})], 0.0, 1.0) is None

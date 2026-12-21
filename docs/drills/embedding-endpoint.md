@@ -87,8 +87,35 @@ stays in the top bucket. The median from send to response is 108 ms, which is wh
 divided by 5,449 req/s gives, so the requests wait in front of a process that runs at about one core. The
 failed entries more than doubled. The pool waits without a limit and outside of the 50 ms budget, so a larger
 pool moves part of the wait into reads that have the budget as their timeout. That fits the numbers but was
-not tested. The alerts behave as with 40 connections. `FeatureServiceEventLoopLate` stays silent although the
-process uses 0.97 cores, and this run does not explain why.
+not tested. The alerts behave as with 40 connections. `FeatureServiceEventLoopLate` stays silent because the p99 of the lag stays below its limit of 50 ms
+(about 18 ms with 40 connections and 41 to 43 ms with 200).
+
+### Event loop lag
+
+The drill reads the lag of the event loop from the metrics of the service, the same watcher that feeds
+`FeatureServiceEventLoopLate`. A task sleeps for 20 ms and the lag is how late the loop wakes it, so a free
+loop gives 50 wake-ups per second. All runs use 8 numbers per vector and 300 s of load. The last one
+is the saturation of the runs above, with 600 requests on the wire and 40 connections to Redis.
+
+| Offered load | Rate reached | CPU of the service (cores) | Failed entries | Lookup p99 (ms) | Lag mean (ms) | Lag p99 (ms) | Wake-ups later than 50 ms | Wake-ups per s |
+|---|---|---|---|---|---|---|---|---|
+| 1,000 req/s | 1,000 req/s | 0.46 | 265 (0.017 %) | 3.6 | 0.02 | 0.5 | 0.006 % | 49.9 |
+| 3,000 req/s | 2,999 req/s | 0.62 | 0 (0.000 %) | 2.3 | 0.00 | 0.5 | 0.000 % | 50.0 |
+| 4,000 req/s | 3,998 req/s | 0.68 | 200 (0.003 %) | 7.3 | 0.03 | 1.7 | 0.000 % | 49.9 |
+| 6,000 req/s, 600 on the wire | 5,041 req/s | 0.91 | 630 (0.007 %) | 249.1 | 1.74 | 18.2 | 0.006 % | 46.0 |
+
+Up to 4,000 req/s the loop is free: the p99 of the lag is at most 1.7 ms and almost every wake-up comes on
+time. At 6,000 req/s the process is saturated and the loop is late, with 46 wake-ups per second, a mean lag
+of 1.7 ms and a p99 of 18.2 ms. That is ten times the highest p99 of the healthy runs but below the 50 ms of
+`FeatureServiceEventLoopLate`, which is why the alert stays silent. In the runs of 12 minutes the p99 of the
+lag was 17 to 20 ms with 40 connections and 41 to 43 ms with 200, read from Prometheus and not kept in the
+data. In the run with 768 numbers the alert fired, so the p99 was above 50 ms there.
+
+Entries fail in two of the three healthy runs too: 265 at 1,000 req/s and 200 at 4,000 req/s, while the loop
+is free and the lookup p99 is 3.6 and 7.3 ms. The rare timeouts therefore do not come from saturation alone. At 1,000 req/s they fall into the third and
+fourth minute (0.057 and 0.034 percent of the entries), at 3,000 and 4,000 req/s into the first minute
+(0.0006 and 0.019 percent). A snapshot of Redis does not explain them: its last fork took 1.2 ms. The cause
+is open.
 
 ## What it shows
 
@@ -117,8 +144,8 @@ and no alert becomes pending. With up to 600 requests in flight the same process
 at 0.91 cores, the p99 of the lookup duration is in the top bucket of 250 ms in every minute and 1,585 of
 22.2 million entries (0.007 percent) fail with a `TimeoutError`. `EmbeddingServiceLatencyHigh` is pending
 after 10.1 s and fires after 313.7 s. `EmbeddingServiceBackendErrors` stays silent, because far fewer than 1
-percent fail, and `FeatureServiceEventLoopLate` stays silent too, because the event loop is not late and the
-lookups wait elsewhere. The pool of 40 Redis connections of the reader, which waits without a limit, is not that place; the section
+percent fail, and `FeatureServiceEventLoopLate` stays silent too, because the p99 of its lag stays below 50 ms: the loop
+is late by 18 ms at the 99th percentile, as the section on the event loop lag shows. The pool of 40 Redis connections of the reader, which waits without a limit, is not that place; the section
 on the pool size shows why. More connections lowered the rate reached by 13 percent
 and slowed every lookup. The latency alert is therefore the one alert that sees a saturated process with
 small vectors, and only when enough requests are in flight.

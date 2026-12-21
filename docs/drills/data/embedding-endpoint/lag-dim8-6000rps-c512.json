@@ -1,0 +1,771 @@
+{
+  "generated_at": "2026-12-21T21:33:13.446598+00:00",
+  "args": {
+    "scenario": "overload",
+    "dim": 8,
+    "rate": 6000,
+    "entities": 20000,
+    "baseline": 60,
+    "outage": 180,
+    "recovery": 180,
+    "load": 300,
+    "recovery_limit": 60,
+    "connections": 512,
+    "redis_pool_size": null,
+    "budget_ms": 50.0,
+    "dry_run": false
+  },
+  "result": {
+    "load_seconds": 399.67496154201217,
+    "steady": {
+      "entries": 9589590.0,
+      "by_status": {
+        "missing": 0.0,
+        "stale": 0.0,
+        "backend_error": 630.0,
+        "ok": 9588960.0
+      },
+      "share_backend_error": 6.569623935955552e-05,
+      "p99_seconds": 0.24907184905592358
+    },
+    "alerts": {
+      "EmbeddingServiceBackendErrors": {
+        "pending": null,
+        "firing": null,
+        "resolved": null
+      },
+      "EmbeddingServiceLatencyHigh": {
+        "pending": 20.298625375144184,
+        "firing": 323.73419012501836,
+        "resolved": null
+      },
+      "FeatureServiceEventLoopLate": {
+        "pending": null,
+        "firing": null,
+        "resolved": null
+      }
+    },
+    "steady_lag": {
+      "wakeups_per_s": 45.98493380699395,
+      "mean_ms": 1.7434814133070748,
+      "p99_ms": 18.20605633802813,
+      "share_over_50ms": 5.6564285310255106e-05
+    }
+  },
+  "per_minute": [
+    {
+      "from_s": 0.0,
+      "entries": 1311325.0,
+      "share_backend_error": 0.0,
+      "p99_ms": 249.12758765930474,
+      "lag": {
+        "wakeups_per_s": 46.00008216803242,
+        "mean_ms": 1.7210492451837351,
+        "p99_ms": 15.420930232558128,
+        "share_over_50ms": 0.0
+      }
+    },
+    {
+      "from_s": 60.0,
+      "entries": 1480090.0,
+      "share_backend_error": 0.0,
+      "p99_ms": 249.03747889660968,
+      "lag": {
+        "wakeups_per_s": 46.00418946364479,
+        "mean_ms": 1.7388728502529842,
+        "p99_ms": 18.738181818181808,
+        "share_over_50ms": 0.0
+      }
+    },
+    {
+      "from_s": 120.0,
+      "entries": 1496385.0,
+      "share_backend_error": 0.0002673108859016897,
+      "p99_ms": 249.1502735586395,
+      "lag": {
+        "wakeups_per_s": 46.002462016118905,
+        "mean_ms": 1.7357876187641141,
+        "p99_ms": 18.679310344827574,
+        "share_over_50ms": 0.0
+      }
+    },
+    {
+      "from_s": 180.0,
+      "entries": 1478340.0,
+      "share_backend_error": 0.0,
+      "p99_ms": 249.0165579235232,
+      "lag": {
+        "wakeups_per_s": 45.82734481247929,
+        "mean_ms": 1.8095065743793488,
+        "p99_ms": 19.01750000000004,
+        "share_over_50ms": 0.0
+      }
+    },
+    {
+      "from_s": 240.0,
+      "entries": 1478440.0,
+      "share_backend_error": 2.0291658775466032e-05,
+      "p99_ms": 249.11758382390582,
+      "lag": {
+        "wakeups_per_s": 45.96276063549869,
+        "mean_ms": 1.7501857695069643,
+        "p99_ms": 18.131249999999994,
+        "share_over_50ms": 0.00037064492216456633
+      }
+    },
+    {
+      "from_s": 300.0,
+      "entries": 1478190.0,
+      "share_backend_error": 0.0,
+      "p99_ms": 249.01685556097758,
+      "lag": {
+        "wakeups_per_s": 45.968626012537605,
+        "mean_ms": 1.7462027441708854,
+        "p99_ms": 18.609016393442566,
+        "share_over_50ms": 0.0
+      }
+    }
+  ],
+  "alert_log": [
+    [
+      5.125068128108978e-06,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "inactive",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      5.087831791955978,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "inactive",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      10.154036917025223,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "inactive",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      15.222956583136693,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "inactive",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      20.298625375144184,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      25.347268250072375,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      30.399108833167702,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      35.45479350001551,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      40.5068652080372,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      45.554590000072494,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      50.596868250053376,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      55.650532042142004,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      60.698601958109066,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      65.74527395796031,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      70.7933135421481,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      75.84061225014739,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      80.87534191715531,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      85.93475745804608,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      90.97421816713177,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      96.06594666698948,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      101.11395512497984,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      106.16605179198086,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      111.21551995817572,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      116.28591633308679,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      121.33290895796381,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      126.40072274999693,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      131.43727495800704,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      136.49597083311528,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      141.55710012512282,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      146.62868337496184,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      151.66594420815818,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      156.72161137498915,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      161.78659787517972,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      166.84233987517655,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      171.87593633309007,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      176.93390362500213,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      181.98876254213974,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      187.06130591710098,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      192.11259762500413,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      197.19674254208803,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      202.24319104198366,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      207.3010985830333,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      212.35543591715395,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      217.4173068329692,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      222.5070574581623,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      227.5663822919596,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      232.67522487509996,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      237.72596712503582,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      242.77557516703382,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      247.8522473750636,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      252.9034476671368,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      257.9527124171145,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      263.03058670810424,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      268.12372975004837,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      273.16987775010057,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      278.2214983331505,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      283.2758936251048,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      288.34605133300647,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      293.3826015421655,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      298.44194012507796,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      303.49060095800087,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      308.55721900006756,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      313.61853495799005,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      318.67063233302906,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "pending",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      323.73419012501836,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      328.7816550419666,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      333.8495334170293,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      338.9059590830002,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      343.9642205000855,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      349.0295529579744,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      354.11108712502755,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      359.1739018750377,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      364.24714783299714,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      369.2929883331526,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      374.36130595812574,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      379.42664712504484,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      384.49358883313835,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      389.54738079197705,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      394.6075850829948,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ],
+    [
+      399.67496154201217,
+      {
+        "EmbeddingServiceBackendErrors": "inactive",
+        "EmbeddingServiceLatencyHigh": "firing",
+        "FeatureServiceEventLoopLate": "inactive"
+      }
+    ]
+  ]
+}

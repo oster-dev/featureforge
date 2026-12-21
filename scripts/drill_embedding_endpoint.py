@@ -36,6 +36,8 @@ ALERTS = (
 )
 ENTRIES = "featureforge_embedding_entries_total"
 BUCKET = "featureforge_embedding_lookup_duration_seconds_bucket"
+LAG = "featureforge_event_loop_lag_seconds"
+LAG_LIMIT = 0.05
 
 AlertLog = list[tuple[float, dict[str, str]]]
 
@@ -58,9 +60,81 @@ def parse_metrics(text: str) -> base.Sample:
     return {"statuses": statuses, "buckets": buckets}
 
 
+def parse_lag(text: str) -> dict[str, Any]:
+    buckets: dict[float, float] = {}
+    total = count = 0.0
+    for line in text.splitlines():
+        match = base.SAMPLE.match(line)
+        if match is None:
+            continue
+        value = float(match["value"])
+        if match["name"] == f"{LAG}_bucket":
+            labels = dict(base.LABEL.findall(match["labels"] or ""))
+            edge = float("inf") if labels["le"] == "+Inf" else float(labels["le"])
+            buckets[edge] = buckets.get(edge, 0.0) + value
+        elif match["name"] == f"{LAG}_sum":
+            total += value
+        elif match["name"] == f"{LAG}_count":
+            count += value
+    return {"buckets": buckets, "sum": total, "count": count}
+
+
+def lag_quantile(buckets: dict[float, float], quantile: float) -> float | None:
+    edges = sorted(buckets)
+    if not edges or buckets[edges[-1]] <= 0:
+        return None
+    rank = quantile * buckets[edges[-1]]
+    lower_edge = lower_count = 0.0
+    for edge in edges:
+        count = buckets[edge]
+        if count >= rank:
+            if edge == float("inf"):
+                return lower_edge
+            span = count - lower_count
+            if span <= 0:
+                return edge
+            return lower_edge + (edge - lower_edge) * (rank - lower_count) / span
+        lower_edge, lower_count = edge, count
+    return None
+
+
+def lag_window(timeline: base.Timeline, begin: float, end: float) -> dict[str, float | None] | None:
+    inside = [(t, s["lag"]) for t, s in timeline if begin <= t <= end and "lag" in s]
+    if len(inside) < 2:
+        return None
+    (t_first, first), (t_last, last) = inside[0], inside[-1]
+    count = last["count"] - first["count"]
+    if count <= 0 or t_last <= t_first:
+        return None
+    buckets = {
+        edge: value - first["buckets"].get(edge, 0.0) for edge, value in last["buckets"].items()
+    }
+    late = max(0.0, count - buckets[LAG_LIMIT]) if LAG_LIMIT in buckets else None
+    p99 = lag_quantile(buckets, 0.99)
+    return {
+        "wakeups_per_s": count / (t_last - t_first),
+        "mean_ms": (last["sum"] - first["sum"]) / count * 1000,
+        "p99_ms": None if p99 is None else p99 * 1000,
+        "share_over_50ms": None if late is None else late / count,
+    }
+
+
+def describe_lag(lag: dict[str, float | None]) -> str:
+    p99, share = lag["p99_ms"], lag["share_over_50ms"]
+    p99_text = "n/a" if p99 is None else f"{p99:.1f} ms"
+    share_text = "n/a" if share is None else f"{share:.2%}"
+    return (
+        f"Event loop lag: mean {lag['mean_ms']:.1f} ms, p99 {p99_text}, {share_text} of the "
+        f"wake-ups later than 50 ms, {lag['wakeups_per_s']:.1f} wake-ups per s"
+    )
+
+
 def scrape() -> base.Sample:
     with urllib.request.urlopen(f"{base.SERVICE}/metrics", timeout=2) as reply:
-        return parse_metrics(reply.read().decode())
+        text = reply.read().decode()
+    sample = parse_metrics(text)
+    sample["lag"] = parse_lag(text)
+    return sample
 
 
 def pick_states(alerts: list[dict[str, Any]], names: tuple[str, ...] = ALERTS) -> dict[str, str]:
@@ -211,14 +285,16 @@ def per_minute(timeline: base.Timeline, step: float = 60.0) -> list[dict[str, An
         summary = base.window(timeline, begin, begin + step)
         if summary:
             p99 = summary["p99_seconds"]
-            rows.append(
-                {
-                    "from_s": begin,
-                    "entries": summary["entries"],
-                    "share_backend_error": summary["share_backend_error"],
-                    "p99_ms": None if p99 is None else p99 * 1000,
-                }
-            )
+            row: dict[str, Any] = {
+                "from_s": begin,
+                "entries": summary["entries"],
+                "share_backend_error": summary["share_backend_error"],
+                "p99_ms": None if p99 is None else p99 * 1000,
+            }
+            lag = lag_window(timeline, begin, begin + step)
+            if lag is not None:
+                row["lag"] = lag
+            rows.append(row)
         begin += step
     return rows
 
@@ -256,7 +332,7 @@ def evaluate_outage(
         f"back_to_ok_within_{recovery_limit}s": recovered is not None
         and recovered <= recovery_limit,
     }
-    return {
+    result: dict[str, Any] = {
         "events": events,
         "first_backend_error_s": base.first_error_after(timeline, stopped),
         "recovered_s": recovered,
@@ -268,15 +344,23 @@ def evaluate_outage(
         "alerts_after_start": shift(times, started),
         "checks": checks,
     }
+    lag = lag_window(timeline, base.WARMUP + base.GRACE, stopped - 1)
+    if lag is not None:
+        result["baseline_lag"] = lag
+    return result
 
 
 def evaluate_overload(timeline: base.Timeline, alert_log: AlertLog) -> dict[str, Any]:
     end = timeline[-1][0]
-    return {
+    result: dict[str, Any] = {
         "load_seconds": end,
         "steady": base.window(timeline, base.WARMUP + base.GRACE, end),
         "alerts": alert_times(alert_log, 0.0),
     }
+    lag = lag_window(timeline, base.WARMUP + base.GRACE, end)
+    if lag is not None:
+        result["steady_lag"] = lag
+    return result
 
 
 def write_csv(path: Path, timeline: base.Timeline, alert_log: AlertLog) -> None:
@@ -350,6 +434,9 @@ def print_summary(result: dict[str, Any]) -> None:
                 f"{name}: pending {seconds(times['pending'])}, firing {seconds(times['firing'])}, "
                 f"resolved {seconds(times['resolved'])}, counted from the start of the load"
             )
+    lag = result.get("steady_lag") or result.get("baseline_lag")
+    if lag:
+        print(describe_lag(lag))
     for name, passed in result.get("checks", {}).items():
         print(f"{'PASS' if passed else 'FAIL'}  {name}")
 
