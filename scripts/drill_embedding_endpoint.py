@@ -163,7 +163,7 @@ def total_seconds(args: argparse.Namespace) -> int:
 
 
 def benchmark_command(args: argparse.Namespace, report: Path, total: int) -> list[str]:
-    return [
+    command = [
         sys.executable,
         str(BENCHMARK),
         "--dim",
@@ -183,6 +183,9 @@ def benchmark_command(args: argparse.Namespace, report: Path, total: int) -> lis
         "--output",
         str(report),
     ]
+    if args.connections is not None:
+        command += ["--connections", str(args.connections)]
+    return command
 
 
 def alert_times(alert_log: AlertLog, after: float) -> dict[str, dict[str, float | None]]:
@@ -360,6 +363,12 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--recovery", type=int, default=180)
     parser.add_argument("--load", type=int, default=720, help="overload: seconds of load")
     parser.add_argument("--recovery-limit", type=int, default=60)
+    parser.add_argument(
+        "--connections",
+        type=int,
+        default=None,
+        help="connections per load worker, at most rate per worker / 10 (default of the benchmark)",
+    )
     parser.add_argument("--budget-ms", type=float, default=50.0)
     parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args(argv)
@@ -369,7 +378,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     total = total_seconds(args)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    prefix = f"embedding-{args.scenario}-dim{args.dim}-{args.rate}rps-{stamp}"
+    suffix = "" if args.connections is None else f"-c{args.connections}"
+    prefix = f"embedding-{args.scenario}-dim{args.dim}-{args.rate}rps{suffix}-{stamp}"
     benchmark_report = base.OUTPUT_DIR / f"{prefix}-benchmark.json"
     command = benchmark_command(args, benchmark_report, total)
     if args.scenario == "outage":
