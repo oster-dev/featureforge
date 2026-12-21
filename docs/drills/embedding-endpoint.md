@@ -112,8 +112,10 @@ lag was 17 to 20 ms with 40 connections and 41 to 43 ms with 200, read from Prom
 data. In the run with 768 numbers the alert fired, so the p99 was above 50 ms there.
 
 Entries fail in two of the three healthy runs too: 265 at 1,000 req/s and 200 at 4,000 req/s, while the loop
-is free and the lookup p99 is 3.6 and 7.3 ms. The rare timeouts therefore do not come from saturation alone.
-The cause is open.
+is free and the lookup p99 is 3.6 and 7.3 ms. The rare timeouts therefore do not come from saturation alone. At 1,000 req/s they fall into the third and
+fourth minute (0.057 and 0.034 percent of the entries), at 3,000 and 4,000 req/s into the first minute
+(0.0006 and 0.019 percent). A snapshot of Redis does not explain them: its last fork took 1.2 ms. The cause
+is open.
 
 ## What it shows
 
