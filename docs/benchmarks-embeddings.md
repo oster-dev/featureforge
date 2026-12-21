@@ -117,7 +117,7 @@ budget (`--budget-ms`), the socket timeout of the Redis read, and 0.05 is a buck
 | Failed entries: dimension 768 at 1,000 req/s | 250.0 |
 
 The rule does not see a saturated process whose lookups still end within the budget. Dimension 8 at 6,000
-req/s has a histogram p99 of 48.1–48.2 ms and no failed entries. The [drill](drills/embedding-endpoint.md) measured it: `FeatureServiceEventLoopLate` did not become pending either.
+req/s has a histogram p99 of 48.1–48.2 ms and no failed entries. The [drill](drills/embedding-endpoint.md) measured it: `FeatureServiceEventLoopLate` did not become pending either. With up to 600 requests in flight the lookups took longer than the budget and `EmbeddingServiceLatencyHigh` fired.
 
 ## Limits
 

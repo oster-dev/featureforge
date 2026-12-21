@@ -150,3 +150,11 @@ def test_an_outage_result_has_the_times_after_the_stop_and_after_the_start():
     )
     assert result["alerts_after_stop"][FIRING]["firing"] == 130.0
     assert result["alerts_after_start"][FIRING]["firing"] == -52.0
+
+
+def test_the_connections_are_passed_to_the_benchmark_only_when_set(tmp_path):
+    plain = drill.parse_args(["--scenario", "overload"])
+    wide = drill.parse_args(["--scenario", "overload", "--connections", "512"])
+    assert "--connections" not in drill.benchmark_command(plain, tmp_path / "r.json", 720)
+    command = drill.benchmark_command(wide, tmp_path / "r.json", 720)
+    assert command[command.index("--connections") + 1] == "512"
