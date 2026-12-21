@@ -185,6 +185,8 @@ def benchmark_command(args: argparse.Namespace, report: Path, total: int) -> lis
     ]
     if args.connections is not None:
         command += ["--connections", str(args.connections)]
+    if args.redis_pool_size is not None:
+        command += ["--redis-pool-size", str(args.redis_pool_size)]
     return command
 
 
@@ -369,6 +371,12 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         default=None,
         help="connections per load worker, at most rate per worker / 10 (default of the benchmark)",
     )
+    parser.add_argument(
+        "--redis-pool-size",
+        type=int,
+        default=None,
+        help="connections of the service to Redis (default of the service: 40)",
+    )
     parser.add_argument("--budget-ms", type=float, default=50.0)
     parser.add_argument("--dry-run", action="store_true")
     return parser.parse_args(argv)
@@ -379,6 +387,8 @@ def main(argv: list[str] | None = None) -> int:
     total = total_seconds(args)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     suffix = "" if args.connections is None else f"-c{args.connections}"
+    if args.redis_pool_size is not None:
+        suffix += f"-p{args.redis_pool_size}"
     prefix = f"embedding-{args.scenario}-dim{args.dim}-{args.rate}rps{suffix}-{stamp}"
     benchmark_report = base.OUTPUT_DIR / f"{prefix}-benchmark.json"
     command = benchmark_command(args, benchmark_report, total)

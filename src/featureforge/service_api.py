@@ -187,11 +187,19 @@ def main(argv: Sequence[str] | None = None) -> None:
         default=None,
         help="Serve the embedding specs of this directory at /v1/embeddings/lookup (Redis only).",
     )
+    parser.add_argument(
+        "--redis-pool-size",
+        type=int,
+        default=None,
+        help="Connections of the embedding endpoint to Redis (default 40).",
+    )
     parser.add_argument("--budget-ms", type=float, default=50.0)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--quiet", action="store_true", help="No access log.")
     args = parser.parse_args(argv)
+    if args.redis_pool_size is not None and args.redis_pool_size < 1:
+        parser.error("--redis-pool-size must be at least 1")
 
     import uvicorn
 
@@ -233,7 +241,9 @@ def main(argv: Sequence[str] | None = None) -> None:
         if args.embeddings_dir is not None:
             from featureforge.embedding_service import build_embedding_server
 
-            embeddings = build_embedding_server(args.embeddings_dir, args.redis_url, args.budget_ms)
+            embeddings = build_embedding_server(
+                args.embeddings_dir, args.redis_url, args.budget_ms, pool_size=args.redis_pool_size
+            )
         serve(build_server(args.specs_dir, args.redis_url, args.budget_ms), embeddings)
     else:
         parser.error(f"unsupported online store: {backends[0]}")

@@ -17,14 +17,24 @@ def load_embedding_spec(path: Path) -> EmbeddingSpec:
     return EmbeddingSpec.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
 
 
+DEFAULT_POOL_SIZE = 40
+
+
 def build_embedding_server(
     specs_dir: Path,
     redis_url: str,
     budget_ms: float,
     *,
     namespace: str = DEFAULT_NAMESPACE,
+    pool_size: int | None = None,
 ) -> EmbeddingServer:
-    """Build a server that reads the embedding specs of a directory from Redis."""
+    """Build a server that reads the embedding specs of a directory from Redis.
+
+    A lookup waits without a limit for one of ``pool_size`` connections (default 40).
+    """
+    size = DEFAULT_POOL_SIZE if pool_size is None else pool_size
+    if size < 1:
+        raise ValueError(f"pool_size must be at least 1, got {size}")
     specs = [load_embedding_spec(path) for path in sorted(specs_dir.glob("*.yaml"))]
     for spec in specs:
         if spec.online.store != "redis":
@@ -34,7 +44,7 @@ def build_embedding_server(
     client = Redis.from_url(redis_url, socket_timeout=timeout, socket_connect_timeout=timeout)
     pool = AsyncPool.from_url(
         redis_url,
-        max_connections=40,
+        max_connections=size,
         timeout=None,
         socket_timeout=timeout,
         socket_connect_timeout=timeout,

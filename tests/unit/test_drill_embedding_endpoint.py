@@ -158,3 +158,11 @@ def test_the_connections_are_passed_to_the_benchmark_only_when_set(tmp_path):
     assert "--connections" not in drill.benchmark_command(plain, tmp_path / "r.json", 720)
     command = drill.benchmark_command(wide, tmp_path / "r.json", 720)
     assert command[command.index("--connections") + 1] == "512"
+
+
+def test_the_pool_size_is_passed_to_the_benchmark_only_when_set(tmp_path):
+    plain = drill.parse_args(["--scenario", "overload"])
+    sized = drill.parse_args(["--scenario", "overload", "--redis-pool-size", "200"])
+    assert "--redis-pool-size" not in drill.benchmark_command(plain, tmp_path / "r.json", 720)
+    command = drill.benchmark_command(sized, tmp_path / "r.json", 720)
+    assert command[command.index("--redis-pool-size") + 1] == "200"
