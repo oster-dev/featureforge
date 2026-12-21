@@ -233,6 +233,12 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--warmup", type=float, default=10.0)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--connections", type=int, default=32)
+    parser.add_argument(
+        "--redis-pool-size",
+        type=int,
+        default=None,
+        help="connections of the service to Redis (default of the service: 40)",
+    )
     parser.add_argument("--redis-url", default="redis://127.0.0.1:6379/1")
     parser.add_argument("--port", type=int, default=18080)
     parser.add_argument("--budget-ms", type=float, default=50.0)
@@ -241,6 +247,10 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--reseed", action="store_true")
     parser.add_argument("--output", type=Path, default=None)
     return parser.parse_args(argv)
+
+
+def pool_arguments(pool_size: int | None) -> list[str]:
+    return [] if pool_size is None else ["--redis-pool-size", str(pool_size)]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -281,7 +291,10 @@ def main(argv: list[str] | None = None) -> int:
             spec_with_dim(spec_text, args.dim), encoding="utf-8"
         )
         server = bench.start_server(
-            args.redis_url, args.port, args.budget_ms, ["--embeddings-dir", directory]
+            args.redis_url,
+            args.port,
+            args.budget_ms,
+            ["--embeddings-dir", directory, *pool_arguments(args.redis_pool_size)],
         )
         try:
             response_bytes = probe(args, reference)

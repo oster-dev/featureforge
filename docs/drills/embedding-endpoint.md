@@ -66,6 +66,30 @@ about 7.5 minutes for the outage and 13 minutes for an overload, so CI does not 
 | Client latency p50 / p99 (it counts the queue of the load generator) | 29.2 s / 58.2 s | 38.7 s / 76.7 s | 94.5 s / 196.7 s |
 | Requests on the wire at most | 52 | 128 | 600 |
 
+### Pool size
+
+The same overload (8 numbers, 6,000 req/s, `--connections 512`) ran twice with 40 connections of the service
+to Redis, the default, and once with 200. `--redis-pool-size` sets it.
+
+| Measure | 40, run 1 | 40, run 2 | 200 |
+|---|---|---|---|
+| Rate reached | 4,732 req/s | 5,031 req/s | 5,449 req/s |
+| CPU of the service | 0.91 cores | 0.91 cores | 0.97 cores |
+| Failed entries (of 22,200,000) | 1,585 | 1,735 | 3,930 |
+| p99 of the lookup duration, whole load (ms) | 250.0 | 249.1 | 246.7 |
+| Send to response p50 / p99 (ms) | 122.6 / 261.4 | 116.2 / 243.2 | 108.1 / 226.7 |
+| `EmbeddingServiceLatencyHigh` pending / firing | 10.1 s / 313.7 s | 20.3 s / 318.5 s | 26.0 s / 325.6 s |
+| `EmbeddingServiceBackendErrors`, `FeatureServiceEventLoopLate` | never | never | never |
+
+A pool five times as large does not remove the wait. The rate is 8 to 15 percent higher, which is little more
+than the 6 percent between the two runs with 40. The CPU is at 0.97 cores and the p99 of the lookup duration
+stays in the top bucket. The median from send to response is 108 ms, which is what 600 requests on the wire
+divided by 5,449 req/s gives, so the requests wait in front of a process that runs at about one core. The
+failed entries more than doubled. The pool waits without a limit and outside of the 50 ms budget, so a larger
+pool moves part of the wait into reads that have the budget as their timeout. That fits the numbers but was
+not tested. The alerts behave as with 40 connections. `FeatureServiceEventLoopLate` stays silent although the
+process uses 0.97 cores, and this run does not explain why.
+
 ## What it shows
 
 The endpoint behaves like the feature service when Redis is stopped. Every entry is a `backend_error`, never `ok`
@@ -94,8 +118,8 @@ at 0.91 cores, the p99 of the lookup duration is in the top bucket of 250 ms in 
 22.2 million entries (0.007 percent) fail with a `TimeoutError`. `EmbeddingServiceLatencyHigh` is pending
 after 10.1 s and fires after 313.7 s. `EmbeddingServiceBackendErrors` stays silent, because far fewer than 1
 percent fail, and `FeatureServiceEventLoopLate` stays silent too, because the event loop is not late and the
-lookups wait elsewhere. The pool of 40 Redis connections of the reader, which waits without a limit, is a
-likely place for that wait, but it was not measured. More connections lowered the rate reached by 13 percent
+lookups wait elsewhere. The pool of 40 Redis connections of the reader, which waits without a limit, is not that place; the section
+on the pool size shows why. More connections lowered the rate reached by 13 percent
 and slowed every lookup. The latency alert is therefore the one alert that sees a saturated process with
 small vectors, and only when enough requests are in flight.
 
@@ -105,6 +129,8 @@ small vectors, and only when enough requests are in flight.
   `min(connections, rate per worker / 10)` requests on the wire: 52 at 500 req/s, and 128 or 600 at 6,000
   req/s with the default or with `--connections 512`. The run with 768 numbers could not be widened, because
   13 connections per worker are the limit at that rate. Real callers may open more.
+- Where exactly the wait sits. The pool is ruled out as the main cause and the process runs at 0.91 to 0.97
+  cores, but the CPU of Redis and of the Docker network was not measured.
 - The waiting time of callers. The client latency (p50 of 29.2 s and 38.7 s
   in the queue of the generator) appears in no metric of the service, and no alert covers it.
 - A second run of each overload, and the time an alert needs to resolve after an overload. The load ran to the end.

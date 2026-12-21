@@ -25,6 +25,7 @@ of ADR-016 describe.
   answer a ping.
 - **Start.** `featureforge-serve --embeddings-dir <dir>` serves the embedding specs of a
   directory. The option is refused unless the online store of the feature specs is Redis.
+- **Pool.** A lookup waits without a limit for one of 40 connections to Redis, and `--redis-pool-size <n>` changes the number. A pool of 200 did not shorten the wait of an overloaded process, see the [drill](../drills/embedding-endpoint.md).
 
 ## Consequences
 
