@@ -1,0 +1,92 @@
+{
+  "generated_at": "2026-12-21T09:32:43.894096+00:00",
+  "setup": {
+    "entities": 20000,
+    "backend": "redis",
+    "redis_keys": 20001,
+    "redis_used_memory_bytes": 65543472,
+    "entities_per_request": 5,
+    "embedding": "user_embedding",
+    "dim": 128,
+    "dtype": "float32",
+    "response_bytes": 14526,
+    "access_pattern": "Zipf-like, exponent about 1",
+    "budget_ms": 50.0,
+    "warmup_s": 10.0,
+    "repeats": 1,
+    "service": "one uvicorn process, access log off"
+  },
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M4 Pro",
+    "logical_cpus": 14,
+    "memory_bytes": 25769803776,
+    "python": "3.13.9",
+    "packages": {
+      "fastapi": "0.141.1",
+      "uvicorn": "0.53.0",
+      "starlette": "1.6.0",
+      "redis": "5.3.1",
+      "pydantic": "2.13.5",
+      "numpy": "2.5.3",
+      "psutil": "7.2.2"
+    },
+    "redis_server": "7.4.12",
+    "redis_aof_enabled": true,
+    "git": {
+      "commit": "27854a4f683738c183735ba8a621a311c560723b",
+      "dirty": true
+    }
+  },
+  "results": [
+    {
+      "target_rps": 1000,
+      "scheduled": 440000,
+      "completed": 440000,
+      "achieved_rps": 999.8937979276681,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 2200000,
+      "entries_not_ok": 915360,
+      "entry_statuses": {
+        "ok": 1284640,
+        "backend_error": 915360
+      },
+      "entry_error_types": {
+        "TimeoutError": 1060,
+        "ConnectionError": 902770,
+        "BusyLoadingError": 11530
+      },
+      "latency_ms": {
+        "p50": 1.6621670220047235,
+        "p90": 2.9320419067516923,
+        "p95": 4.202504141721874,
+        "p99": 12.588819095399256,
+        "p99.9": 48.29106685659035,
+        "max": 99.66458310373127
+      },
+      "service_ms": {
+        "p50": 1.2660410720854998,
+        "p90": 2.6293329428881407,
+        "p95": 3.806046163663267,
+        "p99": 11.657418820541356,
+        "p99.9": 47.76426010951847,
+        "max": 99.15058291517198
+      },
+      "max_in_flight": 24,
+      "reconnects": 0,
+      "duration_s": 440.0,
+      "server_cpu_cores": 0.45365800020135855,
+      "client_cpu_cores": 0.1824488405440597,
+      "workers": 4,
+      "connections_per_worker": 25,
+      "server_histogram": {
+        "lookups": 440000.0,
+        "mean_ms": 1.2299608680287333,
+        "p50_ms": 0.8675044114729621,
+        "p99_ms": 9.736956207544441
+      },
+      "repeat": 1
+    }
+  ]
+}

@@ -1,0 +1,108 @@
+# Drill: the embedding endpoint under load, with a stopped Redis and with an overload
+
+Date: 2026-12-21. Script: [`drill_embedding_endpoint.py`](../../scripts/drill_embedding_endpoint.py). Tests of its
+evaluation: [`test_drill_embedding_endpoint.py`](../../tests/unit/test_drill_embedding_endpoint.py). Alerts:
+[`alerts.yml`](../../docker/prometheus/alerts.yml) and the runbook [embedding-service.md](../runbooks/embedding-service.md).
+Limits of one process: [benchmarks-embeddings.md](../benchmarks-embeddings.md). Data of all runs:
+[`data/embedding-endpoint/`](data/embedding-endpoint/).
+
+The drill asks how long the alerts of the endpoint take to react. The first run of the outage used the first version
+of the script, which printed the alert times from the start of the load. The data holds the events of the run, and
+this report counts from the stop and from the start of Redis. A first run of the overload with 8 numbers began while
+the alerts of the run before were still firing. It is not part of the data, and the script now refuses to start while an
+alert is active.
+
+## Setup
+
+The service is the one that `scripts/benchmark_embedding_serving.py` starts on the host (one uvicorn process, port
+18080, Redis database 1, budget 50 ms), with 20,000 users and 5 entities per request. Redis is the container
+`redis:7.4-alpine` with the append-only file on. Prometheus scrapes the service as the job
+`feature-service-benchmark`. The script reads the metrics of the service once per second and asks Prometheus every
+5 s for the state of three alerts: `EmbeddingServiceBackendErrors` (more than 1 percent `backend_error` over 2
+minutes, for 2 minutes), `EmbeddingServiceLatencyHigh` (p99 of the lookup duration above 50 ms over 5 minutes, for 5
+minutes) and `FeatureServiceEventLoopLate` (p99 of the event loop lag above 50 ms over 5 minutes, for 5 minutes).
+
+The outage keeps 1,000 requests per second with 128 numbers per vector (about 5,000 entries per second). After 60 s
+the script runs `docker compose stop redis`, waits 180 s, runs `docker compose start redis` and keeps the load on for
+180 s more. The overload changes nothing and holds a rate above the limit of one process for 720 s: 500 requests per
+second with 768 numbers per vector, and 6,000 requests per second with 8 numbers. The script needs Docker and runs
+about 7.5 minutes for the outage and 13 minutes for an overload, so CI does not run it.
+
+## Result
+
+### Redis stopped
+
+| Measure | Run 1 | Run 2 |
+|---|---|---|
+| Redis stopped for | 180.1 s | 180.0 s |
+| First `backend_error` after the stop | 0.5 s | 0.4 s |
+| Entries during the outage | 870,350 | 869,840 |
+| Of them `backend_error` | 100.0 % | 100.0 % |
+| Entries with `ok` or `missing` during the outage | 0 | 0 |
+| p99 inside the service, before / during / after the outage (ms) | 21.1 / 2.5 / 9.6 | 11.6 / 2.2 / 9.4 |
+| Entries `ok` again after the start | 3.2 s | 1.2 s |
+| `EmbeddingServiceBackendErrors` pending, after the stop | 30.7 s | 30.6 s |
+| `EmbeddingServiceBackendErrors` firing, after the stop | 146.4 s | 151.3 s |
+| `EmbeddingServiceBackendErrors` resolved, after the start | 132.0 s | 137.1 s |
+| `EmbeddingServiceLatencyHigh` and `FeatureServiceEventLoopLate` | never pending | never pending |
+| `backend_error` in the window before the stop / after the recovery | 375 / 50 | 0 / 0 |
+| Failed entries of the run: `ConnectionError` / `BusyLoadingError` / `TimeoutError` | 902,770 / 11,530 / 1,060 | 901,970 / 390 / 1,610 |
+| Rate reached by the load generator | 999.9 req/s | 999.9 req/s |
+| Client latency of the whole run, p99 / p99.9 / max (ms) | 12.6 / 48.3 / 99.7 | 11.7 / 53.7 / 122.6 |
+
+### Overload
+
+| Measure | 768 numbers, 500 req/s | 8 numbers, 6,000 req/s |
+|---|---|---|
+| Rate reached | 463 req/s | 5,437 req/s |
+| CPU of the service | 0.94 cores | 0.91 cores |
+| Entries / failed | 1,850,000 / 81,685 (4.4 %) | 22,200,000 / 0 |
+| Error type of the failed entries | `TimeoutError` | none |
+| Share of failed entries per minute | 4.1 to 5.2 % | 0 % |
+| p99 of the lookup duration, whole load (ms), and per minute | 244.3, 244.1 to 244.4 | 48.2, 48.1 to 48.3 |
+| `EmbeddingServiceBackendErrors` pending / firing, after the start of the load | 63.4 s / 180.9 s | never |
+| `EmbeddingServiceLatencyHigh` pending / firing | 15.7 s / 320.2 s | never |
+| `FeatureServiceEventLoopLate` pending / firing | 42.0 s / 341.6 s | never |
+| Client latency p50 / p99 (it counts the queue of the load generator) | 29.2 s / 58.2 s | 38.7 s / 76.7 s |
+
+## What it shows
+
+The endpoint behaves like the feature service when Redis is stopped. Every entry is a `backend_error`, never `ok`
+or `missing`, so a missing store cannot look like a user without a vector. A refused connection fails fast, and the
+time inside the service stays at about 2 ms. `EmbeddingServiceBackendErrors` is pending 30.6 s to
+30.7 s after the stop and fires 146.4 s to 151.3 s after it, which is the pending time
+plus the 2 minutes of `for`. It fires before Redis comes back and resolves 132.0 s to 137.1 s
+after the start, the rate window of 2 minutes. The latency alert and the event loop alert stay silent, as they should.
+
+The overload with 768 numbers shows the three alerts in a fixed order. `EmbeddingServiceBackendErrors` fires first,
+180.9 s after the start of the load, then `EmbeddingServiceLatencyHigh`
+after 320.2 s and `FeatureServiceEventLoopLate` after
+341.6 s. The latency alert fires 139 s after the backend error alert, but its condition is met first. It is
+pending after 15.7 s and the backend error alert after 63.4 s. The latency alert has a `for` of 5 minutes and
+the backend error alert one of 2 minutes, so the backend error alert fires first. With a `for` of 2 minutes
+the latency alert would have fired first in this run, after about 136 s. Whether that is wise for the p99 of a
+rate window was not tested, because a short burst of slow lookups would fire it as well. The threshold of 50 ms
+is the budget of the service, the socket timeout of one Redis operation, and 4.4 percent of the entries failed
+with a timeout in this run.
+
+The overload with 8 numbers raises no alert. The process is at its limit (5,437 of
+6,000 req/s, 0.91 cores) and callers wait in the queue of the load generator, but every lookup
+ends within the budget (p99 48.1 to 48.3 ms, 0 failed entries) and the p99 of the event loop lag stays at or
+below 50 ms. With small vectors and at most 128 requests in flight, a saturated process is therefore invisible
+to the alerts of this endpoint.
+
+## What it does not show
+
+- Callers with more connections. The load generator keeps at most 4 workers times `min(32, rate per worker / 10)`
+  requests in flight, 52 at 500 req/s and 128 at 6,000 req/s. More requests in flight would lengthen the lookups. The
+  run with 8 numbers shows what the service reports behind such a cap, not that a real overload stays within the budget.
+- The waiting time of callers. The client latency (p50 of 29.2 s and 38.7 s
+  in the queue of the generator) appears in no metric of the service, and no alert covers it.
+- A second run of each overload, and the time an alert needs to resolve after an overload. The load ran to the end.
+- The reason for the `backend_error` entries outside the outage in run 1 (375 / 50 in two windows, none in run 2)
+  and for the different load times of Redis after the start (3.2 s and 1.2 s until `ok`,
+  `BusyLoadingError` for 11,530 and 390 entries). Both are open.
+- Delivery. The states come from the API of Prometheus. Alertmanager and a channel are not part of the drill.
+- A crashed Redis (`docker compose stop` is a clean shutdown), a slow Redis without a stop, Cassandra (the endpoint
+  serves Redis only), vectors with varied values and the Compose service under the same load.
+- Numbers for a service level objective. These are runs on one laptop (Apple M4 Pro), one process and one Redis.
