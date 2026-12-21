@@ -11,7 +11,7 @@ All notable changes, by topic. The delivery status and every known limit are in
 - `scripts/smoke_embedding_materializer.py` checks the service on fresh volumes in a Compose project of its own: it waits on an empty topic without a restart, writes the history rows of the six records that the producer sends and resumes at its committed offset after a restart. The CI job `embedding-materializer-smoke` runs it.
 - `python -m featureforge.streaming.produce_embedding` writes deterministic embedding records into the topic of an embedding spec: N entities with K updates each, unit-length float32 vectors from one seed, and the last round at `--end`. Every record passes the parser of the materializer before the send, and the exit code is 1 when a delivery fails. The smoke check uses it.
 - `EmbeddingServiceBackendErrors` and `EmbeddingServiceStaleEntries` read the embedding metrics of the endpoint (ADR-028) and have a runbook and a `promtool` test each. The documents count seventeen alert rules.
-- A drill, `scripts/drill_crash_loop.py`, brings the embedding materializer into a restart loop with one record that the parser refuses. Docker started it 19 times in 10 minutes with pauses of up to 60 s, and `StreamCommandStopped` fired 135 s to 140 s after the fault, as after a stop. The documents count nine recovery drills.
+- A drill, `scripts/drill_crash_loop.py`, brings the embedding materializer into a restart loop with one record that the parser refuses. Docker started it 19 times in 10 minutes with pauses of up to 60 s, and `StreamCommandStopped` fired 135 s to 140 s after the fault, as after a stop. The documents count ten recovery drills.
 - The embedding materializer settles its pending evidence and its offset before it raises on a record that the parser refuses. The committed offset then stands on that record, and skipping it with `kafka-consumer-groups --reset-offsets` loses no history row. Before the change a skip lost the 2 rows of the records between the committed offset and the refused one (ADR-030).
 - A drill, `scripts/drill_poison_record.py`, skips a refused record with an offset reset and compares the rows of the history. `stream-process-stopped.md` has the steps.
 - The embedding materializer counts and skips a record that the parser refuses, with the outcomes
@@ -24,6 +24,7 @@ All notable changes, by topic. The delivery status and every known limit are in
   `StreamRecordsRejected` is `pending`. The report keeps the measurement of the offset reset from before
   ADR-031.
 - `scripts/benchmark_embedding_serving.py` measures `POST /v1/embeddings/lookup` at fixed request rates with 8, 128 and 768 numbers per vector ([report](docs/benchmarks-embeddings.md)). One process answers 4,000 req/s with 8 numbers, 1,000 with 128 and 300 with 768 at a client p99 up to 25 ms, and it saturates at about 5,700, 2,040 and 470 req/s. Past the limit the service keeps answering with status 200 and fails entries with a `TimeoutError`, 3.7 to 6.0 percent of them at 768 numbers and 500 req/s. `EmbeddingServiceLatencyHigh` fires at a p99 of the lookup duration above 50 ms for 5 minutes, the default budget of the service. The documents count seventeen alert rules.
+- A drill, `scripts/drill_embedding_endpoint.py`, runs the embedding endpoint under constant load with a stopped Redis and with an overload ([report](docs/drills/embedding-endpoint.md)). With Redis stopped for 180 s at 1,000 req/s every entry is a `backend_error`, and `EmbeddingServiceBackendErrors` is pending 30.6 to 30.7 s after the stop, fires after 146.4 to 151.3 s and resolves 132.0 to 137.1 s after the start. At 768 numbers and 500 req/s, 4.4 percent of the entries time out and three alerts fire: `EmbeddingServiceBackendErrors` after 180.9 s, `EmbeddingServiceLatencyHigh` after 320.2 s (pending after 15.7 s, then a `for` of 5 minutes) and `FeatureServiceEventLoopLate` after 341.6 s. At 8 numbers and 6,000 req/s the process is at its limit and no alert becomes pending. The documents count ten drills.
 
 ## 1.0.0
 
@@ -79,7 +80,7 @@ All notable changes, by topic. The delivery status and every known limit are in
   Grafana dashboard, and seventeen alert rules with a runbook and a `promtool` test each.
 - Two runbooks without an alert of their own: a slow store, with the Redis baseline of the dev
   stack, and a spec rollback, which the spec upgrade drill covers with a rollback scenario.
-- Nine recovery drills with a report each: a JobManager loss, a TaskManager loss under load, a Kafka
+- Ten recovery drills with a report each: a JobManager loss, a TaskManager loss under load, a Kafka
   broker restart and outage, Redis and Cassandra stopped under load, and an online store stopped
   under the materializer, and a spec upgrade with two versions side by side, with a rollback scenario.
 - A 30 h soak of the generic Flink job at a constant rate with deliberate redeliveries: the window

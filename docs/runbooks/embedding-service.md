@@ -34,7 +34,7 @@ docker compose --profile materializer logs --tail 50 embedding-materializer
 | `EmbeddingServiceLatencyHigh` | The CPU of the service is near one core | The process is saturated. One process saturated at about 5,700 requests per second with 8 numbers per vector, about 2,040 with 128 and about 470 with 768 ([benchmarks-embeddings.md](../benchmarks-embeddings.md)) |
 | `EmbeddingServiceLatencyHigh` | The CPU of the service is low and the lookup duration is high | The Redis store is slow. Look at `docker compose exec redis redis-cli slowlog get 10` and [store-slow.md](store-slow.md) |
 
-The alert compares the p99 of the lookup duration with 50 ms, the default budget (`--budget-ms`) and the socket timeout of the Redis read. Past the saturation point the service keeps answering with status 200 and fails entries with a `TimeoutError`, so `EmbeddingServiceBackendErrors` follows (the benchmark failed 3.7 to 6.0 percent of the entries at 768 numbers and 500 requests per second). A saturated process whose lookups still end within the budget does not fire this alert (8 numbers per vector at 6,000 requests per second had a histogram p99 of 48 ms).
+The alert compares the p99 of the lookup duration with 50 ms, the default budget (`--budget-ms`) and the socket timeout of one Redis operation. Past the saturation point the service keeps answering with status 200 and fails entries with a `TimeoutError`. In the drill at 768 numbers and 500 requests per second 4.4 percent of the entries failed, and `EmbeddingServiceBackendErrors` fired after 180.9 s, `EmbeddingServiceLatencyHigh` after 320.2 s (pending after 15.7 s, then 5 minutes of `for`) and `FeatureServiceEventLoopLate` after 341.6 s ([drill](../drills/embedding-endpoint.md)). A saturated process whose lookups still end within the budget raises none of them: 8 numbers per vector at 6,000 requests per second for 12 minutes had a p99 of 48 ms and no failed entry.
 
 A vector that nobody refreshes for 48 hours expires from Redis (`online.ttl`) and the entry turns
 `missing`. A long stop of the materializer therefore ends in `missing` and not in `stale`, and
@@ -55,9 +55,7 @@ record pass.
 
 ## Evidence
 
-The alerts are shown by the `promtool` unit tests in `docker/prometheus/alerts_test.yml`. No
-recovery drill ran for the embedding endpoint, so the time between a fault and the alert is not
-measured.
+The alerts are shown by the `promtool` unit tests in `docker/prometheus/alerts_test.yml`. A drill stopped Redis under load: `EmbeddingServiceBackendErrors` was pending 30.6 to 30.7 s after the stop, fired after 146.4 to 151.3 s and resolved 132.0 to 137.1 s after the start ([drill](../drills/embedding-endpoint.md)).
 
 The limits behind `EmbeddingServiceLatencyHigh` are measured in
 [benchmarks-embeddings.md](../benchmarks-embeddings.md).
