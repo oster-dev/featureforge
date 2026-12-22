@@ -58,7 +58,8 @@ class ObservedPool(BlockingConnectionPool):
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self.connection_class = _observing(self.connection_class)
+        # read from __dict__, mypy cannot type this attribute of redis-py 4
+        self.connection_class = _observing(vars(self)["connection_class"])
         self.observer: PoolObserver | None = None
         self._acquired_at: dict[int, float] = {}
 
