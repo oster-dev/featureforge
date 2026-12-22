@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 import drill_store_outage as base
+from benchmark_feature_serving import LAG_LIMIT, describe_lag, lag_quantile, parse_lag
 
 BENCHMARK = base.ROOT / "scripts" / "benchmark_embedding_serving.py"
 ALERTS = (
@@ -36,8 +37,6 @@ ALERTS = (
 )
 ENTRIES = "featureforge_embedding_entries_total"
 BUCKET = "featureforge_embedding_lookup_duration_seconds_bucket"
-LAG = "featureforge_event_loop_lag_seconds"
-LAG_LIMIT = 0.05
 
 AlertLog = list[tuple[float, dict[str, str]]]
 
@@ -60,44 +59,6 @@ def parse_metrics(text: str) -> base.Sample:
     return {"statuses": statuses, "buckets": buckets}
 
 
-def parse_lag(text: str) -> dict[str, Any]:
-    buckets: dict[float, float] = {}
-    total = count = 0.0
-    for line in text.splitlines():
-        match = base.SAMPLE.match(line)
-        if match is None:
-            continue
-        value = float(match["value"])
-        if match["name"] == f"{LAG}_bucket":
-            labels = dict(base.LABEL.findall(match["labels"] or ""))
-            edge = float("inf") if labels["le"] == "+Inf" else float(labels["le"])
-            buckets[edge] = buckets.get(edge, 0.0) + value
-        elif match["name"] == f"{LAG}_sum":
-            total += value
-        elif match["name"] == f"{LAG}_count":
-            count += value
-    return {"buckets": buckets, "sum": total, "count": count}
-
-
-def lag_quantile(buckets: dict[float, float], quantile: float) -> float | None:
-    edges = sorted(buckets)
-    if not edges or buckets[edges[-1]] <= 0:
-        return None
-    rank = quantile * buckets[edges[-1]]
-    lower_edge = lower_count = 0.0
-    for edge in edges:
-        count = buckets[edge]
-        if count >= rank:
-            if edge == float("inf"):
-                return lower_edge
-            span = count - lower_count
-            if span <= 0:
-                return edge
-            return lower_edge + (edge - lower_edge) * (rank - lower_count) / span
-        lower_edge, lower_count = edge, count
-    return None
-
-
 def lag_window(timeline: base.Timeline, begin: float, end: float) -> dict[str, float | None] | None:
     inside = [(t, s["lag"]) for t, s in timeline if begin <= t <= end and "lag" in s]
     if len(inside) < 2:
@@ -117,16 +78,6 @@ def lag_window(timeline: base.Timeline, begin: float, end: float) -> dict[str, f
         "p99_ms": None if p99 is None else p99 * 1000,
         "share_over_50ms": None if late is None else late / count,
     }
-
-
-def describe_lag(lag: dict[str, float | None]) -> str:
-    p99, share = lag["p99_ms"], lag["share_over_50ms"]
-    p99_text = "n/a" if p99 is None else f"{p99:.1f} ms"
-    share_text = "n/a" if share is None else f"{share:.2%}"
-    return (
-        f"Event loop lag: mean {lag['mean_ms']:.1f} ms, p99 {p99_text}, {share_text} of the "
-        f"wake-ups later than 50 ms, {lag['wakeups_per_s']:.1f} wake-ups per s"
-    )
 
 
 def scrape() -> base.Sample:
