@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import gc
+import time
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from prometheus_client import CollectorRegistry, Histogram, generate_latest
 from prometheus_client import Counter as PrometheusCounter
@@ -17,6 +19,7 @@ OUTCOMES = ("ok", "request_error", "fail_policy")
 DURATION_BUCKETS = (0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25)
 LAG_BUCKETS = (0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0)
 LAG_INTERVAL = 0.02
+GC_BUCKETS = (0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25)
 POOL_BUCKETS = (0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 10.0)
 
 
@@ -70,6 +73,17 @@ class ServiceMetrics:
         self._duration = duration.labels(backend)
         self._entries = {status: entries.labels(backend, status) for status in STATUSES}
         self._requests = {outcome: requests.labels(outcome) for outcome in OUTCOMES}
+        gc_pause = Histogram(
+            "featureforge_gc_pause_seconds",
+            "Time the interpreter spent in one garbage collection, by generation.",
+            ["generation"],
+            buckets=GC_BUCKETS,
+            registry=self.registry,
+        )
+        self._gc_pause = {
+            str(generation): gc_pause.labels(str(generation)) for generation in range(3)
+        }
+        self._gc_started = 0.0
         embedding_duration = Histogram(
             "featureforge_embedding_lookup_duration_seconds",
             "Time the service spent on one embedding lookup, measured inside the lookup.",
@@ -152,6 +166,23 @@ class ServiceMetrics:
             self._pool_connect.labels(pool, "error"),
             self._pool_hold.labels(pool),
         )
+
+    def observe_gc(self) -> Callable[[], None]:
+        """Time every garbage collection of the interpreter, by generation.
+
+        Returns the function that stops the timing.
+        """
+
+        def callback(phase: str, info: dict[str, int]) -> None:
+            if phase == "start":
+                self._gc_started = time.perf_counter()
+            else:
+                self._gc_pause[str(info["generation"])].observe(
+                    time.perf_counter() - self._gc_started
+                )
+
+        gc.callbacks.append(callback)
+        return lambda: gc.callbacks.remove(callback)
 
     def render(self) -> bytes:
         return generate_latest(self.registry)

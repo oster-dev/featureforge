@@ -31,6 +31,7 @@ All notable changes, by topic. The delivery status and every known limit are in
 - The benchmark of the feature service records the lag of the event loop of each run (`event_loop_lag` in the JSON). A series of six runs from 1,000 to 5,000 req/s has a p99 of the lag of 7.5 to 8.1 ms at saturation, so `FeatureServiceEventLoopLate` does not see a process that is saturated by small requests. The text of the alert, the runbook and the lines about timeout bursts say so ([benchmarks](docs/benchmarks.md)).
 - The CPU cost of the event loop lag watcher was measured on an idle loop: about 85 µs per wake-up, 0.41 percent of one core. A script in `scripts/` repeats the measurement ([benchmarks](docs/benchmarks.md)).
 - The service exports how long a request waits for a Redis connection, how long it takes to open one and how long a connection is held (`featureforge_redis_pool_*`, one label per pool). The cause of the rare timeouts is still open ([observability](docs/observability.md)).
+- The service exports the pauses of the garbage collector (`featureforge_gc_pause_seconds`, by generation).
 
 ## 1.0.0
 

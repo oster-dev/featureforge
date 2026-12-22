@@ -216,6 +216,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error(f"the specs must name one online store, found: {', '.join(backends)}")
 
     metrics = ServiceMetrics(backends[0])
+    metrics.observe_gc()
 
     def serve(server: FeatureServer, embeddings: EmbeddingServer | None = None) -> None:
         uvicorn.run(
