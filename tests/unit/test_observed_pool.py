@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import os
 
 import pytest
@@ -54,6 +55,22 @@ class Recorder:
         self.held_s.append(seconds)
 
 
+def _needs_command_name():
+    method = super(ObservedPool, ObservedPool).get_connection
+    parameter = inspect.signature(method).parameters.get("command_name")
+    return parameter is not None and parameter.default is inspect.Parameter.empty
+
+
+NEEDS_COMMAND_NAME = _needs_command_name()
+
+
+async def acquire(pool):
+    """redis-py before 5.3 requires the command name, from 5.3 on the argument is deprecated."""
+    if NEEDS_COMMAND_NAME:
+        return await pool.get_connection("GET")
+    return await pool.get_connection()
+
+
 def make_pool(size: int = 2, **kwargs: object) -> tuple[ObservedPool, Recorder]:
     pool = ObservedPool(
         max_connections=size, timeout=None, connection_class=FakeConnection, **kwargs
@@ -67,7 +84,7 @@ def test_a_new_connection_is_timed_once_and_a_reused_one_is_not():
     async def scenario() -> Recorder:
         pool, recorder = make_pool()
         for _ in range(2):
-            connection = await pool.get_connection()
+            connection = await acquire(pool)
             await pool.release(connection)
         return recorder
 
@@ -81,7 +98,7 @@ def test_a_failed_connect_is_an_error_and_is_not_held():
     async def scenario() -> Recorder:
         pool, recorder = make_pool(size=1, fail=True)
         with pytest.raises(TimeoutError):
-            await pool.get_connection()
+            await acquire(pool)
         return recorder
 
     recorder = asyncio.run(scenario())
@@ -93,8 +110,8 @@ def test_a_failed_connect_is_an_error_and_is_not_held():
 def test_a_caller_that_waits_for_a_connection_has_a_longer_acquire_time():
     async def scenario() -> Recorder:
         pool, recorder = make_pool(size=1)
-        first = await pool.get_connection()
-        waiter = asyncio.create_task(pool.get_connection())
+        first = await acquire(pool)
+        waiter = asyncio.create_task(acquire(pool))
         await asyncio.sleep(0.03)
         await pool.release(first)
         second = await waiter
