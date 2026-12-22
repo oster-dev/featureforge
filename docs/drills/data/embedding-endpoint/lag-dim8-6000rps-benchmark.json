@@ -1,0 +1,87 @@
+{
+  "generated_at": "2026-12-22T08:23:10.498583+00:00",
+  "setup": {
+    "entities": 20000,
+    "backend": "redis",
+    "redis_keys": 20001,
+    "redis_used_memory_bytes": 11963960,
+    "entities_per_request": 5,
+    "embedding": "user_embedding",
+    "dim": 8,
+    "dtype": "float32",
+    "response_bytes": 2006,
+    "access_pattern": "Zipf-like, exponent about 1",
+    "budget_ms": 50.0,
+    "warmup_s": 10.0,
+    "repeats": 1,
+    "service": "one uvicorn process, access log off"
+  },
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M4 Pro",
+    "logical_cpus": 14,
+    "memory_bytes": 25769803776,
+    "python": "3.13.9",
+    "packages": {
+      "fastapi": "0.141.1",
+      "uvicorn": "0.53.0",
+      "starlette": "1.6.0",
+      "redis": "5.3.1",
+      "pydantic": "2.13.5",
+      "numpy": "2.5.3",
+      "psutil": "7.2.2"
+    },
+    "redis_server": "7.4.12",
+    "redis_aof_enabled": true,
+    "git": {
+      "commit": "b065225592033e5f51f554d4809ffcf0b708b79c",
+      "dirty": false
+    }
+  },
+  "results": [
+    {
+      "target_rps": 6000,
+      "scheduled": 1920000,
+      "completed": 1920000,
+      "achieved_rps": 5824.782564759372,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 9600000,
+      "entries_not_ok": 0,
+      "entry_statuses": {
+        "ok": 9600000
+      },
+      "entry_error_types": {},
+      "latency_ms": {
+        "p50": 3373.0716874124482,
+        "p90": 8094.0590703859925,
+        "p95": 8780.975745932661,
+        "p99": 9528.388375078794,
+        "p99.9": 9679.513167158235,
+        "max": 9727.940041571856
+      },
+      "service_ms": {
+        "p50": 21.25954150687903,
+        "p90": 29.075670288875703,
+        "p95": 32.125418959185474,
+        "p99": 38.777917756233364,
+        "p99.9": 52.16542033362257,
+        "max": 283.8008338585496
+      },
+      "max_in_flight": 14037,
+      "reconnects": 0,
+      "duration_s": 320.0,
+      "server_cpu_cores": 0.91475274342314,
+      "client_cpu_cores": 0.4491898392772969,
+      "workers": 4,
+      "connections_per_worker": 32,
+      "server_histogram": {
+        "lookups": 1920000.0,
+        "mean_ms": 19.31746713291856,
+        "p50_ms": 18.049778189301716,
+        "p99_ms": 47.993541527192534
+      },
+      "repeat": 1
+    }
+  ]
+}

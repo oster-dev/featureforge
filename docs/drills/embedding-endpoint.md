@@ -117,6 +117,25 @@ fourth minute (0.057 and 0.034 percent of the entries), at 3,000 and 4,000 req/s
 (0.0006 and 0.019 percent). A snapshot of Redis does not explain them: its last fork took 1.2 ms. The cause
 is open.
 
+### Lag by work per request
+
+The lag at saturation depends on how long one request keeps the loop busy. Three overloads of 300 s with the
+default connections of the load generator, so with 128, 128 and 52 requests on the wire, differ in the numbers
+per vector and with them in the CPU per request (see `docs/benchmarks-embeddings.md`).
+
+| Overload | CPU per request | On the wire | Rate reached | Lookup p99 (ms) | Lag mean / p99 (ms) | Wake-ups later than 50 ms | Wake-ups per s | Alerts that fire, after the start of the load |
+|---|---|---|---|---|---|---|---|---|
+| 8 numbers, 6,000 req/s | about 0.2 ms | 128 | 5,825 req/s | 48.0 | 1.2 / 7.5 | 0.00 % | 47.1 | none |
+| 128 numbers, 2,500 req/s | about 0.6 ms | 128 | 2,032 req/s | 123.1 | 4.6 / 24.0 | 0.00 % | 40.6 | `LatencyHigh` 333.5 s |
+| 768 numbers, 500 req/s | about 2 ms | 52 | 485 req/s | 243.7 | 43.9 / 99.0 | 51.48 % | 15.6 | `BackendErrors` 149.8 s, `LatencyHigh` 331.2 s, `EventLoopLate` 325.8 s |
+
+The mean lag grows from 1.2 to 4.6 to 43.9 ms and the p99 from 7.5 to 24.0 to 99.0 ms. With 8 and 128 numbers
+the process is saturated, but the p99 of the lag stays below the 50 ms of `FeatureServiceEventLoopLate`, and the
+alert stays silent. With 768 numbers more than half of the wake-ups are later than 50 ms, the loop wakes the
+watcher only 15.6 times per second and all three alerts fire. The lag alert therefore sees a saturated process
+only when single requests are heavy. For small and medium vectors `EmbeddingServiceLatencyHigh` is the alert
+that sees it, and with 8 numbers only when enough requests are on the wire (see "Overload" above).
+
 ## What it shows
 
 The endpoint behaves like the feature service when Redis is stopped. Every entry is a `backend_error`, never `ok`

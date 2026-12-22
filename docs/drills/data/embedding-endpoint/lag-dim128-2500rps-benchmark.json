@@ -1,0 +1,90 @@
+{
+  "generated_at": "2026-12-22T08:30:06.671932+00:00",
+  "setup": {
+    "entities": 20000,
+    "backend": "redis",
+    "redis_keys": 20001,
+    "redis_used_memory_bytes": 65592856,
+    "entities_per_request": 5,
+    "embedding": "user_embedding",
+    "dim": 128,
+    "dtype": "float32",
+    "response_bytes": 14526,
+    "access_pattern": "Zipf-like, exponent about 1",
+    "budget_ms": 50.0,
+    "warmup_s": 10.0,
+    "repeats": 1,
+    "service": "one uvicorn process, access log off"
+  },
+  "environment": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "cpu": "Apple M4 Pro",
+    "logical_cpus": 14,
+    "memory_bytes": 25769803776,
+    "python": "3.13.9",
+    "packages": {
+      "fastapi": "0.141.1",
+      "uvicorn": "0.53.0",
+      "starlette": "1.6.0",
+      "redis": "5.3.1",
+      "pydantic": "2.13.5",
+      "numpy": "2.5.3",
+      "psutil": "7.2.2"
+    },
+    "redis_server": "7.4.12",
+    "redis_aof_enabled": true,
+    "git": {
+      "commit": "b065225592033e5f51f554d4809ffcf0b708b79c",
+      "dirty": false
+    }
+  },
+  "results": [
+    {
+      "target_rps": 2500,
+      "scheduled": 800000,
+      "completed": 800000,
+      "achieved_rps": 2032.4741648652828,
+      "errors": 0,
+      "error_rate": 0.0,
+      "entries_total": 4000000,
+      "entries_not_ok": 5,
+      "entry_statuses": {
+        "ok": 3999995,
+        "backend_error": 5
+      },
+      "entry_error_types": {
+        "TimeoutError": 5
+      },
+      "latency_ms": {
+        "p50": 36837.88654161617,
+        "p90": 66252.74630812928,
+        "p95": 69925.0776767847,
+        "p99": 72872.67021992477,
+        "p99.9": 73844.47137973248,
+        "max": 74064.90716594271
+      },
+      "service_ms": {
+        "p50": 61.95945793297142,
+        "p90": 76.5446794219315,
+        "p95": 91.07588969636707,
+        "p99": 108.06758524151519,
+        "p99.9": 145.34746621572447,
+        "max": 329.641625052318
+      },
+      "max_in_flight": 37699,
+      "reconnects": 0,
+      "duration_s": 320.0,
+      "server_cpu_cores": 0.9586227670828357,
+      "client_cpu_cores": 0.33309901979563816,
+      "workers": 4,
+      "connections_per_worker": 32,
+      "server_histogram": {
+        "lookups": 800000.0,
+        "mean_ms": 54.34654995450313,
+        "p50_ms": 64.33837562024148,
+        "p99_ms": 123.09644670050763
+      },
+      "repeat": 1
+    }
+  ]
+}
