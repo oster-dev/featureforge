@@ -171,8 +171,8 @@ tests:
         severity: warning
       exp_annotations:
         summary: The event loop of the service runs more than 50 ms late
-        description: The process is saturated or blocked. One process saturated at about 4,600 to 4,900 requests per second
-          with Redis on one laptop.
+        description: The loop is blocked in long stretches, for example by large responses. A process saturated by small requests
+          shows far less (p99 about 8 ms in the benchmark), so read the CPU and the lookup duration too.
         runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/feature-service-slow.md
 - interval: 15s
   input_series:

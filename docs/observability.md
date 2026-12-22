@@ -179,17 +179,25 @@ The lag measures the loop and not Redis. The task wakes about 50 times per secon
 estimated as very small and was not measured with an A/B. A lag that stays near zero while requests
 fail with a timeout points away from the loop.
 
-One run measured the lag with Redis (commit `5b11811`, 60 s per rate, one uvicorn process,
-1,000,000 users, `/metrics` read every 5 s):
+The lag depends on how long single requests keep the loop busy, so it follows the work per request
+and not only the rate. With Redis and small requests (commit `4dc910e`, 90 s per rate, one uvicorn
+process, 1,000,000 users) it stays low up to saturation:
 
-| Offered rate | Wakeups per 5 s | Mean lag | Wakeups late by 25 ms or more |
-|---|---|---|---|
-| 3,000 req/s | 250 to 251 | 0.00 to 0.06 ms | 0 |
-| 5,000 req/s, at saturation | 232 to 239 | 1.01 to 1.68 ms | 0 |
+| Offered rate | Achieved | Mean lag | p99 of the lag | Wakeups late by more than 50 ms |
+|---|---|---|---|---|
+| 1,000 req/s | 1,000 req/s | 0.030 ms | 1.9 ms | 0.00 % |
+| 3,000 req/s | 2,999 req/s | 0.015 ms | 1.4 ms | 0.00 % |
+| 4,000 req/s | 3,998 req/s | 0.143 ms | 3.0 ms | 0.00 % |
+| 4,500 req/s, at saturation | 4,444 req/s | 1.425 ms | 8.1 ms | 0.00 % |
+| 5,000 req/s, at saturation | 4,445 req/s | 1.457 ms | 7.5 ms | 0.00 % |
 
-A loop that is late by 1 to 2 ms does not explain a call that takes more than the 50 ms budget. The
-run contained no timeout burst, so the lag during a burst is not measured. The method, the raw data
-and the limits are in [benchmarks.md](benchmarks.md), "Event loop lag at saturation".
+A process that is saturated by small requests therefore does not fire `FeatureServiceEventLoopLate`.
+Larger answers do. In the overload drills of the embedding endpoint the p99 of the lag at saturation
+was 7.5 ms with 8 numbers per vector, 24.0 ms with 128 and 99.0 ms with 768, and only the last run
+fired the alert ([drill report](drills/embedding-endpoint.md)). Read the CPU of the process and the
+lookup duration together with the lag, as in the [runbook](runbooks/feature-service-slow.md). No run
+contained a timeout burst, so the lag during a burst is not measured. The method, the raw data and
+the limits are in [benchmarks.md](benchmarks.md), "Event loop lag by rate".
 
 ## Alert rules
 

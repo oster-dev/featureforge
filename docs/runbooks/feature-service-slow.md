@@ -16,15 +16,16 @@ docker compose exec redis redis-cli slowlog get 10
 ```
 
 Compare the request rate in the dashboard "FeatureForge feature serving" with the measured limits of
-one process on one laptop: about 4,600 to 4,900 requests per second with Redis and about 2,100 with
+one process on one laptop: about 4,400 to 4,900 requests per second with Redis and about 2,100 with
 Cassandra ([docs/benchmarks.md](../benchmarks.md)).
 
 ## What it means
 
 | Observation | Likely cause |
 |---|---|
-| Event loop lag high, CPU of the service near one core | The process is saturated. There is one process, and more than one is not built yet |
-| Event loop lag low, lookup duration high | The store is slow (see the slowlog, or the node for Cassandra) |
+| CPU of the service near one core, lookup duration high | The process is saturated. The lag can stay low (p99 about 8 ms at saturation with small requests). There is one process, and more than one is not built yet |
+| Event loop lag p99 above 50 ms | Single requests keep the loop busy for long, for example large responses such as embedding vectors of 768 numbers (p99 99 ms at saturation). This is the case that `FeatureServiceEventLoopLate` sees |
+| CPU of the service low, lookup duration high | The store is slow (see the slowlog, or the node for Cassandra) |
 | Cassandra only | The reader runs in a thread pool, so a wait for a thread adds to the time |
 
 The lookup histogram measures the time inside the lookup. It leaves out HTTP handling, so the time a
@@ -38,5 +39,5 @@ client sees is higher.
 
 ## Evidence
 
-`docs/benchmarks.md` holds the baselines. The rare timeouts at saturation have an open cause, see
+`docs/benchmarks.md` holds the baselines. The rare timeouts have an open cause and also occur below saturation, see
 [STATUS.md](../../STATUS.md).

@@ -850,6 +850,53 @@ Limits
   5,000 req/s lies between 75 and 80 s.
 - One machine, one process, Redis in Docker Desktop.
 
+## Event loop lag by rate (ADR-016)
+
+Question: does the lag of the event loop follow the load up to saturation, and could an alert on a
+lower lag than 50 ms see a saturated process?
+
+Method: commit `4dc910e`, clean tree, one uvicorn process, 1,000,000 users, Redis only. One call of
+`scripts/benchmark_feature_serving.py` with `--rates 1000,2000,3000,4000,4500,5000 --duration 90
+--repeats 1 --warmup 10`. The benchmark reads the lag histogram from `/metrics` before and after each
+run and stores the difference as `event_loop_lag`. Raw data
+`docs/benchmarks/event-loop-lag-series-redis-4dc910e.json`.
+
+| Offered req/s | Achieved req/s | Client p99 | Service p99 | Server CPU cores | Lag mean | Lag p99 | Wakeups later than 50 ms | Wakeups per s |
+|---|---|---|---|---|---|---|---|---|
+| 1,000 | 1,000 | 6.39 ms | 5.61 ms | 0.55 | 0.030 ms | 1.9 ms | 0.00 % | 49.9 |
+| 2,000 | 2,000 | 8.22 ms | 7.51 ms | 0.61 | 0.024 ms | 1.5 ms | 0.00 % | 49.9 |
+| 3,000 | 2,999 | 4.93 ms | 4.32 ms | 0.73 | 0.015 ms | 1.4 ms | 0.00 % | 50.0 |
+| 4,000 | 3,998 | 12.92 ms | 11.82 ms | 0.88 | 0.143 ms | 3.0 ms | 0.00 % | 49.7 |
+| 4,500 | 4,444 | 1,158.37 ms | 47.15 ms | 0.92 | 1.425 ms | 8.1 ms | 0.00 % | 46.7 |
+| 5,000 | 4,445 | 11,178.58 ms | 48.28 ms | 0.92 | 1.457 ms | 7.5 ms | 0.00 % | 46.6 |
+
+No entry was not ok in any of the six runs.
+
+Findings
+
+- The process saturated at 4,444 and 4,445 req/s with 0.92 server cores. The service p99 was 47.15 and
+  48.28 ms, and the client p99 was 1.16 s and 11.18 s because of the queue.
+- The lag p99 was 1.4 to 3.0 ms up to 4,000 req/s and 7.5 to 8.1 ms at saturation. In none of the runs
+  was a wakeup later than 50 ms.
+- The mean lag was 0.015 to 0.030 ms up to 3,000 req/s, 0.143 ms at 4,000 req/s and 1.4 to 1.5 ms at
+  saturation. The watching task woke about 7 percent less often at saturation (46.6 to 46.7 against
+  49.9 per second).
+- A threshold of 10 ms on the p99 would not have seen the saturation (7.5 to 8.1 ms), so the threshold
+  of `FeatureServiceEventLoopLate` stays at 50 ms. The alert does not see a process that is saturated
+  by small requests. The CPU and the lookup duration have to be read with it.
+- Larger answers raise the lag. In the overload drills of the embedding endpoint the p99 of the lag at
+  saturation was 7.5 ms at 8 numbers per vector, 24.0 ms at 128 and 99.0 ms at 768, and only the last
+  run fired the alert ([drill report](drills/embedding-endpoint.md)).
+- The saturation point is lower than the 4,611 to 4,871 req/s of the record runs. One series cannot say
+  why.
+
+Limits
+
+- One run of 90 s per rate. The load generator and the service share one laptop.
+- No run had an entry that was not ok, so the lag during a timeout burst is not measured. The record
+  runs had bursts at 2,000 req/s too, well below saturation.
+- The p99 is an estimate that interpolates inside a bucket of the histogram.
+
 ## Profile of the service per thread and per function (ADR-016)
 
 Question: where does one service process spend its CPU, and why does Cassandra need more than
