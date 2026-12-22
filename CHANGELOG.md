@@ -32,6 +32,7 @@ All notable changes, by topic. The delivery status and every known limit are in
 - The CPU cost of the event loop lag watcher was measured on an idle loop: about 85 µs per wake-up, 0.41 percent of one core. A script in `scripts/` repeats the measurement ([benchmarks](docs/benchmarks.md)).
 - The service exports how long a request waits for a Redis connection, how long it takes to open one and how long a connection is held (`featureforge_redis_pool_*`, one label per pool). The cause of the rare timeouts is still open ([observability](docs/observability.md)).
 - The service exports the pauses of the garbage collector (`featureforge_gc_pause_seconds`, by generation).
+- The service freezes the objects of its start before it serves. In the overload drill (dim 8, 6000 req/s, 512 connections) two runs without it lost 127 and 178 requests in 5 and 8 bursts, two runs with it lost 0 and 40 in 0 and 1 burst. The cause of the rare remaining burst is open ([observability](docs/observability.md)).
 
 ## 1.0.0
 
