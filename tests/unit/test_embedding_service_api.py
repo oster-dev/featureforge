@@ -182,13 +182,13 @@ def test_the_pool_size_reaches_the_connection_pool(tmp_path, monkeypatch):
 
     (tmp_path / "user_embedding.yaml").write_text(yaml.safe_dump(RAW), encoding="utf-8")
     seen = []
-    real = service.AsyncPool.from_url
+    real = service.ObservedPool.from_url
 
     def spy(url, **kwargs):
         seen.append(kwargs["max_connections"])
         return real(url, **kwargs)
 
-    monkeypatch.setattr(service.AsyncPool, "from_url", spy)
+    monkeypatch.setattr(service.ObservedPool, "from_url", spy)
     build_embedding_server(tmp_path, "redis://127.0.0.1:6379/0", 50.0)
     build_embedding_server(tmp_path, "redis://127.0.0.1:6379/0", 50.0, pool_size=200)
     assert seen == [40, 200]

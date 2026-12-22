@@ -30,6 +30,7 @@ All notable changes, by topic. The delivery status and every known limit are in
 - The lag of the event loop at saturation grows with the work per request. With 128, 128 and 52 requests on the wire the p99 of the lag is 7.5 ms at 8 numbers, 24.0 ms at 128 and 99.0 ms at 768 (mean 1.2, 4.6 and 43.9 ms), and only the last run fires `FeatureServiceEventLoopLate`. For small and medium vectors the latency alert is the one that sees a saturated process ([drill](docs/drills/embedding-endpoint.md)).
 - The benchmark of the feature service records the lag of the event loop of each run (`event_loop_lag` in the JSON). A series of six runs from 1,000 to 5,000 req/s has a p99 of the lag of 7.5 to 8.1 ms at saturation, so `FeatureServiceEventLoopLate` does not see a process that is saturated by small requests. The text of the alert, the runbook and the lines about timeout bursts say so ([benchmarks](docs/benchmarks.md)).
 - The CPU cost of the event loop lag watcher was measured on an idle loop: about 85 µs per wake-up, 0.41 percent of one core. A script in `scripts/` repeats the measurement ([benchmarks](docs/benchmarks.md)).
+- The service exports how long a request waits for a Redis connection, how long it takes to open one and how long a connection is held (`featureforge_redis_pool_*`, one label per pool). The cause of the rare timeouts is still open ([observability](docs/observability.md)).
 
 ## 1.0.0
 

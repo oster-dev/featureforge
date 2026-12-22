@@ -12,7 +12,6 @@ from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST
 from pydantic import BaseModel, ConfigDict, Field
 from redis import Redis
-from redis.asyncio import BlockingConnectionPool as AsyncPool
 from redis.asyncio import Redis as AsyncRedis
 from starlette.concurrency import run_in_threadpool
 
@@ -23,6 +22,7 @@ from featureforge.feature_service import (
     FeatureServer,
     RequestError,
 )
+from featureforge.observed_pool import ObservedPool, PoolObserver
 from featureforge.service_metrics import ServiceMetrics, watch_event_loop_lag
 from featureforge.spec.loader import load_spec
 from featureforge.spec.model import FeatureSpec
@@ -144,7 +144,13 @@ def create_app(
     return app
 
 
-def build_server(specs_dir: Path, redis_url: str, budget_ms: float) -> FeatureServer:
+def build_server(
+    specs_dir: Path,
+    redis_url: str,
+    budget_ms: float,
+    *,
+    observer: PoolObserver | None = None,
+) -> FeatureServer:
     from featureforge.redis_serving_reader import RedisServingReader
 
     timeout = budget_ms / 1000
@@ -152,13 +158,14 @@ def build_server(specs_dir: Path, redis_url: str, budget_ms: float) -> FeatureSe
     specs = [load_spec(path) for path in sorted(specs_dir.glob("*.yaml"))]
     # Same limit as the 40 worker threads of the synchronous path. A request waits for a
     # free connection like it waited for a thread, and the socket timeout is the budget.
-    pool = AsyncPool.from_url(
+    pool = ObservedPool.from_url(
         redis_url,
         max_connections=40,
         timeout=None,
         socket_timeout=timeout,
         socket_connect_timeout=timeout,
     )
+    pool.observer = observer
     reader = RedisServingReader(client, specs, async_client=AsyncRedis(connection_pool=pool))
     return FeatureServer(reader, specs)
 
@@ -208,9 +215,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     if len(backends) != 1:
         parser.error(f"the specs must name one online store, found: {', '.join(backends)}")
 
+    metrics = ServiceMetrics(backends[0])
+
     def serve(server: FeatureServer, embeddings: EmbeddingServer | None = None) -> None:
         uvicorn.run(
-            create_app(server, ServiceMetrics(backends[0]), embeddings=embeddings),
+            create_app(server, metrics, embeddings=embeddings),
             host=args.host,
             port=args.port,
             log_level="warning" if args.quiet else "info",
@@ -242,9 +251,19 @@ def main(argv: Sequence[str] | None = None) -> None:
             from featureforge.embedding_service import build_embedding_server
 
             embeddings = build_embedding_server(
-                args.embeddings_dir, args.redis_url, args.budget_ms, pool_size=args.redis_pool_size
+                args.embeddings_dir,
+                args.redis_url,
+                args.budget_ms,
+                pool_size=args.redis_pool_size,
+                observer=metrics.pool_observer("embeddings"),
             )
-        serve(build_server(args.specs_dir, args.redis_url, args.budget_ms), embeddings)
+        server = build_server(
+            args.specs_dir,
+            args.redis_url,
+            args.budget_ms,
+            observer=metrics.pool_observer("features"),
+        )
+        serve(server, embeddings)
     else:
         parser.error(f"unsupported online store: {backends[0]}")
 

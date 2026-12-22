@@ -58,6 +58,9 @@ and the Prometheus data source are provisioned from files in `docker/grafana`.
 | `featureforge_embedding_requests_total` | counter | `outcome` | embedding requests by `ok` and `request_error`. `fail_policy` exists as a label value and stays zero, because embeddings have no fail policy |
 | `featureforge_embedding_lookup_duration_seconds` | histogram | `backend` | time spent on one embedding lookup, measured inside the lookup |
 | `featureforge_event_loop_lag_seconds` | histogram | none | how late the event loop wakes a task that sleeps for 20 ms |
+| `featureforge_redis_pool_acquire_seconds` | histogram | `pool` | how long a request waited for a Redis connection, with the opening of one if the connection was not connected |
+| `featureforge_redis_pool_connect_seconds` | histogram | `pool`, `outcome` | how long it took to open a Redis connection, with `outcome` `ok` or `error` |
+| `featureforge_redis_pool_hold_seconds` | histogram | `pool` | how long a request held a Redis connection, from the acquire to the release |
 
 Every label has a small, fixed set of values. An entity id is never a label, and the serving
 metrics use no feature name either.

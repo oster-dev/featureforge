@@ -17,6 +17,27 @@ OUTCOMES = ("ok", "request_error", "fail_policy")
 DURATION_BUCKETS = (0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25)
 LAG_BUCKETS = (0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0)
 LAG_INTERVAL = 0.02
+POOL_BUCKETS = (0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 10.0)
+
+
+class PoolMetrics:
+    """The observer of one Redis pool, with its labelled histograms bound once."""
+
+    def __init__(
+        self, acquire: Histogram, connect_ok: Histogram, connect_error: Histogram, hold: Histogram
+    ) -> None:
+        self._acquire = acquire
+        self._connect = {True: connect_ok, False: connect_error}
+        self._hold = hold
+
+    def acquired(self, seconds: float) -> None:
+        self._acquire.observe(seconds)
+
+    def connected(self, seconds: float, ok: bool) -> None:
+        self._connect[ok].observe(seconds)
+
+    def held(self, seconds: float) -> None:
+        self._hold.observe(seconds)
 
 
 class ServiceMetrics:
@@ -81,6 +102,27 @@ class ServiceMetrics:
             buckets=LAG_BUCKETS,
             registry=self.registry,
         )
+        self._pool_acquire = Histogram(
+            "featureforge_redis_pool_acquire_seconds",
+            "Time a request waited for a Redis connection, with the opening of one if it was not connected.",
+            ["pool"],
+            buckets=POOL_BUCKETS,
+            registry=self.registry,
+        )
+        self._pool_connect = Histogram(
+            "featureforge_redis_pool_connect_seconds",
+            "Time to open a Redis connection, by outcome.",
+            ["pool", "outcome"],
+            buckets=POOL_BUCKETS,
+            registry=self.registry,
+        )
+        self._pool_hold = Histogram(
+            "featureforge_redis_pool_hold_seconds",
+            "Time a request held a Redis connection, from the acquire to the release.",
+            ["pool"],
+            buckets=POOL_BUCKETS,
+            registry=self.registry,
+        )
 
     def record_lookup(self, entries: Sequence[FeatureEntry], elapsed_ms: float) -> None:
         self._duration.observe(elapsed_ms / 1000)
@@ -102,6 +144,14 @@ class ServiceMetrics:
 
     def record_loop_lag(self, seconds: float) -> None:
         self._loop_lag.observe(seconds)
+
+    def pool_observer(self, pool: str) -> PoolMetrics:
+        return PoolMetrics(
+            self._pool_acquire.labels(pool),
+            self._pool_connect.labels(pool, "ok"),
+            self._pool_connect.labels(pool, "error"),
+            self._pool_hold.labels(pool),
+        )
 
     def render(self) -> bytes:
         return generate_latest(self.registry)
