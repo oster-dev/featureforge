@@ -297,6 +297,85 @@ def children_cpu_seconds() -> float:
     return usage.ru_utime + usage.ru_stime
 
 
+LAG_METRIC = "featureforge_event_loop_lag_seconds"
+LAG_LIMIT = 0.05
+
+
+def parse_lag(text: str) -> dict[str, Any]:
+    buckets: dict[float, float] = {}
+    total = count = 0.0
+    for line in text.splitlines():
+        if not line.startswith(LAG_METRIC):
+            continue
+        name, _, value = line.rpartition(" ")
+        if name.startswith(f"{LAG_METRIC}_bucket"):
+            edge = name.split('le="', 1)[1].split('"', 1)[0]
+            buckets[float("inf") if edge == "+Inf" else float(edge)] = float(value)
+        elif name == f"{LAG_METRIC}_sum":
+            total = float(value)
+        elif name == f"{LAG_METRIC}_count":
+            count = float(value)
+    return {"buckets": buckets, "sum": total, "count": count}
+
+
+def lag_quantile(buckets: dict[float, float], quantile: float) -> float | None:
+    edges = sorted(buckets)
+    if not edges or buckets[edges[-1]] <= 0:
+        return None
+    rank = quantile * buckets[edges[-1]]
+    lower_edge = lower_count = 0.0
+    for edge in edges:
+        count = buckets[edge]
+        if count >= rank:
+            if edge == float("inf"):
+                return lower_edge
+            span = count - lower_count
+            if span <= 0:
+                return edge
+            return lower_edge + (edge - lower_edge) * (rank - lower_count) / span
+        lower_edge, lower_count = edge, count
+    return None
+
+
+def lag_summary(
+    before: dict[str, Any], after: dict[str, Any], seconds: float
+) -> dict[str, float | None] | None:
+    count = after["count"] - before["count"]
+    if count <= 0 or seconds <= 0:
+        return None
+    buckets = {
+        edge: value - before["buckets"].get(edge, 0.0) for edge, value in after["buckets"].items()
+    }
+    late = max(0.0, count - buckets[LAG_LIMIT]) if LAG_LIMIT in buckets else None
+    p99 = lag_quantile(buckets, 0.99)
+    return {
+        "wakeups_per_s": count / seconds,
+        "mean_ms": (after["sum"] - before["sum"]) / count * 1000,
+        "p99_ms": None if p99 is None else p99 * 1000,
+        "share_over_50ms": None if late is None else late / count,
+    }
+
+
+def describe_lag(lag: dict[str, float | None]) -> str:
+    p99, share = lag["p99_ms"], lag["share_over_50ms"]
+    p99_text = "n/a" if p99 is None else f"{p99:.1f} ms"
+    share_text = "n/a" if share is None else f"{share:.2%}"
+    return (
+        f"Event loop lag: mean {lag['mean_ms']:.1f} ms, p99 {p99_text}, {share_text} of the "
+        f"wake-ups later than 50 ms, {lag['wakeups_per_s']:.1f} wake-ups per s"
+    )
+
+
+def scrape_lag(port: int) -> dict[str, Any] | None:
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/metrics", timeout=5) as reply:
+            return parse_lag(reply.read().decode())
+    except OSError:
+        return None
+
+
 def run_rate(
     args: argparse.Namespace, server_pid: int, reference: str, rate: int, duration: float
 ) -> dict[str, Any]:
@@ -327,10 +406,12 @@ def run_rate(
     context = multiprocessing.get_context("spawn")
     with context.Pool(workers) as pool:
         time.sleep(max(0.0, start_at - time.time()))
+        lag_before = scrape_lag(args.port)
         server_before = sum(server.cpu_times()[:2])
         wall_start = time.time()
         results = pool.map(worker_main, jobs)
         wall = time.time() - wall_start
+        lag_after = scrape_lag(args.port)
         server_after = sum(server.cpu_times()[:2])
     client_after = children_cpu_seconds()
     row = summarize(results, rate)
@@ -339,6 +420,8 @@ def run_rate(
     row["client_cpu_cores"] = (client_after - client_before) / wall
     row["workers"] = workers
     row["connections_per_worker"] = connections
+    if lag_before is not None and lag_after is not None:
+        row["event_loop_lag"] = lag_summary(lag_before, lag_after, wall)
     return row
 
 
@@ -738,6 +821,8 @@ def main(argv: list[str] | None = None) -> int:
                 row = run_rate(args, server.pid, reference, rate, args.duration)
                 row["repeat"] = repeat
                 rows.append(row)
+                if row.get("event_loop_lag"):
+                    print(f"{rate} req/s: {describe_lag(row['event_loop_lag'])}", file=sys.stderr)
     finally:
         server.terminate()
         server.wait(timeout=10)

@@ -475,7 +475,7 @@ through a `ServingReader` ([ADR-016](docs/adr/ADR-016-feature-serving.md)).
 </details>
 
 Not yet built: an asynchronous Cassandra reader, a deadline over the whole request and more than one
-service process. The cause of rare timeout bursts at saturation is open. See [STATUS.md](STATUS.md).
+service process. The cause of rare timeout bursts is open. They also occur well below saturation. See [STATUS.md](STATUS.md).
 
 ### Online access
 
