@@ -897,6 +897,46 @@ Limits
   runs had bursts at 2,000 req/s too, well below saturation.
 - The p99 is an estimate that interpolates inside a bucket of the histogram.
 
+## Cost of the event loop lag watcher (ADR-016)
+
+Question: how much CPU does the watcher task cost, which wakes about 50 times per second? Until now
+the cost was estimated as very small.
+
+Method: commit `b737aff`, clean tree. `scripts/measure_event_loop_watcher_cost.py --seconds 20
+--rounds 5` runs the real `watch_event_loop_lag` with a real Prometheus histogram and the real
+buckets on an otherwise idle event loop. It compares the CPU time of the process over 20 s without
+and with the task, and the order alternates from round to round. Raw data
+`docs/benchmarks/event-loop-lag-watcher-cost-b737aff.json`.
+
+| Round | Order | Wake-ups in 20 s | Extra CPU per s | Extra CPU per wake-up |
+|---|---|---|---|---|
+| 1 | without, with | 955 | 4.383 ms | 91.8 µs |
+| 2 | with, without | 955 | 5.481 ms | 114.8 µs |
+| 3 | without, with | 956 | 4.034 ms | 84.4 µs |
+| 4 | with, without | 955 | 4.075 ms | 85.3 µs |
+| 5 | without, with | 956 | 4.005 ms | 83.8 µs |
+| Median | | | 4.075 ms | 85.3 µs |
+
+Findings
+
+- The watcher costs a median of 85.3 µs of CPU per wake-up, 4.1 ms per second or 0.41 percent of one
+  core. Round 2 is an outlier (114.8 µs). The other four rounds are within 83.8 to 91.8 µs, in both
+  orders.
+- The task woke about 48 times per second (955 or 956 wake-ups in 20 s), a little less often than
+  50 per second, because each cycle takes slightly longer than the sleep.
+- With Redis all CPU time is on one thread, the event loop. Even if the whole cost were added under
+  load, it would take about 0.4 percent of the time of the loop and lower the saturation point by
+  about 0.4 percent. That does not explain the saturation point of the series (4,444 to 4,445 req/s)
+  being below the 4,611 to 4,871 req/s of the record runs.
+
+Limits
+
+- The cost under load is not measured. On an idle loop each wake-up also pays for waking the process,
+  which a busy loop does not, so the number is probably an upper bound. Cache effects under load
+  could work the other way.
+- One process on one laptop, 5 rounds of 20 s. The stub counts the wake-ups, which adds a counter
+  increment per wake-up.
+
 ## Profile of the service per thread and per function (ADR-016)
 
 Question: where does one service process spend its CPU, and why does Cassandra need more than

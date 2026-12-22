@@ -1,0 +1,61 @@
+{
+  "generated_at": "2026-12-22T16:08:14.335710+00:00",
+  "git": {
+    "commit": "b737aff924b342288e7f79a55af0cae88c481bd8",
+    "dirty": false
+  },
+  "python": "3.13.9",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "interval_s": 0.02,
+  "seconds_per_round": 20.0,
+  "rounds": [
+    {
+      "round": 1,
+      "order": "without, with",
+      "cpu_without_s": 0.00017299999999997873,
+      "cpu_with_s": 0.08783899999999997,
+      "wakeups": 955,
+      "extra_cpu_ms_per_s": 4.3833,
+      "us_per_wakeup": 91.79685863874346
+    },
+    {
+      "round": 2,
+      "order": "with, without",
+      "cpu_without_s": 0.00014599999999997948,
+      "cpu_with_s": 0.10977399999999998,
+      "wakeups": 955,
+      "extra_cpu_ms_per_s": 5.4814,
+      "us_per_wakeup": 114.7937172774869
+    },
+    {
+      "round": 3,
+      "order": "without, with",
+      "cpu_without_s": 0.00015999999999999348,
+      "cpu_with_s": 0.08084999999999998,
+      "wakeups": 956,
+      "extra_cpu_ms_per_s": 4.0344999999999995,
+      "us_per_wakeup": 84.40376569037656
+    },
+    {
+      "round": 4,
+      "order": "with, without",
+      "cpu_without_s": 0.00016300000000002424,
+      "cpu_with_s": 0.08166299999999993,
+      "wakeups": 955,
+      "extra_cpu_ms_per_s": 4.074999999999995,
+      "us_per_wakeup": 85.34031413612556
+    },
+    {
+      "round": 5,
+      "order": "without, with",
+      "cpu_without_s": 0.00016099999999996673,
+      "cpu_with_s": 0.08026599999999995,
+      "wakeups": 956,
+      "extra_cpu_ms_per_s": 4.005249999999998,
+      "us_per_wakeup": 83.79184100418408
+    }
+  ],
+  "median_us_per_wakeup": 85.34031413612556,
+  "median_extra_cpu_ms_per_s": 4.074999999999995,
+  "median_share_of_one_core_percent": 0.4074999999999995
+}
