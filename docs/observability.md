@@ -175,8 +175,7 @@ estimate.
 `featureforge_event_loop_lag_seconds` is a histogram of how late the event loop wakes a task that
 sleeps for 20 ms. The service reads Redis on the event loop, so work that keeps the loop busy delays
 every request behind it, and the socket timeout of the asynchronous client counts that delay too.
-The lag measures the loop and not Redis. The task wakes about 50 times per second. That cost is
-estimated as very small and was not measured with an A/B. A lag that stays near zero while requests
+The lag measures the loop and not Redis. The task wakes about 50 times per second. On an idle loop that costs about 85 µs of CPU per wake-up, 0.41 percent of one core. The cost under load is not measured ([benchmarks.md](benchmarks.md), "Cost of the event loop lag watcher"). A lag that stays near zero while requests
 fail with a timeout points away from the loop.
 
 The lag depends on how long single requests keep the loop busy, so it follows the work per request
