@@ -141,3 +141,63 @@ def test_the_pool_observer_feeds_the_metrics_of_its_pool():
     assert sample("featureforge_redis_pool_connect_seconds_count", labels) == 1.0
     labels = {**pool, "outcome": "ok"}
     assert sample("featureforge_redis_pool_connect_seconds_count", labels) == 1.0
+
+
+def test_the_hold_time_is_the_time_between_acquire_and_release():
+    async def scenario() -> Recorder:
+        pool, recorder = make_pool()
+        connection = await acquire(pool)
+        await asyncio.sleep(0.03)
+        await pool.release(connection)
+        return recorder
+
+    recorder = asyncio.run(scenario())
+    assert recorder.held_s[0] >= 0.02
+
+
+def test_a_reconnect_during_a_request_is_not_counted_again():
+    async def scenario() -> Recorder:
+        pool, recorder = make_pool()
+        connection = await acquire(pool)
+        await connection.disconnect()
+        await connection.connect()
+        await pool.release(connection)
+        return recorder
+
+    recorder = asyncio.run(scenario())
+    assert [ok for _, ok in recorder.connected_s] == [True]
+
+
+def test_a_connection_that_was_closed_between_two_requests_is_timed_again():
+    async def scenario() -> Recorder:
+        pool, recorder = make_pool()
+        connection = await acquire(pool)
+        await pool.release(connection)
+        await connection.disconnect()
+        connection = await acquire(pool)
+        await pool.release(connection)
+        return recorder
+
+    recorder = asyncio.run(scenario())
+    assert [ok for _, ok in recorder.connected_s] == [True, True]
+
+
+def test_a_pool_without_an_observer_still_serves_connections():
+    async def scenario() -> None:
+        pool, _ = make_pool()
+        pool.observer = None
+        connection = await acquire(pool)
+        await pool.release(connection)
+
+    asyncio.run(scenario())
+
+
+def test_a_released_connection_leaves_nothing_behind_in_the_pool():
+    async def scenario() -> ObservedPool:
+        pool, _ = make_pool()
+        connection = await acquire(pool)
+        await pool.release(connection)
+        return pool
+
+    pool = asyncio.run(scenario())
+    assert vars(pool)["_acquired_at"] == {}
