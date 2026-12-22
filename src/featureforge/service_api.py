@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import gc
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime
@@ -12,7 +13,6 @@ from fastapi.responses import JSONResponse, Response
 from prometheus_client import CONTENT_TYPE_LATEST
 from pydantic import BaseModel, ConfigDict, Field
 from redis import Redis
-from redis.asyncio import BlockingConnectionPool as AsyncPool
 from redis.asyncio import Redis as AsyncRedis
 from starlette.concurrency import run_in_threadpool
 
@@ -23,6 +23,7 @@ from featureforge.feature_service import (
     FeatureServer,
     RequestError,
 )
+from featureforge.observed_pool import ObservedPool, PoolObserver
 from featureforge.service_metrics import ServiceMetrics, watch_event_loop_lag
 from featureforge.spec.loader import load_spec
 from featureforge.spec.model import FeatureSpec
@@ -144,7 +145,13 @@ def create_app(
     return app
 
 
-def build_server(specs_dir: Path, redis_url: str, budget_ms: float) -> FeatureServer:
+def build_server(
+    specs_dir: Path,
+    redis_url: str,
+    budget_ms: float,
+    *,
+    observer: PoolObserver | None = None,
+) -> FeatureServer:
     from featureforge.redis_serving_reader import RedisServingReader
 
     timeout = budget_ms / 1000
@@ -152,13 +159,14 @@ def build_server(specs_dir: Path, redis_url: str, budget_ms: float) -> FeatureSe
     specs = [load_spec(path) for path in sorted(specs_dir.glob("*.yaml"))]
     # Same limit as the 40 worker threads of the synchronous path. A request waits for a
     # free connection like it waited for a thread, and the socket timeout is the budget.
-    pool = AsyncPool.from_url(
+    pool = ObservedPool.from_url(
         redis_url,
         max_connections=40,
         timeout=None,
         socket_timeout=timeout,
         socket_connect_timeout=timeout,
     )
+    pool.observer = observer
     reader = RedisServingReader(client, specs, async_client=AsyncRedis(connection_pool=pool))
     return FeatureServer(reader, specs)
 
@@ -171,6 +179,17 @@ def build_cassandra_server(
 
     reader = CassandraServingReader(session, specs, keyspace=keyspace, timeout=budget_ms / 1000)
     return FeatureServer(reader, specs)
+
+
+def freeze_startup_heap() -> None:
+    """Keep the objects of the start out of every later full garbage collection.
+
+    A full collection visits every tracked object. In the overload drill it took 21 ms on
+    average, 76 of 1145 took more than 25 ms, and a pause of about 50 ms times out the
+    reads of all held connections at once.
+    """
+    gc.collect()
+    gc.freeze()
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -208,9 +227,14 @@ def main(argv: Sequence[str] | None = None) -> None:
     if len(backends) != 1:
         parser.error(f"the specs must name one online store, found: {', '.join(backends)}")
 
+    metrics = ServiceMetrics(backends[0])
+    metrics.observe_gc()
+
     def serve(server: FeatureServer, embeddings: EmbeddingServer | None = None) -> None:
+        app = create_app(server, metrics, embeddings=embeddings)
+        freeze_startup_heap()
         uvicorn.run(
-            create_app(server, ServiceMetrics(backends[0]), embeddings=embeddings),
+            app,
             host=args.host,
             port=args.port,
             log_level="warning" if args.quiet else "info",
@@ -242,9 +266,19 @@ def main(argv: Sequence[str] | None = None) -> None:
             from featureforge.embedding_service import build_embedding_server
 
             embeddings = build_embedding_server(
-                args.embeddings_dir, args.redis_url, args.budget_ms, pool_size=args.redis_pool_size
+                args.embeddings_dir,
+                args.redis_url,
+                args.budget_ms,
+                pool_size=args.redis_pool_size,
+                observer=metrics.pool_observer("embeddings"),
             )
-        serve(build_server(args.specs_dir, args.redis_url, args.budget_ms), embeddings)
+        server = build_server(
+            args.specs_dir,
+            args.redis_url,
+            args.budget_ms,
+            observer=metrics.pool_observer("features"),
+        )
+        serve(server, embeddings)
     else:
         parser.error(f"unsupported online store: {backends[0]}")
 

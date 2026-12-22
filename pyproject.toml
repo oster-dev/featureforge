@@ -82,7 +82,7 @@ serve = [
   # fails in get_logger(). Remove the limit when FastAPI or OpenTelemetry fixes it.
   "opentelemetry-api<1.46",
   "uvicorn[standard]>=0.30,<1.0",
-  "redis[hiredis]>=4.2.2,<6",
+  "redis[hiredis]>=4.6.0,!=5.0.1,<6",
   "prometheus-client>=0.26.0,<1.0",
 ]
 
@@ -97,7 +97,7 @@ spark = [
 streaming = [
   "prometheus-client>=0.26.0,<1.0",
   "confluent-kafka>=2.16.2,<3",
-  "redis>=4.2.2,<6",
+  "redis>=4.6.0,!=5.0.1,<6",
   "pyiceberg[pyarrow,sql-sqlite,sql-postgres,pyiceberg-core]>=0.12,<0.13",
 ]
 

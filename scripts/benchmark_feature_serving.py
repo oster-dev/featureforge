@@ -301,23 +301,6 @@ LAG_METRIC = "featureforge_event_loop_lag_seconds"
 LAG_LIMIT = 0.05
 
 
-def parse_lag(text: str) -> dict[str, Any]:
-    buckets: dict[float, float] = {}
-    total = count = 0.0
-    for line in text.splitlines():
-        if not line.startswith(LAG_METRIC):
-            continue
-        name, _, value = line.rpartition(" ")
-        if name.startswith(f"{LAG_METRIC}_bucket"):
-            edge = name.split('le="', 1)[1].split('"', 1)[0]
-            buckets[float("inf") if edge == "+Inf" else float(edge)] = float(value)
-        elif name == f"{LAG_METRIC}_sum":
-            total = float(value)
-        elif name == f"{LAG_METRIC}_count":
-            count = float(value)
-    return {"buckets": buckets, "sum": total, "count": count}
-
-
 def lag_quantile(buckets: dict[float, float], quantile: float) -> float | None:
     edges = sorted(buckets)
     if not edges or buckets[edges[-1]] <= 0:
@@ -337,25 +320,6 @@ def lag_quantile(buckets: dict[float, float], quantile: float) -> float | None:
     return None
 
 
-def lag_summary(
-    before: dict[str, Any], after: dict[str, Any], seconds: float
-) -> dict[str, float | None] | None:
-    count = after["count"] - before["count"]
-    if count <= 0 or seconds <= 0:
-        return None
-    buckets = {
-        edge: value - before["buckets"].get(edge, 0.0) for edge, value in after["buckets"].items()
-    }
-    late = max(0.0, count - buckets[LAG_LIMIT]) if LAG_LIMIT in buckets else None
-    p99 = lag_quantile(buckets, 0.99)
-    return {
-        "wakeups_per_s": count / seconds,
-        "mean_ms": (after["sum"] - before["sum"]) / count * 1000,
-        "p99_ms": None if p99 is None else p99 * 1000,
-        "share_over_50ms": None if late is None else late / count,
-    }
-
-
 def describe_lag(lag: dict[str, float | None]) -> str:
     p99, share = lag["p99_ms"], lag["share_over_50ms"]
     p99_text = "n/a" if p99 is None else f"{p99:.1f} ms"
@@ -366,12 +330,103 @@ def describe_lag(lag: dict[str, float | None]) -> str:
     )
 
 
-def scrape_lag(port: int) -> dict[str, Any] | None:
+POOL_SERIES = {
+    "acquire": ("featureforge_redis_pool_acquire_seconds", {}),
+    "connect_ok": ("featureforge_redis_pool_connect_seconds", {"outcome": "ok"}),
+    "connect_error": ("featureforge_redis_pool_connect_seconds", {"outcome": "error"}),
+    "hold": ("featureforge_redis_pool_hold_seconds", {}),
+}
+
+
+def parse_histogram(text: str, metric: str, labels: dict[str, str] | None = None) -> dict[str, Any]:
+    wanted = [f'{key}="{value}"' for key, value in (labels or {}).items()]
+    buckets: dict[float, float] = {}
+    total = count = 0.0
+    for line in text.splitlines():
+        if not line.startswith(metric):
+            continue
+        name, _, value = line.rpartition(" ")
+        if not all(item in name for item in wanted):
+            continue
+        suffix = name[len(metric) :].split("{", 1)[0]
+        if suffix == "_bucket":
+            edge = name.split('le="', 1)[1].split('"', 1)[0]
+            key = float("inf") if edge == "+Inf" else float(edge)
+            buckets[key] = buckets.get(key, 0.0) + float(value)
+        elif suffix == "_sum":
+            total += float(value)
+        elif suffix == "_count":
+            count += float(value)
+    return {"buckets": buckets, "sum": total, "count": count}
+
+
+def parse_lag(text: str) -> dict[str, Any]:
+    return parse_histogram(text, LAG_METRIC)
+
+
+def histogram_summary(before: dict[str, Any], after: dict[str, Any]) -> dict[str, Any] | None:
+    count = after["count"] - before["count"]
+    if count <= 0:
+        return None
+    buckets = {
+        edge: value - before["buckets"].get(edge, 0.0) for edge, value in after["buckets"].items()
+    }
+    late = max(0.0, count - buckets[LAG_LIMIT]) if LAG_LIMIT in buckets else None
+    p99 = lag_quantile(buckets, 0.99)
+    return {
+        "count": count,
+        "mean_ms": (after["sum"] - before["sum"]) / count * 1000,
+        "p99_ms": None if p99 is None else p99 * 1000,
+        "share_over_50ms": None if late is None else late / count,
+    }
+
+
+def lag_summary(
+    before: dict[str, Any], after: dict[str, Any], seconds: float
+) -> dict[str, float | None] | None:
+    summary = histogram_summary(before, after)
+    if summary is None or seconds <= 0:
+        return None
+    return {
+        "wakeups_per_s": summary["count"] / seconds,
+        "mean_ms": summary["mean_ms"],
+        "p99_ms": summary["p99_ms"],
+        "share_over_50ms": summary["share_over_50ms"],
+    }
+
+
+def pool_summary(before_text: str, after_text: str) -> dict[str, Any] | None:
+    result = {
+        name: histogram_summary(
+            parse_histogram(before_text, metric, labels),
+            parse_histogram(after_text, metric, labels),
+        )
+        for name, (metric, labels) in POOL_SERIES.items()
+    }
+    return result if any(value is not None for value in result.values()) else None
+
+
+def describe_pool(pool: dict[str, Any]) -> str:
+    parts = []
+    for name, summary in pool.items():
+        if summary is None:
+            parts.append(f"{name} none")
+            continue
+        p99 = "n/a" if summary["p99_ms"] is None else f"{summary['p99_ms']:.1f}"
+        share = "n/a" if summary["share_over_50ms"] is None else f"{summary['share_over_50ms']:.2%}"
+        parts.append(
+            f"{name} {summary['count']:.0f}x, mean {summary['mean_ms']:.2f} ms, "
+            f"p99 {p99} ms, {share} over 50 ms"
+        )
+    return "Redis pool: " + "; ".join(parts)
+
+
+def scrape_metrics(port: int) -> str | None:
     import urllib.request
 
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/metrics", timeout=5) as reply:
-            return parse_lag(reply.read().decode())
+            return reply.read().decode()
     except OSError:
         return None
 
@@ -406,12 +461,12 @@ def run_rate(
     context = multiprocessing.get_context("spawn")
     with context.Pool(workers) as pool:
         time.sleep(max(0.0, start_at - time.time()))
-        lag_before = scrape_lag(args.port)
+        metrics_before = scrape_metrics(args.port)
         server_before = sum(server.cpu_times()[:2])
         wall_start = time.time()
         results = pool.map(worker_main, jobs)
         wall = time.time() - wall_start
-        lag_after = scrape_lag(args.port)
+        metrics_after = scrape_metrics(args.port)
         server_after = sum(server.cpu_times()[:2])
     client_after = children_cpu_seconds()
     row = summarize(results, rate)
@@ -420,8 +475,13 @@ def run_rate(
     row["client_cpu_cores"] = (client_after - client_before) / wall
     row["workers"] = workers
     row["connections_per_worker"] = connections
-    if lag_before is not None and lag_after is not None:
-        row["event_loop_lag"] = lag_summary(lag_before, lag_after, wall)
+    if metrics_before is not None and metrics_after is not None:
+        row["event_loop_lag"] = lag_summary(
+            parse_lag(metrics_before), parse_lag(metrics_after), wall
+        )
+        redis_pool = pool_summary(metrics_before, metrics_after)
+        if redis_pool is not None:
+            row["redis_pool"] = redis_pool
     return row
 
 
@@ -823,6 +883,8 @@ def main(argv: list[str] | None = None) -> int:
                 rows.append(row)
                 if row.get("event_loop_lag"):
                     print(f"{rate} req/s: {describe_lag(row['event_loop_lag'])}", file=sys.stderr)
+                if row.get("redis_pool"):
+                    print(f"{rate} req/s: {describe_pool(row['redis_pool'])}", file=sys.stderr)
     finally:
         server.terminate()
         server.wait(timeout=10)

@@ -58,6 +58,10 @@ and the Prometheus data source are provisioned from files in `docker/grafana`.
 | `featureforge_embedding_requests_total` | counter | `outcome` | embedding requests by `ok` and `request_error`. `fail_policy` exists as a label value and stays zero, because embeddings have no fail policy |
 | `featureforge_embedding_lookup_duration_seconds` | histogram | `backend` | time spent on one embedding lookup, measured inside the lookup |
 | `featureforge_event_loop_lag_seconds` | histogram | none | how late the event loop wakes a task that sleeps for 20 ms |
+| `featureforge_redis_pool_acquire_seconds` | histogram | `pool` | how long a request waited for a Redis connection, with the opening of one if the connection was not connected |
+| `featureforge_redis_pool_connect_seconds` | histogram | `pool`, `outcome` | how long it took to open a Redis connection, with `outcome` `ok` or `error` |
+| `featureforge_redis_pool_hold_seconds` | histogram | `pool` | how long a request held a Redis connection, from the acquire to the release |
+| `featureforge_gc_pause_seconds` | histogram | `generation` | how long one garbage collection of the interpreter took, by generation 0, 1 or 2 |
 
 Every label has a small, fixed set of values. An entity id is never a label, and the serving
 metrics use no feature name either.
@@ -275,3 +279,23 @@ alert posted to the Alertmanager reaches the sink. It does not start a real rule
 <a href="#top">Back to top</a>
 
 </div>
+
+## Redis pool and garbage collector
+
+The overload drill (embedding endpoint, dim 8, 6000 req/s, 512 connections, 40 pool connections) loses requests to the 50 ms socket timeout in bursts. The pool and GC metrics show where.
+
+- `featureforge_redis_pool_acquire_seconds` is the wait for a free connection. The wait has no limit, so the overload queues here. In the first run the mean was 115 ms and 94 % of the requests waited more than 50 ms, while the 40 connections were held only about half of the time. A larger pool does not help.
+- `featureforge_redis_pool_connect_seconds` counts the reconnects. In the first run 127 requests timed out and the pool opened 127 connections, none failed and none took more than 50 ms. A reconnect follows a timeout, it does not cause one.
+- `featureforge_redis_pool_hold_seconds` shows the time of the timeouts. 162 holds took more than 50 ms, all of them in the five steps of 5 s with failed requests.
+- `featureforge_gc_pause_seconds` showed that a full collection (generation 2) took 21 ms on average and 76 of 1145 took more than 25 ms. A bursts hits all held connections at once, up to 40, the pool size. In the second run 7 of 8 bursts had a collection of more than 25 ms in the same step of 5 s, which happens in 29 % of all steps.
+
+`freeze_startup_heap()` calls `gc.freeze()` before the service serves, so full collections no longer visit the objects of the start.
+
+| Run | Freeze | Failed requests | Bursts | Generation 2, mean | Generation 2, over 25 ms |
+|---|---|---|---|---|---|
+| 20261222T170002Z | no | 127 | 5 | not measured | not measured |
+| 20261222T172633Z | no | 178 | 8 | 21.04 ms | 76 |
+| 20261222T174706Z | yes | 0 | 0 | 9.35 ms | 3 |
+| 20261222T182120Z | yes | 40 | 1 | 9.44 ms | 0 |
+
+The freeze removed the bursts that coincide with a collection. One burst of all 40 held connections in the last run had no collection of more than 25 ms and no wake-up later than 25 ms, and two earlier bursts were the same. Their cause is open: Redis, the Docker network or the system. In the first run the Redis log shows only the two snapshots of the seeding, so no fork. Generations 0 and 1 take about 9 % of the run time (71 s of 795 s) and the freeze does not change them.

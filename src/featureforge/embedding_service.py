@@ -4,10 +4,10 @@ from pathlib import Path
 
 import yaml
 from redis import Redis
-from redis.asyncio import BlockingConnectionPool as AsyncPool
 from redis.asyncio import Redis as AsyncRedis
 
 from featureforge.embedding_serving import EmbeddingServer
+from featureforge.observed_pool import ObservedPool, PoolObserver
 from featureforge.redis_embedding_reader import RedisEmbeddingReader
 from featureforge.serving_reader import DEFAULT_NAMESPACE
 from featureforge.spec.embedding_model import EmbeddingSpec
@@ -27,6 +27,7 @@ def build_embedding_server(
     *,
     namespace: str = DEFAULT_NAMESPACE,
     pool_size: int | None = None,
+    observer: PoolObserver | None = None,
 ) -> EmbeddingServer:
     """Build a server that reads the embedding specs of a directory from Redis.
 
@@ -42,13 +43,14 @@ def build_embedding_server(
 
     timeout = budget_ms / 1000
     client = Redis.from_url(redis_url, socket_timeout=timeout, socket_connect_timeout=timeout)
-    pool = AsyncPool.from_url(
+    pool = ObservedPool.from_url(
         redis_url,
         max_connections=size,
         timeout=None,
         socket_timeout=timeout,
         socket_connect_timeout=timeout,
     )
+    pool.observer = observer
     reader = RedisEmbeddingReader(
         client, specs, namespace=namespace, async_client=AsyncRedis(connection_pool=pool)
     )
