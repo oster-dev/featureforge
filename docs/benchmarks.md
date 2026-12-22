@@ -837,7 +837,7 @@ Findings
   27 windows was a wakeup late by 25 ms or more. At 3,000 req/s the lag was close to zero.
 - The run had no entries that are not ok, so the lag during a timeout burst was not measured.
 - A loop that is late by 1 to 2 ms does not explain a call that takes more than 50 ms. The result
-  does not support the idea that the timeouts at saturation come from a stalled loop. It does not
+  does not support the idea that the timeouts come from a stalled loop. It does not
   exclude a rare stall that this run did not have.
 - The run reached 4,921 req/s at 5,000 req/s, a little above the 4,611 to 4,871 req/s of the record
   runs. One run cannot show the cost of the metric, and it shows no sign of one.
