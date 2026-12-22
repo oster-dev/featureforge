@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import gc
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime
@@ -180,6 +181,17 @@ def build_cassandra_server(
     return FeatureServer(reader, specs)
 
 
+def freeze_startup_heap() -> None:
+    """Keep the objects of the start out of every later full garbage collection.
+
+    A full collection visits every tracked object. In the overload drill it took 21 ms on
+    average, 76 of 1145 took more than 25 ms, and a pause of about 50 ms times out the
+    reads of all held connections at once.
+    """
+    gc.collect()
+    gc.freeze()
+
+
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="featureforge-serve", description="Serve spec features.")
     parser.add_argument("--specs-dir", type=Path, default=Path("feature_repo/specs"))
@@ -219,8 +231,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     metrics.observe_gc()
 
     def serve(server: FeatureServer, embeddings: EmbeddingServer | None = None) -> None:
+        app = create_app(server, metrics, embeddings=embeddings)
+        freeze_startup_heap()
         uvicorn.run(
-            create_app(server, metrics, embeddings=embeddings),
+            app,
             host=args.host,
             port=args.port,
             log_level="warning" if args.quiet else "info",
