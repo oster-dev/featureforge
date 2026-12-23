@@ -85,3 +85,39 @@ The latency of the service is measured in a separate change and reported in `doc
 - Synchronous or asynchronous Redis client: decided after profiling.
 - The Cassandra reader is implemented (`CassandraServingReader`) and measured against Redis in [docs/benchmarks.md](../benchmarks.md).
 - gRPC and authentication.
+
+## Addendum 2026-12-23: timeout bursts that remain after gc.freeze
+
+### Question
+After the startup heap is frozen, a few overload drills still show short bursts of backend timeouts. Do they come from the service (GC, event loop), from Redis, or from the machine?
+
+### Method
+Three overload drills in a row on branch feat/redis-ping-probe (dim 8, 6,000 req/s, 20,000 entities, 512 connections, Redis pool 40, 720 s of load, 480 s pause). Next to them:
+- `scripts/redis_ping_probe.py`: a second process that sends PING to Redis every 5 ms and logs slow answers.
+- The Redis latency monitor at 10 ms.
+- `scripts/burst_coincidence.py` and `scripts/stall_vs_burst.py`: lay the bursts (rises of `backend_error`) over the probe data. The drill clock is tied to the probe clock through `generated_at` (about 1 s accurate), so windows are widened by 3 s.
+
+### Results
+| Run | Bursts | Failed entries (about 5 per request) | Slowest probe second | LatencyHigh firing |
+|---|---|---|---|---|
+| 1 | 5 | 690 (about 138 requests) | 104.5 ms | 318.9 s |
+| 2 | 1 | 175 (about 35 requests) | 46.0 ms | 334.5 s |
+| 3 | 1 | 685 (about 137 requests) | 179.1 ms | 319.4 s |
+
+- Not the service: event-loop lag p99 was 9.0, 9.3 and 9.2 ms, with 0.00 % of wake-ups later than 50 ms. FeatureServiceEventLoopLate and EmbeddingServiceBackendErrors never fired.
+- Not Redis itself: the latency monitor (10 ms) recorded no event in about one hour; latest_fork_usec was 2108.
+- The three biggest bursts (80, 40 and 137 requests) coincide with probe answers of 98 ms, 105 ms and 179 ms; the burst of run 2 (35 requests) with 46 ms. For three of five bursts, failed requests = pool size (40) x stall / 50 ms timeout fits within 5 % (post hoc, small sample).
+- Quiet machine: no probe second of 25 ms or more in 107 minutes without activity at the machine.
+- CPU burn test: 14 `yes` processes on 14 cores (Docker VM also 14 CPUs) for 8 minutes. The probe saw slow answers (50 to 173 ms) in nearly every second of the window and none before or after; probe pings fell from about 200 to about 50 per second. In the VM, `redis-cli --intrinsic-latency` records rose from 8.3 ms to 185 ms within 71 s.
+- Stalls cluster: in the first minutes after starting new processes, four stalls (59.9 to 227.5 ms) came within 46 s. The cause was not separated.
+
+### Limits
+- The CPU use of the drill itself was not measured (load generator default `--workers 4`). The burn test is much heavier than the drill: it shows the mechanism, not that it explains every burst. Two of seven bursts (3 and 10 requests) had no probe stall of 25 ms or more.
+- Probe v1 is sequential: its `probe_late` rows follow slow answers and are no independent evidence of host stalls.
+- One stall of 114.9 ms was seen inside the VM during a 98-minute quiet test; its time is unknown (timestamps lost to output buffering).
+- Few events per group: rates are rough.
+
+### Consequences
+- Bursts that remain after gc.freeze are treated as environmental (CPU contention between load generator, service and the Docker VM on one machine) when a probe stall of 50 ms or more sits at the same time.
+- For clean numbers keep CPU headroom (fewer load generator workers) or run the load generator on another host.
+- Follow-ups: a drill with `--workers 2` while logging `top`; probe v2 with an independent wake-up watcher.
