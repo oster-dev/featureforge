@@ -108,9 +108,9 @@ flowchart TB
 | Training datasets | Spark: features from events (`event_time`) or from a pinned history snapshot (`published_as_of`), a label from events, Parquet by UTC day and a manifest |
 | Batch path v1: retrieval and materialization | Feast, point-in-time joins |
 | ML workflow | A Metaflow flow trains from a training dataset, MLflow tracks the run with the lineage of the dataset and registers a model behind a gate (ADR-018) |
-| Observability | Prometheus metrics of the service, the two streaming commands and Flink, provisioned Grafana dashboards, seventeen alert rules with runbooks, an open-load benchmark with a compare script |
+| Observability | Prometheus metrics of the service, the streaming commands, the embedding materializer and Flink, provisioned Grafana dashboards, seventeen alert rules with runbooks, an optional Slack channel, an open-load benchmark with a compare script |
 | Recovery | Ten recovery drills with a report each ([docs/drills/](docs/drills/README.md)) |
-| Quality | pytest, Ruff, mypy, eight CI jobs |
+| Quality | pytest, Ruff, mypy, nine CI jobs |
 
 ---
 
@@ -603,8 +603,10 @@ flowchart LR
     REP --> CMP[Compare script<br/>a change must exceed the noise]
 ```
 
-The service exports four metrics: the lookup duration, the entries by status, the requests by
-outcome and the event loop lag ([docs/observability.md](docs/observability.md)). The benchmark
+The service exports the lookup duration, the entries by status and the requests by outcome, once for
+features and once for embeddings, together with the event loop lag, the waiting, connect and hold
+times of the Redis pool of the embedding endpoint and the pauses of the garbage collector
+([docs/observability.md](docs/observability.md)). The benchmark
 sends requests at a fixed rate whether or not earlier ones have returned, so a slow service
 cannot hide its own queue. The materializer and the event writer serve their lag, the time of their
 last poll and the number of reachable brokers, and Prometheus scrapes the built-in metrics of Flink.
@@ -623,10 +625,10 @@ last poll and the number of reachable brokers, and Prometheus scrapes the built-
 ### Alert rules
 
 Seventeen rules in [`alerts.yml`](docker/prometheus/alerts.yml): six for the serving path (down, backend
-errors, failing requests, stale entries, latency, event loop lag) and six for the streaming path (a
+errors, failing requests, stale entries, latency, event loop lag), six for the streaming path (a
 Flink target down, a broker that cannot be reached, a command that stopped polling, a command that was
 stopped, a lag that does not fall, rejected events), three for the embedding endpoint (backend errors, stale entries and latency) and two for the table maintenance (a stale run and an unreachable Pushgateway). Each names a runbook under `docs/runbooks/` and
-fires in a `promtool` unit test. An Alertmanager routes each alert to a webhook sink in the Compose stack, and no real channel is connected.
+fires in a `promtool` unit test. An Alertmanager routes each alert to a webhook sink in the Compose stack. An optional override adds a Slack channel ([docs/alert-delivery.md](docs/alert-delivery.md)). The default stack and CI reach only the sink.
 
 ### Recovery drills
 
@@ -638,6 +640,10 @@ fires in a `promtool` unit test. An Alertmanager routes each alert to a webhook 
 | [Redis stopped under load](docs/drills/redis-outage-under-load.md) | 1,000 requests per second for 180 s: only `backend_error`, `ok` again after 7.3 to 8.3 s |
 | [Cassandra stopped under load](docs/drills/cassandra-outage-under-load.md) | Only `backend_error`. `ok` again after 55 to 257 s before a reconnection fix, after 16 to 18 s with it |
 | [Store stopped under the materializer](docs/drills/materializer-store-outage.md) | Exit code 1 after 0.2 s, nothing committed beyond the last write, a second run resumes with no key missing |
+| [Spec upgrade, two versions](docs/drills/spec-upgrade.md) | Service restart in 0.7 s with a longest gap of 0.45 s, no answer from a wrong version, the old version expires through its TTL |
+| [Embedding materializer in a restart loop](docs/drills/embedding-crash-loop.md) | 19 restarts in 10 minutes, `StreamCommandStopped` fires 135 to 140 s after the fault |
+| [Refused embedding record](docs/drills/embedding-poison-record.md) | Counted and skipped without a restart, no history row lost, caught up after 7.0 s |
+| [Embedding endpoint: outage and overload](docs/drills/embedding-endpoint.md) | With Redis stopped only `backend_error`, the alert fires after 146 to 151 s. At 768 numbers past the limit 4.4 percent of the entries time out |
 
 ---
 
@@ -653,6 +659,7 @@ flowchart LR
     PUSH --> M[Benchmark smoke<br/>Redis]
     PUSH --> N[ML staging<br/>S3 storage, PostgreSQL, MLflow]
     PUSH --> R[Prometheus rules<br/>promtool check and tests]
+    PUSH --> E[Embedding materializer<br/>service smoke]
     F -.->|on failure| ART[Diagnostics artifact]
 ```
 
@@ -662,10 +669,11 @@ flowchart LR
 | Python 3.11 and 3.12 | The tests marked not `integration` on two more supported versions |
 | Serving integration | Generate, backfill, apply, materialize, online parity, Redis store tests, the contract suite on Redis, the feature service on a real, a stopped and a slow Redis, history, published-as-of join and training dataset tests. Fails on a skipped test |
 | Cassandra | The node, the table schema, the contract suite on Cassandra and the Cassandra serving reader. Fails on a skipped test |
-| Streaming integration | Full Compose stack with the Cassandra profile, 35 modules (three parallel shards) of joined Kafka, Flink, Redis and Cassandra tests, including the generic spec-driven job |
+| Streaming integration | Full Compose stack with the Cassandra profile, 38 modules (three parallel shards) of joined Kafka, Flink, Redis and Cassandra tests, including the generic spec-driven job |
 | ML staging | The training flow runs against the ml Compose profile (S3-compatible storage, PostgreSQL, an MLflow server). Fails on a skipped test |
 | Prometheus rules | `promtool` checks the configuration and runs the unit tests of the alert rules |
 | Benchmark smoke | The benchmark tool runs against Redis. It is not a performance gate |
+| Embedding materializer smoke | The Compose service starts on an empty topic, writes the history rows of six records and resumes at its committed offset after a restart |
 
 Streaming integration tests that start Flink jobs each recreate the TaskManager
 first. Reusing one long-lived worker across many PyFlink jobs became unstable
@@ -699,12 +707,13 @@ flowchart LR
         direction TB
         B1[Spec engine<br/>float components]:::wip
         B2[History and datasets<br/>Iceberg offline store]:::wip
-        B3[Operations<br/>alerts and seven drills,<br/>open: soak of the whole stack]:::wip
+        B3[Operations<br/>alerts, ten drills, 48 h soak<br/>open: maintenance under load,<br/>metrics of the stores]:::wip
         B4[ML workflow<br/>training, registry, staging stack<br/>simulated data]:::wip
+        B5[Embeddings<br/>Redis, history, endpoint<br/>open: Cassandra reader]:::wip
     end
     subgraph Plan["Planned"]
         direction TB
-        C2[Embeddings]:::plan
+        C2[Similarity search]:::plan
         C3[ML workflow<br/>promotion and rollback]:::plan
     end
     Done --> Wip --> Plan
@@ -714,7 +723,7 @@ flowchart LR
     classDef plan fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Planned and **not implemented**: a list default for the fallback, a notification channel for the alert rules, a soak of the whole stack, embeddings, and promotion and rollback for the ML workflow. Scope and order: [STATUS.md](STATUS.md) and
+Planned and **not implemented**: a list default for the fallback, metrics of the stores, a similarity search over embeddings, and promotion and rollback for the ML workflow. Scope and order: [STATUS.md](STATUS.md) and
 [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md).
 
 ---
@@ -731,12 +740,14 @@ Planned and **not implemented**: a list default for the fallback, a notification
 - Replay tests cover fresh bounded executions. Stop with a savepoint and resume, recovery from a TaskManager crash, and resubmission from a retained checkpoint after a JobManager loss are verified for the play-count spec on the generic job. Dedupe expiry after the TTL is verified for the play-count
   spec with a shortened TTL: a redelivery after expiry is counted again.
   **Not** verified: an automatic continuation after a JobManager failure (no HA service), the production TTL values of 24 h and
-  48 h, multi-partition Kafka.
+  48 h with a redelivery after expiry, and several Kafka partitions for anything but the generic Flink job
+  (the job scales over partitions, ADR-019).
 - Flink Kafka sinks use `AT_LEAST_ONCE`. Idempotency comes from dedupe and
   guarded store writes, not from end-to-end exactly-once. Kafka, the online store and Iceberg
   do not share a transaction.
-- The Flink job and the Spark backfill support every aggregation of the spec language and one
-  entity key. `sum`, `min` and `max` can be served online with `componentwise_monotonic`, an `avg`
+- The Flink job and the Spark backfill support every aggregation of the spec language.
+  Composite entity keys run with an opt-in on the Flink job, the Spark backfill and the Redis store,
+  not on Cassandra (ADR-022). `sum`, `min` and `max` can be served online with `componentwise_monotonic`, an `avg`
   as a derived value. A `last_k` is stored under `window_replace`, ordered by the events seen, and served as a
   JSON array. `approx_distinct` is computed by the Flink job and the Spark backfill, and its estimate is parsed and stored as a plain integer. The
   `published_as_of` dataset mode needs one entity key.
@@ -754,8 +765,8 @@ Planned and **not implemented**: a list default for the fallback, a notification
 - Serving is measured on one laptop with one service process. The budget is a socket timeout
   and not a deadline over the whole request. Rare bursts of `backend_error` from timeouts
   appeared with both backends, and the cause is open ([docs/benchmarks.md](docs/benchmarks.md)).
-- Alert rules reach an Alertmanager and a webhook sink, and no real channel is connected. Ten recovery drills ran on one laptop with one
-  small setup each. A 30 h soak of the generic Flink job passed ([report](docs/benchmarks/soak-stream-job.md)). There is no soak of the whole stack.
+- Alert rules reach an Alertmanager and a webhook sink. A Slack channel is an optional override. Ten recovery drills ran on one laptop with one
+  small setup each. A 30 h soak of the generic Flink job passed ([report](docs/benchmarks/soak-stream-job.md)). A 48 h soak of the whole stack passed at 10 events per second ([report](docs/soak-full-stack.md)). Table maintenance under load is not shown.
 - The TaskManager instability seen in CI is isolated, not explained.
 
 ## Decisions

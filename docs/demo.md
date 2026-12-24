@@ -388,16 +388,16 @@ test sends the golden fixture of each feature through the job and compares
 
 ```bash
 docker compose up -d --build
-pytest -v -m integration tests/integration/test_feature_from_spec_job.py   # 2 passed
+pytest -v -m integration tests/integration/test_feature_from_spec_job.py   # 7 passed
 ```
 
 The test also requires hand-calculated windows (five for skip rate, seven for
 play count), no window emitted twice, and an empty late topic. A spec outside
-what the job supports, such as a `min` aggregation or a composite key, is
+what the job supports, such as a composite key without the opt-in, is
 rejected with a clear error before the job starts:
 
 ```bash
-pytest -v tests/unit/test_spec_flink_plan.py   # 22 passed
+pytest -v tests/unit/test_spec_flink_plan.py   # 27 passed
 ```
 
 ### 5. Stop the job with a savepoint and resume it
@@ -446,7 +446,7 @@ spec-driven materializer and the spec-driven store, and reads the values back:
 
 ```bash
 docker compose up -d --build
-pytest -v -m integration tests/integration/test_content_play_count_end_to_end.py   # 1 passed
+pytest -v -m integration tests/integration/test_content_play_count_end_to_end.py   # 2 passed
 ```
 
 The expected values are hand-calculated. One content has plays at 11:30 and
@@ -464,7 +464,7 @@ The two halves can be run on their own:
 docker compose up -d kafka redis
 pytest -v -m integration \
   tests/integration/test_spec_store_redis.py \
-  tests/integration/test_materialize_spec_kafka_to_redis.py   # 10 passed
+  tests/integration/test_materialize_spec_kafka_to_redis.py   # 2 passed
 ```
 
 The first checks the store against a real Redis: round trips for three specs,
@@ -515,7 +515,7 @@ It needs no Docker. The first run downloads the Spark packages.
 
 
 ```bash
-pytest -v tests/unit/test_training_dataset.py   # 12 passed
+pytest -v tests/unit/test_training_dataset.py   # 13 passed
 ```
 
 
@@ -667,7 +667,8 @@ numbers of both loaders.
 - The parity between a Redis value and the `published_as_of` value is tested over two bounded runs of one entity, not for several entities or at TTL expiry. The dataset reflects the recorded evidence.
 - The `published_as_of` mode needs one entity key. `history_start` marks only the
   beginning of the evidence, so a later gap reads as `not_published`.
-- There are no throughput numbers for the Spark join.
+- The Spark join is measured on one laptop only, up to 50 million versions
+  ([benchmarks](benchmarks-history-join.md)).
 
 
 <div align="right"><a href="#top">Back to top</a></div>
@@ -796,7 +797,8 @@ pytest -v -m integration tests/integration/test_cassandra_end_to_end.py
 - The service is one process on one machine, and the local Cassandra is one node. Nothing here
   shows replication, several processes or a production load.
 - The budget of 50 ms is a socket timeout per operation, not a deadline over the whole request.
-- The alert rules notify nobody, and the smoke run is not a measurement.
+- The alert rules reach only a webhook sink unless the optional Slack channel is configured
+  ([alert delivery](alert-delivery.md)), and the smoke run is not a measurement.
 
 <div align="right"><a href="#top">Back to top</a></div>
 
@@ -806,7 +808,7 @@ pytest -v -m integration tests/integration/test_cassandra_end_to_end.py
 ## CI evidence
 
 
-Six GitHub Actions jobs run on every push and pull request to `main`. A
+Nine GitHub Actions jobs run on every push and pull request to `main`. A
 scheduled nightly run on `main` repeats them.
 
 | Job | Proves |
@@ -817,7 +819,9 @@ scheduled nightly run on `main` repeats them.
 | Cassandra schema, store and contract suite | The schema check, the Cassandra store and the same contract suite as Redis on a real node. Fails on a skipped test |
 | Flink Kafka-to-Redis integration | Full Compose stack with Cassandra, joined Kafka, Flink and store tests including the generic spec-driven job, each Flink test module on a fresh TaskManager |
 | ML staging stack | The training flow runs against S3-compatible storage, PostgreSQL and an MLflow server |
+| Prometheus alert rules | `promtool` checks the configuration and runs the unit tests of the alert rules |
 | Benchmark smoke (Redis) | The benchmark tool runs end to end against a real Redis. Its numbers are not used |
+| Embedding materializer service smoke | The Compose service starts on an empty topic, writes the history rows of six records and resumes at its committed offset after a restart |
 
 Current status: see the badge in the [README](../README.md) and the
 [Actions page](https://github.com/oster-dev/featureforge/actions).

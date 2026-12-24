@@ -15,8 +15,9 @@
 Prometheus and Grafana run in the Compose stack next to the feature service.
 
 > [!NOTE]
-> The alert rules cover the serving path and the streaming path (the Flink targets and the two
-> streaming commands). The stores export no metrics, the Alertmanager reaches only a webhook sink, and a command that was
+> The alert rules cover the serving path, the streaming path (the Flink targets and the
+> streaming commands), the embedding endpoint and the table maintenance. The stores export no metrics, the
+> default Alertmanager reaches only a webhook sink (a Slack channel is optional), and a command that was
 > never started raises nothing. A broker that is down is reported by `StreamBrokerUnreachable`.
 > See [Streaming alerts](#streaming-alerts).
 
@@ -121,7 +122,7 @@ The event writer also stops when it finds an event with a known `event_id` and a
 
 ## Embedding alerts
 
-Three rules read the embedding metrics of the endpoint (`featureforge_embedding_entries_total` and `featureforge_embedding_lookup_duration_seconds`). The embedding materializer needs none of its own: its metrics carry `component="materializer"`, so the streaming alerts above cover it, and `StreamCommandStopped` names the job `embedding-materializer`. There is no latency alert for the endpoint, because its latency is not measured yet (STATUS.md).
+Three rules read the embedding metrics of the endpoint (`featureforge_embedding_entries_total` and `featureforge_embedding_lookup_duration_seconds`). The embedding materializer needs none of its own: its metrics carry `component="materializer"`, so the streaming alerts above cover it, and `StreamCommandStopped` names the job `embedding-materializer`. The threshold of the latency alert comes from the [measurement of the endpoint](benchmarks-embeddings.md#threshold-of-the-latency-alert).
 
 | Alert | Severity | Fires when | Runbook |
 |---|---|---|---|
@@ -241,6 +242,10 @@ alert sink (`docker/alert-sink/alert_sink.py`, port 9095), which keeps the last 
 `GET http://127.0.0.1:9095/alerts` lists them. The sink stands in for a real channel: a receiver for
 email, chat or a pager needs credentials that do not belong in the repository.
 
+An optional override, `docker/compose.alerts.yml`, adds a Slack incoming webhook. The URL is read from a local
+secret that git ignores. A synthetic alert reached Slack as firing after 5.1 s and as resolved after 30.3 s
+([alert delivery](alert-delivery.md)). The default stack and CI do not use it.
+
 Measured on one laptop with the Pushgateway stopped (`docker compose stop pushgateway`): the sink
 received `PushgatewayDown` after 130 s, which is the 2 minutes of `for` plus one evaluation and the
 group wait, and the resolved message 30 s after the restart.
@@ -249,7 +254,8 @@ alert posted to the Alertmanager reaches the sink. It does not start a real rule
 
 ## Limits
 
-- The Alertmanager reaches only a webhook sink, so no one is notified. A command that was never started raises
+- Without the Slack override the Alertmanager reaches only a webhook sink, so no one is notified. There is no
+  on-call rotation and no acknowledgement. A command that was never started raises
   nothing, and the alert for a stopped command ends after one day.
 - The Flink job exports only the built-in metrics of the reporter, none of its own, for example for
   late events. The stores export no metrics.

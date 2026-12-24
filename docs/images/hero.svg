@@ -107,10 +107,10 @@
   <text x="620.0" y="419" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="12" fill="#9da7b3">Iceberg · published_at</text>
 </g>
 <g>
-  <rect x="770" y="375.0" width="240" height="58" rx="12" fill="#1c2330" stroke="#58a6ff" stroke-opacity="0.55" stroke-width="1.5"/>
+  <rect x="770" y="375.0" width="220" height="58" rx="12" fill="#1c2330" stroke="#58a6ff" stroke-opacity="0.55" stroke-width="1.5"/>
   <rect x="770" y="375.0" width="4" height="58" rx="2" fill="#58a6ff"/>
-  <text x="890.0" y="400" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="15.5" font-weight="600" fill="#e6edf3">Training dataset</text>
-  <text x="890.0" y="419" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace" font-size="11" fill="#9da7b3">event_time · published_as_of</text>
+  <text x="880.0" y="400" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="15.5" font-weight="600" fill="#e6edf3">Training dataset</text>
+  <text x="880.0" y="419" text-anchor="middle" font-family="ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Liberation Mono',monospace" font-size="11" fill="#9da7b3">event_time · published_as_of</text>
 </g>
 
 <text x="1114" y="342" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" font-size="12" fill="#6e7681">a status, never a silent zero</text>

@@ -12,7 +12,7 @@
 
 </div>
 
-**Status:** target design, updated 2026-11-25.
+**Status:** target design, updated 2026-12-24.
 
 > [!IMPORTANT]
 > This document describes the **target** system. Implemented behavior is in
@@ -82,8 +82,8 @@ flowchart TB
         DATASET["Training datasets<br/>two explicit modes"]:::wip
     end
 
-    OBS1["Service and streaming metrics,<br/>dashboards, alert rules,<br/>benchmarks"]:::done
-    OBS2["Notification, soak run"]:::plan
+    OBS1["Service and streaming metrics,<br/>dashboards, alert rules,<br/>benchmarks, recovery drills,<br/>optional Slack channel, 48 h soak"]:::done
+    OBS2["Metrics of the stores,<br/>maintenance under load"]:::plan
     ML["Metaflow, MLflow and registry delivered locally,<br/>promotion and rollback planned"]:::wip
 
     SPEC --> STREAM
@@ -114,7 +114,7 @@ flowchart TB
 
 A dashed arrow is a connection that does not exist yet, or one that is not the same code path.
 The event fact table is filled by its own writer from the raw topic and not by the Flink job, and
-batch features are not recorded in the publication history. The event table has a manual compaction of its settled days. A dataset tags the snapshots it pins, and a command lists and removes the tags. A command tags the snapshots of datasets built before the tags. The expiry of the event table snapshots (`--expire`) keeps the tagged ones, and orphan files are listed or deleted on request (`--orphans`). `--measure` counts the files and the snapshots before and after a run. The history tables, a scheduler and an export of the counts as metrics are not built (ADR-020).
+batch features are not recorded in the publication history. The event table has a manual compaction of its settled days. A dataset tags the snapshots it pins, and a command lists and removes the tags. A command tags the snapshots of datasets built before the tags. The expiry of the event table snapshots (`--expire`) keeps the tagged ones, and orphan files are listed or deleted on request (`--orphans`). `--measure` counts the files and the snapshots before and after a run. `--history-table` runs the same steps on a history table, and the counts go to a Pushgateway. A scheduler is not built (ADR-020).
 
 ---
 
@@ -165,11 +165,11 @@ the source actually generates.
 
 | Component | Owns | Rule |
 |---|---|---|
-| Contracts and catalog | Feature identity, entity, schema, version, window semantics, quality and freshness rules | Small typed spec with a **bounded operator set**. No universal SQL-to-Flink compiler. Today: spec model, validation, an exact reference and a generic Flink job and a Spark backfill for every operator of the spec language ([ADR-017](adr/ADR-017-operators-beyond-count.md)), running all streaming features, plus a spec-driven store and materializer on Redis or Cassandra (`approx_distinct` is proven end to end on the Redis path). A read-only catalog over the specs lists them (`featureforge catalog`, [ADR-023](adr/ADR-023-spec-catalog.md)); it holds no usage edges. Embeddings are their own spec kind with a record parser ([ADR-024](adr/ADR-024-embedding-specs.md)); a Redis store orders their writes ([ADR-025](adr/ADR-025-embedding-redis-store.md)); a Cassandra store applies the same rule in the table of ADR-013 ([ADR-026](adr/ADR-026-embedding-cassandra-store.md)); a library layer serves them with the four statuses ([ADR-027](adr/ADR-027-embedding-serving.md)); an HTTP endpoint serves them from Redis ([ADR-028](adr/ADR-028-embedding-endpoint.md)); an Iceberg history table keeps every published vector for "as of" reads ([ADR-029](adr/ADR-029-embedding-history.md)); a materializer fills Redis and the table from Kafka ([ADR-030](adr/ADR-030-embedding-materializer.md)), shown with a fake consumer only; it counts and skips a record that the parser refuses ([ADR-031](adr/ADR-031-embedding-rejected-records.md)); the Cassandra reader, a Kafka test and similarity search are not built yet. The stores and materializers of the two original features are thin wrappers over the spec-driven ones |
+| Contracts and catalog | Feature identity, entity, schema, version, window semantics, quality and freshness rules | Small typed spec with a **bounded operator set**. No universal SQL-to-Flink compiler. Today: spec model, validation, an exact reference and a generic Flink job and a Spark backfill for every operator of the spec language ([ADR-017](adr/ADR-017-operators-beyond-count.md)), running all streaming features, plus a spec-driven store and materializer on Redis or Cassandra (`approx_distinct` is proven end to end on the Redis path). A read-only catalog over the specs lists them (`featureforge catalog`, [ADR-023](adr/ADR-023-spec-catalog.md)); it holds no usage edges. Embeddings are their own spec kind with a record parser ([ADR-024](adr/ADR-024-embedding-specs.md)); a Redis store orders their writes ([ADR-025](adr/ADR-025-embedding-redis-store.md)); a Cassandra store applies the same rule in the table of ADR-013 ([ADR-026](adr/ADR-026-embedding-cassandra-store.md)); a library layer serves them with the four statuses ([ADR-027](adr/ADR-027-embedding-serving.md)); an HTTP endpoint serves them from Redis ([ADR-028](adr/ADR-028-embedding-endpoint.md)); an Iceberg history table keeps every published vector for "as of" reads ([ADR-029](adr/ADR-029-embedding-history.md)); a materializer fills Redis and the table from Kafka ([ADR-030](adr/ADR-030-embedding-materializer.md)), shown by an integration test against Kafka, Redis and the table; it counts and skips a record that the parser refuses ([ADR-031](adr/ADR-031-embedding-rejected-records.md)); a Cassandra reader in the service, a producer that reads a model and similarity search are not built yet. The stores and materializers of the two original features are thin wrappers over the spec-driven ones |
 | Batch computation | Pandas references, PySpark, backfills, offline publication | A later backfill must not rewrite the recorded availability of an earlier online value |
 | Streaming computation | Validation, Flink jobs, late routing, finite-horizon dedupe, output contracts | Correction policies are declared per feature in the spec. Append-only and componentwise ordering are not general revision support |
 | Storage | Offline tables, online stores, publication history, event facts | Online stores hold current accepted values behind one protocol, and a second backend must pass the same contract suite. History retains the versions needed for declared retrieval. Event facts are immutable and idempotent by `event_id`. None of them is assumed to update atomically with another |
-| Access | Discovery, training retrieval, online retrieval, freshness status | Features defined by specs are read through the feature serving service, which returns a status for every value and never a silent zero. The batch features of v1 are read through the unified client and Feast. Never write into Feast's internal Redis encoding. Discovery is planned |
+| Access | Discovery, training retrieval, online retrieval, freshness status | Features defined by specs are read through the feature serving service, which returns a status for every value and never a silent zero. The batch features of v1 are read through the unified client and Feast. Never write into Feast's internal Redis encoding. Discovery is the read-only catalog (`featureforge catalog`) |
 | ML workflow | Dataset identity, feature versions, label, splits, code revision, model, metrics | Inference loads the trained model with the same declared input schema. The deterministic ranking stays a separate baseline |
 
 A shared definition does not mean Spark and Flink run one implementation.
@@ -322,9 +322,11 @@ retroactively prove an SLO.
 Status: measured today are the online lookup of the feature serving service (p50 to p99.9,
 saturation and CPU per request for Redis and Cassandra, [benchmarks.md](benchmarks.md)), the read
 throughput of the dataset loaders (ADR-014) and the append of the event writer, before and after the compaction of its table (ADR-015, ADR-020). The
-service exports the lookup duration, entries by status, requests by outcome and the event loop lag
-([observability.md](observability.md)). Not measured: input rate and consumer lag, update latency,
-store write outcomes as metrics, and any behavior under sustained load.
+service exports the lookup duration, entries by status, requests by outcome and the event loop lag, and
+the streaming commands export their records by outcome and their consumer lag
+([observability.md](observability.md)). The latency from an event to its publication and the throughput of the
+Flink job are in [benchmarks-streaming.md](benchmarks-streaming.md), and a 48 h soak covers sustained load at 10 events per second
+([report](soak-full-stack.md)). Not measured: metrics of the stores themselves and sustained load at a higher rate.
 
 ---
 
@@ -350,9 +352,9 @@ flowchart LR
 | Corrections and historical publication | Skip rate and late corrections. Spec model, exact reference and one generic Flink job for all features, hand-written jobs removed. The generic job scales over partitions with one watermark per partition (ADR-019). Spec-driven store and materializer, proven end to end for a YAML-only feature. History, evidence append, published-as-of retrieval and its parity with Redis over a bounded replay (ADR-010, ADR-011). Event fact table (ADR-015) | gap detection inside the history | In progress |
 | Online stores and feature serving | `OnlineStore` protocol with one contract suite for Redis and Cassandra (ADR-013). Feature serving service with a status per value, a reader per backend, and drills for a stopped and a slow Redis and for a stopped Redis and a stopped Cassandra under load (ADR-016) | Several Cassandra nodes, a deadline over the whole request, an asynchronous Cassandra reader | In progress |
 | Mixed-feature ML workflow | Label specs (ADR-012), training datasets in two modes (ADR-014), the `build-training-dataset` command, the dataset loader and the Arrow batch loader, a Metaflow flow with MLflow tracking and a registry gate on a staging stack (ADR-018) | Label audit of the source, batch-only against batch-plus-stream comparison, model-backed inference, promotion and rollback | In progress |
-| Operations and application release | Service and streaming metrics, dashboards, alert rules with runbooks, an optional Slack channel, ten recovery drills, benchmarks with a runner and a compare script, clean-clone quickstart, dev container, tour notebook | A soak run of the whole stack, a reproducible release | In progress |
+| Operations and application release | Service and streaming metrics, dashboards, alert rules with runbooks, an optional Slack channel, ten recovery drills, a 48 h soak of the whole stack, release 1.0.0, benchmarks with a runner and a compare script, clean-clone quickstart, dev container, tour notebook | Table maintenance under load, metrics of the stores | In progress |
 
-Bounded later extensions: cloud staging deployment and embedding retrieval. The Metaflow flow, MLflow tracking and the registry gate are delivered locally ([ADR-018](adr/ADR-018-ml-workflow.md)). Promotion and rollback are not.
+Bounded later extensions: cloud staging deployment and similarity search over embeddings. Embedding lookup by entity is delivered (ADR-028). The Metaflow flow, MLflow tracking and the registry gate are delivered locally ([ADR-018](adr/ADR-018-ml-workflow.md)). Promotion and rollback are not.
 
 ---
 

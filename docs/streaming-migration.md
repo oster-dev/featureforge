@@ -348,7 +348,8 @@ the two original features delegate to it, so all three features expire.
 ### Generic job consolidation
 
 The generic job builds the windowed computation from a plan derived from a spec.
-It supports every aggregation of the spec language and one entity key. Both features moved to it one
+It supports every aggregation of the spec language, and composite
+entity keys with an opt-in (ADR-022). Both features moved to it one
 test group at a time, each verified before the next, with the hand-written job kept as a
 parity check until all tests passed on the generic job:
 
@@ -473,7 +474,8 @@ and command lines are unchanged.
   default keys equal the keys of the two original features. `online.ttl` is set
   as a Redis expiry with every written update, runs in wall-clock time and is
   not extended by unchanged or stale updates. A `window_replace` spec is ordered by its
-  events seen. The store refuses non-Redis specs and composite keys. Unit tests use a mocked pipeline (retry,
+  events seen. The store refuses non-Redis specs, and composite keys
+  without the opt-in `composite_keys=True` (ADR-022). Unit tests use a mocked pipeline (retry,
   the 16-attempt limit, the TTL argument), and nine integration tests run against
   a real Redis.
 - **Materializer (PR #38).** `materialize_spec.py` derives the feature topic from
@@ -540,7 +542,8 @@ Validated events are kept as immutable Iceberg facts in `facts.interaction_event
   payloads.
 
 The writer and the Flink job read the topic independently, so an event can be online before it
-is in the table or the other way round. The table has one writer, no compaction and no retention.
+is in the table or the other way round. The table has one writer and no retention. A manual
+command compacts the settled days (ADR-020).
 
 ### Online store protocol and Cassandra (ADR-013, PRs #98 to #102 and #107)
 
@@ -603,7 +606,7 @@ defined by specs ([ADR-016](adr/ADR-016-feature-serving.md)).
 | Materializers | `src/featureforge/streaming/materialize.py`, `materialize_skip_rate.py` | The two original features. Thin entry points over `materialize_spec` that keep the original command lines. Single-partition topics, empty ranges and tombstones rejected, offsets committed only after the store write succeeds, all from the generic code |
 | Online stores | `online_store.py`, `skip_rate_store.py` | The two original features. Thin wrappers over `RedisSpecStore` that keep the typed models and constructors. Guarded Redis writes with `online.ttl` expiry |
 | Spec-driven materializer | `src/featureforge/streaming/materialize_spec.py` | Any count, sum, min, max or ratio spec. Topic derived from the spec, records validated against the spec, written to the store that the spec names, same guarantees as the original materializers |
-| Spec-driven store | `src/featureforge/streaming/spec_store.py`, `contracts/feature_record.py`, `contracts/count_vector.py` | Any count, sum, min, max or ratio spec with one entity key. Guarded writes with `WATCH`/`MULTI`, `append_only` and `componentwise_monotonic`, `online.ttl` as Redis expiry |
+| Spec-driven store | `src/featureforge/streaming/spec_store.py`, `contracts/feature_record.py`, `contracts/count_vector.py` | Any count, sum, min, max or ratio spec, with composite entity keys as an opt-in on Redis (ADR-022). Guarded writes with `WATCH`/`MULTI`, `append_only` and `componentwise_monotonic`, `online.ttl` as Redis expiry |
 | Unified access | `src/featureforge/online.py` | Batch features, streaming play count and skip rate. The skip-rate reader is optional in the constructor and always set by `from_local` |
 | Feature specs | `src/featureforge/spec/`, `feature_repo/specs/` | Drive the generic Flink job for all three features |
 | History and published-as-of | `src/featureforge/streaming/history.py`, `published_as_of.py`, `published_spark.py` | One Iceberg table per spec, an idempotent append by update identity, the evidence append of `materialize_spec` with `--history-root`, and the rule of ADR-010 in Python and as one Spark join |
@@ -643,8 +646,8 @@ The unified interface reads the skip rate next to the play count. A missing key,
 | Checkpoint recovery after a TaskManager crash | Verified for the play-count spec on the generic job: dedupe and window state survive |
 | Loss of the JobManager | Verified for the play-count spec: the job submitted again from a retained checkpoint on the shared volume keeps its dedupe and window state. **Not verified:** an automatic failover, which needs a HA service |
 | Dedupe expiry after the TTL | Verified for the play-count spec with a shortened TTL (30 s): a redelivery after expiry is counted again. The production values of 24 h and 48 h are not exercised |
-| Multiple Kafka partitions | **Not verified.** Topics are single-partition |
-| Sustained operation and performance targets of the streaming path | **Not verified.** There is no soak run and no throughput number for the Flink job or the materializer |
+| Multiple Kafka partitions | Verified for the generic Flink job, with one watermark per partition (`test_generic_job_partitions.py`, ADR-019). **Not verified:** the materializer, the event writer and the validation job, which read one partition |
+| Sustained operation and performance targets of the streaming path | A 30 h soak of the generic job ([report](benchmarks/soak-stream-job.md)) and a 48 h soak of the whole stack ([report](soak-full-stack.md)) passed at a low rate, and the throughput of the Flink job is measured on one laptop ([benchmarks-streaming.md](benchmarks-streaming.md)). **Not verified:** sustained load at a higher rate and the throughput of the materializer |
 | Latency of the feature serving service | Measured on one laptop with one service process, for Redis and Cassandra ([benchmarks.md](benchmarks.md)). Local measurements, not production numbers |
 | Exactly-once delivery | **Not claimed.** Flink Kafka sinks use `AT_LEAST_ONCE` |
 | Zero emission for inactive users | **Not established.** A newer window can replace a value with zero, but no window job emits zero merely because time advances |
@@ -657,9 +660,9 @@ The unified interface reads the skip rate next to the play count. A missing key,
 | `WATCH` retry of the spec-driven store | Verified with a mocked pipeline and, through the two wrappers, with a real concurrent writer on Redis |
 | Online store contract on two backends | Verified: one contract suite runs for Redis and for Cassandra, and the materializer writes to the backend that the spec names. Cassandra runs as one local node, so replication and the failure of a node are **not verified** |
 | Status per served value | Verified: `ok`, `missing`, `stale` and `backend_error` against a real Redis, a stopped and a slow Redis, and a real Cassandra. The budget is a socket timeout and not a deadline over the whole request |
-| Event fact store | Verified: the idempotent append, the identity conflict, the offset commit after the append, and a dataset from a pinned snapshot. **Not verified:** several writers, compaction, retention and several partitions |
+| Event fact store | Verified: the idempotent append, the identity conflict, the offset commit after the append, a dataset from a pinned snapshot, and the compaction, snapshot expiry and orphan removal (`test_table_maintenance.py`). **Not verified:** several writers, maintenance under load and several partitions. Retention of events is not built |
 | `window_replace` store policy | Redis and Cassandra, tested by the shared contract, the history and the serving entry. `approx_distinct` is proven through Redis as a plain integer. |
-| Spark features from a spec | Count aggregations only (`backfill-spec`). Other operators fail loudly, and the two original Spark features are hand-written |
+| Spark features from a spec | Every aggregation of the spec language (`backfill-spec`), equal to the spec reference. The two original Spark features are hand-written |
 
 Fresh bounded reprocessing is not recovery. Cancelling a test job during cleanup
 is not a recovery test. Passing replay, routing and correction tests must not be
@@ -707,10 +710,10 @@ its latency is measured on one laptop. Unified batch and stream online access th
 `OnlineFeatureClient` covers the play count and the skip rate. A Spark backfill from a spec covers
 every aggregation of the spec language, and the two original Spark features are hand-written.
 
-Remaining before the streaming path can be called complete: JobManager-failure
-recovery verification, verification at the production TTL values, gap detection inside the
-streaming history, several Kafka partitions, a soak run, and a reproducible completion
-demonstration. These must be
+Remaining before the streaming path can be called complete: an automatic failover
+after a JobManager loss, a redelivery after the production TTL values, gap detection inside the
+streaming history, several Kafka partitions for the materializer, the event writer and the
+validation job, and a reproducible completion demonstration. These must be
 completed or explicitly scoped. For current test and CI results see the README
 badge and the Actions page, not this document.
 
