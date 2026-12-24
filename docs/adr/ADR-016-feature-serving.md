@@ -112,12 +112,13 @@ Three overload drills in a row on branch feat/redis-ping-probe (dim 8, 6,000 req
 - Stalls cluster: in the first minutes after starting new processes, four stalls (59.9 to 227.5 ms) came within 46 s. The cause was not separated.
 
 ### Limits
-- The CPU use of the drill itself was not measured (load generator default `--workers 4`). The burn test is much heavier than the drill: it shows the mechanism, not that it explains every burst. Two of seven bursts (3 and 10 requests) had no probe stall of 25 ms or more.
+- CPU use of the drill, measured later with `top` every 5 s over a 300 s run (otherwise the same settings): 70.2 % idle on average (lowest 61.6 %), so 4.2 of 14 cores busy on average and 5.4 at most. Busiest processes in a snapshot: the service about 85 %, four load workers about 8 % each, the Docker VM 74 %, com.docker.backend 51 % and an unrelated BTLEServer at 97 %. That run had no burst and no probe stall of 50 ms or more; with about one burst per 400 s of load before, zero bursts in 402 s says little.
+- The burn test is much heavier than the drill. It shows that exhausted cores cause such stalls, not that this is the cause of the drill's bursts. Two of seven bursts (3 and 10 requests) had no probe stall of 25 ms or more.
 - Probe v1 is sequential: its `probe_late` rows follow slow answers and are no independent evidence of host stalls.
 - One stall of 114.9 ms was seen inside the VM during a 98-minute quiet test; its time is unknown (timestamps lost to output buffering).
 - Few events per group: rates are rough.
 
 ### Consequences
-- Bursts that remain after gc.freeze are treated as environmental (CPU contention between load generator, service and the Docker VM on one machine) when a probe stall of 50 ms or more sits at the same time.
-- For clean numbers keep CPU headroom (fewer load generator workers) or run the load generator on another host.
-- Follow-ups: a drill with `--workers 2` while logging `top`; probe v2 with an independent wake-up watcher.
+- A burst that sits at a probe stall of 50 ms or more is a stall on the path to Redis (Docker VM, port forward or host), not in the service. Exhausted cores can cause such stalls (burn test), but the drill uses 4.2 of 14 cores on average, so core exhaustion is not shown as the cause of its bursts. Open candidates: the Docker VM and the port forward (com.docker.backend at 51 % of a core) and host scheduling.
+- The 5 s averages of `top` cannot see a short saturation of a few hundred milliseconds.
+- Follow-ups: the same drill with Redis running natively on the host (no port forward) as an A/B; `redis-cli --intrinsic-latency` in the VM during a full-length drill, written with timestamps; probe v2 with an independent wake-up watcher.
