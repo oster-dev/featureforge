@@ -291,7 +291,8 @@ A Metaflow flow trains a model from a training dataset that `build-training-data
 ## 8. Operations
 
 - **Metrics.** The service exports a lookup duration histogram, the entries by status, the requests
-  by outcome and the event loop lag, and Prometheus and a provisioned Grafana dashboard run in the Compose stack
+  by outcome and the event loop lag, the same three for embeddings, and the times of the Redis pool and of
+  the garbage collector, and Prometheus and a provisioned Grafana dashboard run in the Compose stack
   ([docs/observability.md](observability.md)). The histogram measures the time inside the lookup, not the
   HTTP layer. The materializer, the event writer and Flink export metrics as well, and a second dashboard shows the streaming path.
 - **Benchmarks.** One command runs the benchmark against a backend (`make bench-record`) with safety
@@ -301,12 +302,12 @@ A Metaflow flow trains a model from a training dataset that `build-training-data
 - **Clean-clone start.** `make quickstart` builds the service, writes demo values through the spec
   store and reads them back through the service. It runs locally and in a dev container. A tour
   notebook walks from a spec to the serving contract and the measurements.
-- **CI.** Eight jobs: a baseline job (Ruff, mypy, tests without infrastructure), a compatibility job for Python 3.11 and 3.12, a serving integration job (Redis, Feast, history and datasets), a Cassandra job, a streaming integration job (Kafka, Flink, Redis, Cassandra) in three shards, an ML staging job against S3-compatible storage, PostgreSQL and an MLflow server, a job for the Prometheus alert rules (`promtool`), and a smoke run of the benchmark against Redis. The serving, the Cassandra and the ML staging job fail on a skipped test, and a unit test fails when an integration test module is in no CI list. A nightly run, concurrency and timeouts. A module that runs a Flink job starts from a fresh TaskManager, the others run without a restart.
+- **CI.** Nine jobs: a baseline job (Ruff, mypy, tests without infrastructure), a compatibility job for Python 3.11 and 3.12, a serving integration job (Redis, Feast, history and datasets), a Cassandra job, a streaming integration job (Kafka, Flink, Redis, Cassandra) in three shards, an ML staging job against S3-compatible storage, PostgreSQL and an MLflow server, a job for the Prometheus alert rules (`promtool`), a smoke run of the benchmark against Redis, and a smoke check of the embedding materializer as a Compose service. The serving, the Cassandra and the ML staging job fail on a skipped test, and a unit test fails when an integration test module is in no CI list. A nightly run, concurrency and timeouts. A module that runs a Flink job starts from a fresh TaskManager, the others run without a restart.
 - **Runbooks** for stale features, a failed backfill, a failed materialization and every alert
   rule are in [docs/runbooks](runbooks).
 
-Alert rules cover the serving path and the streaming path, and each has a runbook. An Alertmanager routes
-each alert to a webhook sink, and no real channel is connected. Seven recovery drills have a report ([docs/drills](drills/README.md)): a JobManager loss, the loss of the TaskManager under load, a Kafka broker restart and outage, a Redis and a Cassandra stopped under load, an online store stopped under the materializer, and a spec upgrade with a second version beside the first. Each ran on one laptop with one small setup. There is no soak run and no table maintenance for the Iceberg tables.
+Alert rules cover the serving path, the streaming path, the embedding endpoint and the table maintenance, and each has a runbook. An Alertmanager routes
+each alert to a webhook sink, and an optional override adds a Slack channel ([alert delivery](alert-delivery.md)). Ten recovery drills have a report ([docs/drills](drills/README.md)): a JobManager loss, the loss of the TaskManager under load, a Kafka broker restart and outage, a Redis and a Cassandra stopped under load, an online store stopped under the materializer, a spec upgrade with a second version beside the first, the embedding materializer in a restart loop, a refused embedding record, and the embedding endpoint with a stopped Redis and under overload. Each ran on one laptop with one small setup. A 48 h soak of the whole stack passed at 10 events per second ([report](soak-full-stack.md)). Commands compact the Iceberg tables, expire their snapshots and list or delete orphan files ([ADR-020](adr/ADR-020-iceberg-table-maintenance.md)). There is no scheduler for them, and maintenance under load is not shown.
 
 ## 9. Known limits
 
@@ -318,11 +319,12 @@ The full list is in [STATUS.md](../STATUS.md). The ones that shape the design:
   parallelism 2 and 2.56 times at parallelism 4 on one laptop with one TaskManager
   ([ADR-019](adr/ADR-019-per-partition-watermarks-and-source-parallelism.md)). The materializer, the
   event writer, the validation job and the feature topic read one partition.
-- The Flink job and the Spark backfill support every aggregation of the spec language and one entity key. `published_as_of` needs one entity key.
+- The Flink job and the Spark backfill support every aggregation of the spec language. `published_as_of` needs one entity key.
 - A `last_k` is stored under `window_replace` and served as a JSON array, and `approx_distinct` is computed by the Flink job and the Spark backfill, and its estimate is parsed and stored as a plain integer. `sum`, `min` and `max`, and `avg` as a derived value, are served with `componentwise_monotonic`.
 - The event table has one writer and no retention. Its append slows down with the number of
   data files (about 4 ms per file). A manual Spark command merges the files of the settled days
-  ([ADR-020](adr/ADR-020-iceberg-table-maintenance.md)). Snapshot expiry is not built.
+  ([ADR-020](adr/ADR-020-iceberg-table-maintenance.md)). Snapshot expiry is a manual command
+  as well (`--expire`) and keeps the snapshots that a dataset has tagged.
 - Serving is measured on one machine and one process. Single runs show short bursts of `backend_error`
   with both backends (3 of 42 Redis runs, 3 of 15 Cassandra runs). The cause is open. A longer warm-up
   does not explain them, and the event loop was late by 1 to 2 ms at saturation in a run without a burst
@@ -330,9 +332,9 @@ The full list is in [STATUS.md](../STATUS.md). The ones that shape the design:
 - Only the Redis reader runs on the event loop. The Cassandra reader runs in the thread pool, and the
   local Cassandra is one node, so replication is not shown.
 - The Feast-based batch path still exists next to the spec path and is not yet defined as specs ([ADR-021](adr/ADR-021-feast-batch-path-as-baseline.md)).
-- Composite entity keys run on the generic Flink job, the record contract and the Redis store (opt-in `composite_keys=True`). Cassandra and the `published_as_of` mode still reject them. The design is in [ADR-022](adr/ADR-022-composite-entity-keys.md).
+- Composite entity keys run on the generic Flink job, the Spark backfill, the record contract and the Redis store (opt-in `composite_keys=True`). Cassandra and the `published_as_of` mode still reject them. The design is in [ADR-022](adr/ADR-022-composite-entity-keys.md).
 - The catalog (`featureforge catalog`, [ADR-023](adr/ADR-023-spec-catalog.md)) is read-only and derived from the specs. It cannot tell which labels or datasets use a feature, because no spec names another, and it shows no live freshness per spec.
-- Embeddings are their own spec kind ([ADR-024](adr/ADR-024-embedding-specs.md)). A vector has no window and no aggregation, so it does not use `FeatureSpec` or `FeatureRecord`. The spec and the record parser exist. The Redis store orders writes by observation time alone ([ADR-025](adr/ADR-025-embedding-redis-store.md)). The Cassandra store applies the same rule in the table of ADR-013 ([ADR-026](adr/ADR-026-embedding-cassandra-store.md)). `EmbeddingServer` answers a lookup with the four statuses of a feature and never fills a missing vector ([ADR-027](adr/ADR-027-embedding-serving.md)). `POST /v1/embeddings/lookup` serves them over HTTP from Redis ([ADR-028](adr/ADR-028-embedding-endpoint.md)). An Iceberg history table keeps every published vector and answers "as of" reads ([ADR-029](adr/ADR-029-embedding-history.md)). A materializer reads the topic, writes Redis, appends the history and then commits the offset ([ADR-030](adr/ADR-030-embedding-materializer.md)), shown with a fake consumer. It counts and skips a record that the parser refuses and stops after a run of them ([ADR-031](adr/ADR-031-embedding-rejected-records.md)). The Cassandra reader, a Kafka test of the materializer and similarity search are not built yet.
+- Embeddings are their own spec kind ([ADR-024](adr/ADR-024-embedding-specs.md)). A vector has no window and no aggregation, so it does not use `FeatureSpec` or `FeatureRecord`. The spec and the record parser exist. The Redis store orders writes by observation time alone ([ADR-025](adr/ADR-025-embedding-redis-store.md)). The Cassandra store applies the same rule in the table of ADR-013 ([ADR-026](adr/ADR-026-embedding-cassandra-store.md)). `EmbeddingServer` answers a lookup with the four statuses of a feature and never fills a missing vector ([ADR-027](adr/ADR-027-embedding-serving.md)). `POST /v1/embeddings/lookup` serves them over HTTP from Redis ([ADR-028](adr/ADR-028-embedding-endpoint.md)). An Iceberg history table keeps every published vector and answers "as of" reads ([ADR-029](adr/ADR-029-embedding-history.md)). A materializer reads the topic, writes Redis, appends the history and then commits the offset ([ADR-030](adr/ADR-030-embedding-materializer.md)), shown by an integration test against Kafka, Redis and the history table. It counts and skips a record that the parser refuses and stops after a run of them ([ADR-031](adr/ADR-031-embedding-rejected-records.md)). A Cassandra reader in the service, a producer that reads a model and similarity search are not built yet.
 
 <div align="right"><a href="#top">Back to top</a></div>
 
@@ -357,7 +359,7 @@ Netflix (facts in Iceberg, shared feature encoders for online and offline, tempo
 regeneration), as an inspiration and not a copy. The encoder here is the spec engine, whose references,
 Flink job and Spark backfill agree on golden fixtures.
 
-What is smaller: the engines support count, sum, avg, min, max, ratio, `last_k` and `approx_distinct` features with one entity key, there is no sawtooth window
+What is smaller: the engines support count, sum, avg, min, max, ratio, `last_k` and `approx_distinct` features, composite entity keys run on the Redis path only, there is no sawtooth window
 (ADR-008 names it as the alternative if state growth becomes the bottleneck), and everything runs locally
 on synthetic data.
 

@@ -78,8 +78,10 @@ The serving service answers every entity and feature with `ok`, `missing`, `stal
 - **Online/offline parity** for one entity over two runs ([test](tests/integration/test_materialize_spec_kafka_to_history.py)).
 - **Feature serving** from Redis or Cassandra behind one contract, measured on one laptop ([ADR-016](docs/adr/ADR-016-feature-serving.md), [benchmarks](docs/benchmarks.md)).
 - **Flink job parallelism** with one watermark per Kafka partition, measured at 1.60 times the throughput at parallelism 2 and 2.56 times at parallelism 4 on one laptop ([ADR-019](docs/adr/ADR-019-per-partition-watermarks-and-source-parallelism.md), [benchmarks](docs/benchmarks-streaming.md)).
-- **Recovery drills** with a report each: a JobManager loss, a TaskManager loss under load, a Kafka broker outage, Redis and Cassandra stopped under load, a store stopped under the materializer, a spec upgrade, the embedding materializer in a restart loop and a refused record that is skipped. Seventeen alert rules have runbooks and `promtool` tests ([drills](docs/drills/README.md), [observability](docs/observability.md)).
+- **Recovery drills** with a report each: a JobManager loss, a TaskManager loss under load, a Kafka broker outage, Redis and Cassandra stopped under load, a store stopped under the materializer, a spec upgrade, the embedding materializer in a restart loop, a refused record that is skipped, and the embedding endpoint with a stopped Redis and under overload. Seventeen alert rules have runbooks and `promtool` tests ([drills](docs/drills/README.md), [observability](docs/observability.md)).
 - **An ML workflow** from a training dataset to a registered model: a time split without a label leak, MLflow tracking with the lineage of the dataset, a gate before the registry and a staging stack ([ADR-018](docs/adr/ADR-018-ml-workflow.md)). Simulated events only.
+- **Embeddings** as their own spec kind: a materializer writes Redis and an Iceberg history, and an endpoint answers with the same four statuses ([ADR-024](docs/adr/ADR-024-embedding-specs.md) to [ADR-031](docs/adr/ADR-031-embedding-rejected-records.md), [benchmarks](docs/benchmarks-embeddings.md)). Similarity search is not built.
+- **A 48 h soak** of the whole stack at 10 events per second on one laptop, without a restart ([report](docs/soak-full-stack.md)).
 
 The platform is the spec-driven path. The Feast-based batch path is batch path v1. It serves the
 original batch features, which are not yet defined as specs ([STATUS.md](STATUS.md)). The design and its
@@ -600,6 +602,10 @@ container, alert rules with runbooks and ten recovery drills for both paths, an 
 training dataset to a registered model on a local staging stack, and a Spark history join and
 backfill measured up to 50 million rows.
 
+On `main` since 1.0.0: embeddings from the spec to the endpoint, a 48 h soak of the whole stack and an
+optional Slack channel for the alerts. The changes are under Unreleased in
+[CHANGELOG.md](CHANGELOG.md).
+
 Known limits at 1.0.0: the scaling of the CLI backfill (`backfill-spec`) is not measured, Cassandra
 and `published_as_of` support one entity key, and the query plan of the history join was not
 examined. Work in progress, planned work and every known limit are in **[STATUS.md](STATUS.md)**,
@@ -633,9 +639,12 @@ Pick a path by the time you have:
 | [docs/benchmarks.md](docs/benchmarks.md) | Serving benchmarks: method, numbers and limits |
 | [docs/benchmarks-streaming.md](docs/benchmarks-streaming.md) | Streaming job benchmarks: method, numbers and limits |
 | [docs/benchmarks-history-join.md](docs/benchmarks-history-join.md) | Spark history join and backfill at scale: method, numbers and limits |
+| [docs/benchmarks-embeddings.md](docs/benchmarks-embeddings.md) | Embedding endpoint benchmarks: method, numbers and limits |
+| [docs/soak-full-stack.md](docs/soak-full-stack.md) | 48 h soak of the whole stack: setup, numbers and open questions |
+| [docs/alert-delivery.md](docs/alert-delivery.md) | Alerts in Slack: setup and measured delivery |
 | [docs/observability.md](docs/observability.md) | Prometheus and Grafana for the serving and the streaming path, the seventeen alert rules |
 | [docs/drills/](docs/drills/README.md) | Ten recovery drills: setup, numbers, what each shows and what it does not |
-| [docs/runbooks/](docs/runbooks/) | Batch path: stale features, failed backfill, failed materialization. Feature service: down, backend errors, stale entries, slow lookups, slow store, spec rollback. Streaming path: Flink target down, broker unreachable, command stalled, process stopped, records rejected, event identity conflict |
+| [docs/runbooks/](docs/runbooks/) | Batch path: stale features, failed backfill, failed materialization. Feature service: down, backend errors, stale entries, slow lookups, slow store, spec rollback. Embedding endpoint. Streaming path: Flink target down, broker unreachable, command stalled, process stopped, records rejected, event identity conflict. Maintenance: table maintenance stale, Pushgateway down |
 | [docs/aws-production-profile.md](docs/aws-production-profile.md) | Documented AWS mapping (S3, DynamoDB) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Local setup and test execution |
 

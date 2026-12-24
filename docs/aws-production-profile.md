@@ -242,8 +242,9 @@ What stays unverified:
   overwrite and deletion.
 - Cross-region replication is **not** included at this stage.
 - DynamoDB on-demand capacity provides multi-AZ durability by default.
-- Local failure simulations cover a Flink TaskManager crash and a planned stop
-  with resume, but not Redis, Kafka, object-store or network faults. Cloud
+- Local failure simulations and [drills](drills/README.md) cover a Flink TaskManager
+  crash, a JobManager loss, a planned stop with resume, and an outage of Redis,
+  Cassandra and Kafka, but not object-store faults or a network partition. Cloud
   resilience claims are therefore design intent, not tested behavior.
 
 ## 10. Lineage

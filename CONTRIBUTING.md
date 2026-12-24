@@ -311,7 +311,7 @@ Open the group that your change touches.
   lacks is added to the generic job and the spec language, with an ADR, not
   worked around in a new job. Further hand-written single features without the
   spec engine are out of scope, see [STATUS.md](STATUS.md). A count or ratio
-  feature with one entity key needs no store or materializer code: the
+  feature needs no store or materializer code: the
   spec-driven store and `materialize_spec` serve it (ADR-009), and an
   end-to-end test like `test_content_play_count_end_to_end.py` proves it. The
   stores and materializers of the two original features are thin wrappers over
@@ -325,7 +325,8 @@ Open the group that your change touches.
   way round. Changing reference semantics means updating the golden fixtures,
   the Python references and the ADR.
 - An operator outside the set in ADR-008 needs a new ADR. The generic Flink job
-  supports count aggregations and one entity key. Unsupported specs must be
+  supports every aggregation of the spec language, and composite entity keys
+  with an opt-in on the Redis path (ADR-022). Unsupported specs must be
   rejected with a clear error, not computed approximately.
 - Any new runtime dependency of the Flink job path must be added to
   `docker/flink/Dockerfile`. The image installs its dependencies explicitly and
