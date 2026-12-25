@@ -5,6 +5,12 @@ All notable changes, by topic. The delivery status and every known limit are in
 
 ## Unreleased
 
+- The history join benchmark has its query plan read and its numbers measured again.
+  `scripts/benchmark_history_join.py` spreads the observation times over the whole span (they
+  covered 29 of 168 hours at 1,000,000 observations) and has `--explain` and `--conf`. At 50
+  million versions the join takes 10.1 s, 12.6 s and 36.5 s with 20, 200 and 1000 versions per
+  entity ([benchmarks](docs/benchmarks-history-join.md)). The numbers in
+  `docs/releases/v1.0.0.md` come from the earlier generator.
 - The two streaming wrappers (`RedisUserPlayCountStore`, `RedisUserSkipRateStore`) read their spec from `FEATUREFORGE_SPECS_DIR` when it is set, and a missing spec raises a `FileNotFoundError` that names the path and the variable. Without the variable they still read `feature_repo/specs` of the checkout.
 - The documents agree with `main` again. They state nine CI jobs, 38 Flink test modules and ten recovery drills, and they describe the optional Slack channel, the 48-hour soak, the table maintenance, composite keys on the Redis path and the embedding path as delivered, with the open part of each. `test_docs_counts.py` now checks the CI jobs and the Flink modules too, and reads `docs/DESIGN.md`, `docs/demo.md` and the drill graphic. In `hero.svg` the box of the training dataset no longer overlaps the `missing` status.
 - The spec validator rejects a `freshness_slo` that is not greater than `lateness.watermark_delay + window.slide`. A window is emitted after the watermark passes its end, so with a SLO of 5 minutes and a watermark delay of 10 minutes the service could never return `ok` for a streaming feature. A 25-minute run of the whole stack returned 269 `ok` and 44,270 `stale` answers. The three shipped specs use 15 minutes now.
