@@ -19,6 +19,7 @@ from featureforge.streaming.contracts.user_skip_rate import (
     UpdateDecision,
     UserSkipRateFeatureV1,
 )
+from featureforge.streaming.spec_location import resolve_spec_path
 from featureforge.streaming.spec_store import RedisSpecStore
 
 SPEC_PATH = (
@@ -28,7 +29,7 @@ SPEC_PATH = (
 
 @cache
 def skip_rate_spec() -> FeatureSpec:
-    return load_spec(SPEC_PATH)
+    return load_spec(resolve_spec_path(SPEC_PATH))
 
 
 class RedisUserSkipRateStore:

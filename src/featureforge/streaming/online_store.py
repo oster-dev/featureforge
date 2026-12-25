@@ -24,6 +24,7 @@ from featureforge.spec.loader import load_spec
 from featureforge.spec.model import FeatureSpec
 from featureforge.streaming.contracts.count_vector import WriteOutcome
 from featureforge.streaming.contracts.feature_record import FeatureRecord, record_fields
+from featureforge.streaming.spec_location import resolve_spec_path
 from featureforge.streaming.spec_store import RedisSpecStore
 
 WriteResult = WriteOutcome
@@ -35,7 +36,7 @@ SPEC_PATH = (
 
 @cache
 def play_count_spec() -> FeatureSpec:
-    return load_spec(SPEC_PATH)
+    return load_spec(resolve_spec_path(SPEC_PATH))
 
 
 class UserPlayCountFeatureV1(BaseModel):
