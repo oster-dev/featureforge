@@ -5,6 +5,11 @@ All notable changes, by topic. The delivery status and every known limit are in
 
 ## Unreleased
 
+- The Spark history join (`published_as_of_frame`) sorts the versions and the observations
+  of one entity together and takes the last version before each observation, instead of
+  pairing every observation with every earlier version. The result equals the earlier one.
+  At 50 million versions it takes 9.6 s with 1000 versions per entity instead of 36.5 s,
+  and 11.9 s instead of about 8 s with 20 ([benchmarks](docs/benchmarks-history-join.md)).
 - The history join benchmark has its query plan read and its numbers measured again.
   `scripts/benchmark_history_join.py` spreads the observation times over the whole span (they
   covered 29 of 168 hours at 1,000,000 observations) and has `--explain` and `--conf`. At 50
