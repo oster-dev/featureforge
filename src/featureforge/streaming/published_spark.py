@@ -68,36 +68,63 @@ def published_as_of_frame(
     values = [*counters, *derived]
 
     asked = observations.select(F.col(entity_key), F.col("observation_time").alias("_t")).distinct()
+    carried = [
+        "_window",
+        "update_id",
+        "published_at",
+        *([EVENTS_SEEN] if tracks_seen else []),
+        *values,
+    ]
     versions = history_frame.select(
-        F.col(entity_key).alias("_h_entity"),
+        F.col(entity_key),
+        F.col("published_at").alias("_time"),
+        F.lit(0).alias("_kind"),
         F.col("observation_time").alias("_window"),
         "update_id",
         "published_at",
         *([EVENTS_SEEN] if tracks_seen else []),
         *values,
     )
-    joined = asked.join(
-        versions,
-        (F.col(entity_key) == F.col("_h_entity")) & (F.col("published_at") <= F.col("_t")),
-        "left",
+    types = {field.name: field.dataType for field in versions.schema.fields}
+    asks = asked.select(
+        F.col(entity_key),
+        F.col("_t").alias("_time"),
+        F.lit(1).alias("_kind"),
+        *(F.lit(None).cast(types[name]).alias(name) for name in carried),
     )
     directions = component_directions(spec)
+    # One sort per entity instead of every pair of an observation and an earlier version. The
+    # order is the rank of published_as_of reversed: the best version comes last, so the last
+    # version before an observation is the one serving held. A version at the observation time
+    # sorts before it.
     order = [
-        F.col("published_at").desc(),
-        F.col("_window").desc(),
-        *([F.col(EVENTS_SEEN).desc()] if tracks_seen else []),
+        F.col("_time").asc(),
+        F.col("_kind").asc(),
+        F.col("_window").asc(),
+        *([F.col(EVENTS_SEEN).asc()] if tracks_seen else []),
         *(
-            F.col(name).desc_nulls_last()
+            F.col(name).asc_nulls_first()
             if directions[name] == "up"
-            else F.col(name).asc_nulls_last()
+            else F.col(name).desc_nulls_first()
             for name in counters
             if name not in sequences
         ),
-        F.col("update_id").desc(),
+        F.col("update_id").asc(),
     ]
-    latest = joined.withColumn(
-        "_rank", F.row_number().over(Window.partitionBy(entity_key, "_t").orderBy(*order))
-    ).where(F.col("_rank") == 1)
+    running = (
+        Window.partitionBy(entity_key)
+        .orderBy(*order)
+        .rowsBetween(Window.unboundedPreceding, Window.currentRow)
+    )
+    packed = F.when(F.col("_kind") == 0, F.struct(*(F.col(name) for name in carried)))
+    ranked = versions.unionByName(asks).withColumn(
+        "_latest", F.last(packed, ignorenulls=True).over(running)
+    )
+    latest = ranked.where(F.col("_kind") == 1).select(
+        F.col(entity_key),
+        F.col("_time").alias("_t"),
+        *(F.col("_latest")[name].alias(name) for name in carried),
+    )
 
     expired = F.unix_micros("_t") >= F.unix_micros("published_at") + F.lit(ttl_us)
     status = (

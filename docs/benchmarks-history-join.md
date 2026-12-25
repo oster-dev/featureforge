@@ -38,20 +38,21 @@ Scaling of the input, 1,000,000 observations in every run:
 
 | Scenario | 1M | 5M | 10M | 50M |
 |---|---:|---:|---:|---:|
-| join, seconds | 3.5 | 3.5 | 3.9 | 10.1 |
-| join, peak GB | 4.5 | 5.6 | 7.0 | 6.2 |
+| join, seconds | 3.0 | 3.5 | 4.0 | 11.9 |
+| join, peak GB | 3.8 | 4.4 | 6.1 | 7.4 |
 | backfill, seconds | 4.3 | 5.6 | 5.8 | 21.8 |
 | backfill, peak GB | 4.7 | 6.0 | 7.3 | 8.6 |
 
 Versions per entity of the history join, 50,000,000 versions and 1,000,000 observations. The
-join pairs an observation with every earlier version of its entity, about 10, 100 and 500
-on average here:
+join sorts the versions and the observations of one entity together. The 20-version row
+is the median of three runs (9.3, 11.9 and 13.5 s), the 11.9 s run is shown:
 
 | Versions per entity | Entities | Seconds | Peak GB |
 |---:|---:|---:|---:|
-| 20 | 2,500,000 | 10.1 | 6.2 |
-| 200 | 250,000 | 12.6 | 8.8 |
-| 1000 | 50,000 | 36.5 | 9.2 |
+| 20 | 2,500,000 | 11.9 | 7.4 |
+| 200 | 250,000 | 9.8 | 7.5 |
+| 1000 | 50,000 | 9.6 | 7.6 |
+| 5000 | 10,000 | 14.0 | 8.0 |
 
 Up to 10M rows the time is dominated by the 1,000,000 observations, so differences of a few
 seconds are not meaningful. Do not read a throughput per input row from the small sizes.
@@ -59,34 +60,42 @@ seconds are not meaningful. Do not read a throughput per input row from the smal
 ## Query plan of the join
 
 `--explain` prints the physical plan of the run and exits. `--conf KEY=VALUE` sets a Spark SQL
-setting before the run. The plan is the initial plan of Spark 3.5.9 with adaptive execution. It
-is the same at 20 and at 1,000 versions per entity.
+setting before the run. The plan is the initial plan of Spark 3.5.9 with adaptive execution.
 
-- The join is a `SortMergeJoin LeftOuter` on the entity key. The condition
-  `published_at <= _t` is checked on the versions of one key, so the join output holds every
-  earlier version of each observation. With 2,000,000 versions and 100,000 observations that is
-  1.05 million join rows at 20 versions per entity and 49.97 million at 1,000.
-- The window over (entity, observation time) needs no second shuffle, because the join output
-  is already distributed by entity. A `Sort` on the full ranking order sits between the two.
-- Spark 3.5 derives a `WindowGroupLimit` from `row_number() = 1`. It runs after the join and
-  the sort, so it saves work in the window only. The join output and the sort still see every
-  pair.
-- The time grows with the versions per entity because the join output grows. At 50,000,000
-  versions, 1,000 instead of 20 versions per entity means 50 times the join rows and 3.6 times
-  the time.
+The join sorts the versions and the observations of one entity together and takes, for each
+observation, the last version before it:
 
-Switching the rule `InferWindowGroupLimit` off (`--conf
+- A `Union` of the versions and the distinct observations, one `Exchange` by the entity key, a
+  `Sort` on the reversed ranking order of `published_as_of` and a running `Window` with
+  `last(..., ignorenulls)`. There is no join and no pairing of an observation with its earlier
+  versions.
+- A version at the observation time sorts before the observation, so `published_at <= t` holds.
+- On the benchmark data the result equals the earlier formulation: no row is in only one of
+  the two results, for 50,000 observations at 20, 200 and 1,000 versions per entity. The tests
+  of `published_as_of_frame` pass.
+
+The earlier formulation (commit `294f6fe`) was a `SortMergeJoin LeftOuter` that built every pair
+of an observation and an earlier version, about 10, 100 and 500 rows per observation at 20, 200
+and 1,000 versions per entity. A `Sort`, a `WindowGroupLimit` and a `Window` followed. Spark 3.5
+derives the `WindowGroupLimit` from `row_number() = 1`. It runs after the join and the sort, so
+it saved work in the window only. Without it (`--conf
 spark.sql.optimizer.excludedRules=org.apache.spark.sql.catalyst.optimizer.InferWindowGroupLimit`)
-makes the 50,000,000-version runs slower:
+that formulation took 14.2 s and 51.2 s at 200 and 1,000 versions instead of 12.6 s and 36.5 s.
 
-| Versions per entity | With the rule (s) | Without the rule (s) | Peak GB without |
-|---:|---:|---:|---:|
-| 200 | 12.6 | 14.2 | 8.9 |
-| 1000 | 36.5 | 51.2 | 9.3 |
+At 50,000,000 versions and 1,000,000 observations, seconds:
 
-A run with 2,000,000 versions and 100,000 observations, repeated twice, points the same way at
-1,000 versions: 4.8 and 4.9 s with the rule, 5.8 and 5.95 s without. At 20 versions there is no
-difference.
+| Versions per entity | Earlier formulation | Current formulation |
+|---:|---|---|
+| 20 | 10.1, 7.9, 7.3 | 13.5, 11.9, 9.3 |
+| 200 | 12.6 | 9.8 |
+| 1000 | 36.5 | 9.6 |
+| 5000 | not measured | 14.0 |
+
+The time of the earlier formulation grows with the versions per entity, because the join output
+grows (50 times the rows from 20 to 1,000 versions, 3.6 times the time). The time of the current
+formulation does not. At 20 versions it is slower: 11.9 s against 7.9 s and 9.3 s against 7.3 s
+in two runs taken one after the other. It sorts every version by the whole ranking order, the
+earlier one only by the entity. This cost was not isolated.
 
 ## Limits
 
@@ -101,8 +110,9 @@ difference.
 - The script does not check the values. It checks that every observation gets one row.
   The values are covered by the tests of the oracle `published_as_of`.
 - The plan comes from `--explain`, which shows the initial plan. Adaptive execution may change
-  it at run time. The comparison without `WindowGroupLimit` is one run per configuration at
-  50,000,000 versions.
+  it at run time. The two formulations are compared with one run per configuration, except
+  at 20 versions per entity (three runs each, two of them paired). Skewed keys are not
+  measured: all rows of one entity go through one partition of the sort.
 
 ## Reproduce
 
@@ -111,6 +121,4 @@ difference.
     python scripts/benchmark_history_join.py --scenario join --rows 50000000 --per-entity 200
     python scripts/benchmark_history_join.py --scenario join --rows 50000000 --per-entity 1000
     python scripts/benchmark_history_join.py --scenario join --explain
-    python scripts/benchmark_history_join.py --scenario join --rows 50000000 \
-      --per-entity 1000 --conf spark.sql.optimizer.excludedRules=org.apache.spark.sql.catalyst.optimizer.InferWindowGroupLimit
     python scripts/benchmark_history_join.py --table r.jsonl
