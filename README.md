@@ -602,9 +602,9 @@ container, alert rules with runbooks and ten recovery drills for both paths, an 
 training dataset to a registered model on a local staging stack, and a Spark history join and
 backfill measured up to 50 million rows.
 
-On `main` since 1.0.0: embeddings from the spec to the endpoint, a 48 h soak of the whole stack and an
-optional Slack channel for the alerts. The changes are under Unreleased in
-[CHANGELOG.md](CHANGELOG.md).
+On `main` since 1.0.0: embeddings from the spec to the endpoint, a 48 h soak of the whole stack, an
+optional Slack channel for the alerts, and the query plan of the history join with corrected
+numbers of its benchmark. The changes are under Unreleased in [CHANGELOG.md](CHANGELOG.md).
 
 Known limits at 1.0.0: the scaling of the CLI backfill (`backfill-spec`) is not measured, Cassandra
 and `published_as_of` support one entity key, and the query plan of the history join was not
