@@ -133,9 +133,9 @@ def write_observations(
 ) -> None:
     spark.range(count).select(
         F.expr(f"format_string('{USER}', (id * 7919) % {entities})").alias(key),
-        F.expr(f"timestamp_micros({start_us} + (id * 104729) % {span_us})").alias(
-            "observation_time"
-        ),
+        F.expr(
+            f"timestamp_micros({start_us} + (id * 104729) % 1000003 * {span_us} div 1000003)"
+        ).alias("observation_time"),
     ).write.mode("overwrite").parquet(str(path))
 
 
@@ -235,6 +235,16 @@ def main() -> None:
     parser.add_argument("--keep", action="store_true")
     parser.add_argument("--output", default=None)
     parser.add_argument("--table", default=None)
+    parser.add_argument(
+        "--explain", action="store_true", help="print the physical plan of the run and exit"
+    )
+    parser.add_argument(
+        "--conf",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="set a Spark SQL setting before the run, repeatable",
+    )
     args = parser.parse_args()
     if args.table:
         print_table(args.table)
@@ -253,10 +263,16 @@ def main() -> None:
     work = Path(tempfile.mkdtemp(prefix="ff-bench-", dir=args.workdir))
     spark = create_session(args.driver_memory, args.shuffle_partitions, work)
     try:
+        for item in args.conf:
+            conf_key, _, conf_value = item.partition("=")
+            spark.conf.set(conf_key, conf_value)
         build = build_join if args.scenario == "join" else build_backfill
         started = time.perf_counter()
         result, extra = build(spark, spec, work, args)
         generation = time.perf_counter() - started
+        if args.explain:
+            result.explain(mode="formatted")
+            return
         spark.range(1).count()
         output = work / "result"
         with PeakMemory() as memory:
@@ -275,6 +291,7 @@ def main() -> None:
             "peak_gb": round(memory.peak_gb, 2),
             "driver_memory": args.driver_memory,
             "shuffle_partitions": args.shuffle_partitions,
+            "conf": args.conf,
             "spark": spark.version,
             "cpus": os.cpu_count(),
             "ram_gb": round(psutil.virtual_memory().total / 1024**3),
