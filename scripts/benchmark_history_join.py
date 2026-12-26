@@ -179,6 +179,14 @@ def to_event_frame(spark: SparkSession, raw: DataFrame) -> DataFrame:
     return frame.select(*target.names)
 
 
+def make_hot(
+    frame: DataFrame, key: str, share: int, hot_key: str, hash_columns: list[str]
+) -> DataFrame:
+    """Move `share` percent of the rows, picked by a hash, to the entity `hot_key`."""
+    bucket = F.abs(F.hash(*(F.col(name) for name in hash_columns))) % 100
+    return frame.withColumn(key, F.when(bucket < share, F.lit(hot_key)).otherwise(F.col(key)))
+
+
 def build_join(spark: SparkSession, spec: FeatureSpec, work: Path, args) -> tuple[DataFrame, dict]:
     key = record_fields(spec)[0]
     entities = write_history(spark, work / "history", spec, args.rows, args.per_entity, args.days)
@@ -186,12 +194,16 @@ def build_join(spark: SparkSession, spec: FeatureSpec, work: Path, args) -> tupl
     write_observations(
         spark, work / "observations", key, args.observations, entities, BASE_US, span
     )
-    result = published_as_of_frame(
-        spec,
-        spark.read.parquet(str(work / "history")),
-        spark.read.parquet(str(work / "observations")),
-    )
-    return result, {"entities": entities}
+    history = spark.read.parquet(str(work / "history"))
+    observations = spark.read.parquet(str(work / "observations"))
+    if args.hot_share:
+        hot_key = history.select(key).first()[0]
+        history = make_hot(history, key, args.hot_share, hot_key, ["update_id"])
+        observations = make_hot(
+            observations, key, args.hot_share, hot_key, [key, "observation_time"]
+        )
+    result = published_as_of_frame(spec, history, observations)
+    return result, {"entities": entities, "hot_share": args.hot_share}
 
 
 def build_backfill(
@@ -227,6 +239,13 @@ def main() -> None:
     parser.add_argument("--rows", type=int, default=1_000_000)
     parser.add_argument("--observations", type=int, default=1_000_000)
     parser.add_argument("--per-entity", type=int, default=None)
+    parser.add_argument(
+        "--hot-share",
+        type=int,
+        default=0,
+        metavar="PERCENT",
+        help="join only: move this percent of the versions and of the observations to one entity",
+    )
     parser.add_argument("--days", type=int, default=7)
     parser.add_argument("--spec", default=DEFAULT_SPEC)
     parser.add_argument("--driver-memory", default="12g")
@@ -253,6 +272,10 @@ def main() -> None:
         parser.error("--scenario or --table is required")
     if args.per_entity is None:
         args.per_entity = 20 if args.scenario == "join" else 140
+    if not 0 <= args.hot_share <= 100:
+        parser.error("--hot-share must be between 0 and 100")
+    if args.hot_share and args.scenario != "join":
+        parser.error("--hot-share applies to the join scenario only")
 
     spec = load_spec(args.spec)
     if len(spec.keys) != 1 or sequence_names(spec):

@@ -97,22 +97,82 @@ formulation does not. At 20 versions it is slower: 11.9 s against 7.9 s and 9.3 
 in two runs taken one after the other. It sorts every version by the whole ranking order, the
 earlier one only by the entity. This cost was not isolated.
 
+## Observations, skew and a prefilter
+
+The same code varied by up to 40 percent between sessions (the sorted join at 5,000,000
+observations took 6.2 to 6.5 s in one session and 8.4 to 9.2 s in the next). Only numbers
+from one run are compared below. The first run of a session includes the start of Spark.
+
+**Observations.** 20,000,000 versions, 20 per entity (1,000,000 entities). The two formulations
+ran alternately on the same data, seconds. The earlier formulation is the one before #322
+(commit `294f6fe`). To reproduce, run the sweep over `--observations` at that commit and at `main`.
+
+| Observations | Sorted join | Earlier join |
+|---:|---|---|
+| 100,000 | 5.59, 5.86 | 3.44, 3.70 |
+| 1,000,000 | 6.93, 5.55, 4.78, 4.31 | 4.67, 4.34, 3.45, 3.75 |
+| 5,000,000 | 6.19, 6.53 | 9.40, 7.65 |
+
+The earlier join builds about 10.5 rows per observation at 20 versions per entity, so its time
+grows with the observations. The sorted join sorts every version once, so its time stays about
+the same, with an extra cost of about 2 s at 20,000,000 versions that does not depend on the
+observations. At 100,000 observations it is 58 to 62 percent slower, at 5,000,000 it is 15 to
+34 percent faster. At 1,000,000 the difference is within the spread. The two meet between
+1,000,000 and 5,000,000 observations. An interpolation gives 2,000,000 to 3,000,000, which was
+not measured.
+
+**Skewed keys.** `--hot-share P` moves P percent of the versions and P percent of the
+observations to one entity. 20,000,000 versions, 1,000,000 observations, 20 versions per entity
+otherwise. Seconds, one run each (0 percent has two runs, the first with the start of Spark):
+
+| Share of the hot entity | Versions of it | Observations of it | Sorted join | Earlier join |
+|---:|---:|---:|---|---|
+| 0 | - | - | 5.93, 6.72 | 3.80, 3.95 |
+| 1 | 200,000 | 10,000 | 7.56 | not run |
+| 10 | 2,000,000 | 100,000 | 7.23 | not run |
+| 50 | 10,000,000 | 500,000 | 11.35 | not run |
+
+The earlier join was not run with a hot entity at this size. It would build about 1 billion,
+100 billion and 2.5 trillion pairs for that entity. In a smaller run (2,000,000 versions,
+100,000 observations) with the same method it took 1.79 s without a hot entity, 4.25 s at
+1 percent and 45.68 s at 3 percent, while the sorted join took 1.54 s and 1.45 s. Both
+formulations gave the same rows in these runs and at 0 percent with 20,000,000 versions
+(`exceptAll` in both directions, zero rows). The memory of the partition of the hot entity was
+not measured.
+
+**A prefilter, tested and not adopted.** A left semi join of the versions with the distinct
+entity keys of the observations before the union drops the versions of entities without an
+observation: `history_frame.join(asked.select(entity_key).distinct(), entity_key, "left_semi")`.
+20,000,000 versions with 1,000,000 entities, two runs each in one session, seconds:
+
+| Observations | Sorted join | With the prefilter |
+|---:|---|---|
+| 100,000 (10 percent of the entities) | 6.27, 3.98 | 2.86, 2.58 |
+| 1,000,000 | 5.50, 7.22 | 6.98, 7.23 |
+| 5,000,000 | 9.17, 8.42 | 11.30, 9.59 |
+
+It helps when the observations cover few entities and costs up to 23 percent when they cover
+most of them. Which case is common is not known, so the formulation stays as it is.
+
 ## Limits
 
-- One run per configuration, no repeats, warm file cache. There is no measure of variance.
+- Most cells are one run, with a warm file cache. The same code varied by up to 40 percent
+  between sessions, so compare only numbers from one run.
 - The history is a Parquet frame. The Iceberg scan, the catalog and the snapshot pin are not
   measured.
 - The backfill reads events as a Spark frame. The CLI `backfill-spec` builds one Python object
   per event from JSONL (`events_to_frame`); that path is not measured here.
-- Uniform keys and times. Hot users or bursts would change the shuffle.
+- Uniform keys and times, except in the skew runs with one hot entity. Bursts are not
+  measured.
 - One entity key, no sequence aggregation, update policy `componentwise_monotonic`.
 - One machine. Nothing here says how the join behaves on a cluster.
 - The script does not check the values. It checks that every observation gets one row.
   The values are covered by the tests of the oracle `published_as_of`.
 - The plan comes from `--explain`, which shows the initial plan. Adaptive execution may change
   it at run time. The two formulations are compared with one run per configuration, except
-  at 20 versions per entity (three runs each, two of them paired). Skewed keys are not
-  measured: all rows of one entity go through one partition of the sort.
+  at 20 versions per entity (three runs each, two of them paired). The skew runs move up
+  to 50 percent of the rows to one entity. The memory of that partition was not measured,
+  and on a cluster it has to fit one executor or spill.
 
 ## Reproduce
 
@@ -121,4 +181,6 @@ earlier one only by the entity. This cost was not isolated.
     python scripts/benchmark_history_join.py --scenario join --rows 50000000 --per-entity 200
     python scripts/benchmark_history_join.py --scenario join --rows 50000000 --per-entity 1000
     python scripts/benchmark_history_join.py --scenario join --explain
+    python scripts/benchmark_history_join.py --scenario join --rows 20000000 --observations 100000
+    python scripts/benchmark_history_join.py --scenario join --rows 20000000 --hot-share 10
     python scripts/benchmark_history_join.py --table r.jsonl
