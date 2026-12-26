@@ -5,6 +5,12 @@ All notable changes, by topic. The delivery status and every known limit are in
 
 ## Unreleased
 
+- The history join benchmark has `--hot-share PERCENT`, which moves a share of the versions and
+  of the observations to one entity. With one entity holding 50 percent of 20 million versions
+  the sorted join takes 11.35 s, against about 6.7 s without it. With 20 million versions and
+  20 per entity it is 58 to 62 percent slower than the earlier formulation at 100,000
+  observations and 15 to 34 percent faster at 5,000,000. A prefilter of the versions was
+  tested and not adopted ([benchmarks](docs/benchmarks-history-join.md)).
 - The Spark history join (`published_as_of_frame`) sorts the versions and the observations
   of one entity together and takes the last version before each observation, instead of
   pairing every observation with every earlier version. The result equals the earlier one.
