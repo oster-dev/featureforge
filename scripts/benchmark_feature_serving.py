@@ -658,6 +658,7 @@ def start_server(
     budget_ms: float,
     extra_arguments: list[str] | None = None,
     launcher: list[str] | None = None,
+    ready_timeout: float = 30.0,
 ) -> subprocess.Popen[bytes]:
     command = [
         *(launcher or [sys.executable, "-m", "featureforge.service_api"]),
@@ -671,7 +672,7 @@ def start_server(
         *(extra_arguments or []),
     ]
     process = subprocess.Popen(command, stdout=subprocess.DEVNULL)
-    for _ in range(60):
+    for _ in range(max(1, int(ready_timeout / 0.5))):
         if process.poll() is not None:
             raise RuntimeError("the service exited before it was ready")
         try:
