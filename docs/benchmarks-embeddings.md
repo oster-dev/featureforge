@@ -125,37 +125,74 @@ The exact search of [ADR-032](adr/ADR-032-embedding-similarity-search.md) over t
 embedding version, measured in the process without the service around it.
 `scripts/benchmark_embedding_search.py` runs one size per process, so that the peak memory belongs
 to that size. Cosine, k = 10, random vectors of unit length, 200 queries one after the other after
-20 for warm-up, from a clean tree, one laptop (a MacBook Pro with an Apple M4 Pro, 14 CPUs, macOS 26.6.2), NumPy 2.5.3.
-Milliseconds per query:
+20 for warm-up, from a clean tree, one laptop (a MacBook Pro with an Apple M4 Pro, 14 CPUs,
+macOS 26.6.2), NumPy 2.5.3. Milliseconds per query:
 
 | Numbers per vector | Vectors | p50 | p99 | Maximum | Index (MB) | Peak memory (MB) |
 |---:|---:|---:|---:|---:|---:|---:|
-| 8 | 10,000 | 0.100 | 0.132 | 0.134 | 0.34 | 38 |
-| 8 | 100,000 | 0.818 | 1.838 | 2.804 | 3.4 | 62 |
-| 8 | 1,000,000 | 6.722 | 8.883 | 9.072 | 34 | 276 |
-| 8 | 4,000,000 | 27.019 | 36.644 | 38.128 | 137 | 992 |
-| 8 | 8,000,000 | 53.664 | 69.632 | 70.749 | 275 | 1,949 |
-| 128 | 10,000 | 0.099 | 0.124 | 0.127 | 4.9 | 53 |
-| 128 | 100,000 | 0.880 | 1.163 | 1.187 | 49 | 215 |
-| 128 | 1,000,000 | 8.359 | 10.719 | 11.485 | 492 | 1,803 |
-| 128 | 2,000,000 | 16.243 | 20.343 | 20.917 | 984 | 3,571 |
-| 128 | 4,000,000 | 33.498 | 44.741 | 79.615 | 1,968 | 6,619 |
-| 128 | 6,000,000 | 47.393 | 61.243 | 69.842 | 2,953 | 9,009 |
+| 8 | 10,000 | 0.101 | 0.126 | 0.126 | 0.38 | 38 |
+| 8 | 100,000 | 0.790 | 0.989 | 1.004 | 3.8 | 64 |
+| 8 | 1,000,000 | 6.735 | 9.135 | 9.799 | 38 | 309 |
+| 8 | 4,000,000 | 27.010 | 35.348 | 35.787 | 153 | 1,145 |
+| 8 | 8,000,000 | 53.636 | 70.479 | 74.889 | 305 | 2,255 |
+| 128 | 10,000 | 0.102 | 0.128 | 0.133 | 5.0 | 53 |
+| 128 | 100,000 | 0.891 | 1.141 | 1.162 | 49.6 | 217 |
+| 128 | 1,000,000 | 8.304 | 10.312 | 10.366 | 496 | 1,844 |
+| 128 | 2,000,000 | 16.227 | 21.436 | 22.510 | 992 | 3,660 |
+| 128 | 4,000,000 | 32.391 | 41.818 | 42.171 | 1,984 | 7,285 |
+| 128 | 6,000,000 | 48.259 | 62.129 | 62.227 | 2,975 | 8,365 |
 
 - The time grows linearly with the number of vectors: at p50 about 6.7 ms per million vectors with
-  8 numbers and about 8.2 ms with 128 numbers. Sixteen times more numbers per vector cost about
-  24 percent more time. The passes over the scores probably cost more than reading the matrix,
-  which these runs do not isolate.
-- Against the 50 ms of the lookup budget, the p99 stays under it up to 4,000,000 vectors and
-  exceeds it at 6,000,000 vectors with 128 numbers and at 8,000,000 with 8 numbers. The maximum of
-  79.6 ms at 4,000,000 vectors with 128 numbers is one query of 200.
-- From 1,000,000 vectors on, the peak memory is 3.0 to 3.7 times the index with 128 numbers: the generated matrix, a
-  temporary of the same size for the norms and the copy that the index holds. With 8 numbers the
-  entity values and their dictionary dominate: 1,949 MB at 8,000,000 vectors for an index of
-  275 MB.
+  8 numbers and about 8.1 ms with 128 numbers. Sixteen times more numbers per vector cost 20 to 23
+  percent more time. The passes over the scores probably cost more than reading the matrix, which
+  these runs do not isolate.
+- Against the 50 ms of the lookup budget, the p99 stays under it up to 4,000,000 vectors (35.3 ms
+  with 8 numbers, 41.8 ms with 128) and exceeds it at 6,000,000 vectors with 128 numbers (62.1 ms)
+  and at 8,000,000 with 8 numbers (70.5 ms).
+- The index holds `4 x numbers + 8` bytes per vector: the matrix, the norm and the rank of the
+  entity value.
+- From 1,000,000 vectors on, the peak memory is 2.8 to 3.7 times the index with 128 numbers: the
+  generated matrix, a temporary of the same size for the norms and the copy that the index holds.
+  With 8 numbers the entity values and their dictionary dominate: 2,255 MB at 8,000,000 vectors
+  for an index of 305 MB.
 
-The load of the index from Redis, run with `--redis-url` (Redis 7.4 in Docker, database 5, the
-vectors seeded as JSON, the keys removed afterwards):
+### Equal scores
+
+The first version of the search took every vector at the score of the k-th place into a Python list
+and sorted it. With identical vectors, so that all vectors tie for first place, one query took
+1.5 ms at 10,000 vectors, 14.9 ms at 100,000 and 134.7 ms at 1,000,000 (128 numbers, one query
+each, from a one-off script). That is about 16 times the time for random vectors, and the cost grew
+with the number of tied vectors, about 135 nanoseconds for each. A group of that size can occur when
+many entities share one default vector.
+
+The index now keeps the rank of each entity value. A search takes the vectors above the score of
+the k-th place, picks the missing ones among the vectors at that score by rank and sorts only k
+hits. The answer is the same as before, and a test compares it with a reference on many equal
+scores. With identical vectors and 128 numbers, 200 queries each:
+
+| Vectors | p50 (ms) | p99 (ms) | Maximum (ms) | Build (s) |
+|---:|---:|---:|---:|---:|
+| 10,000 | 0.088 | 0.102 | 0.120 | 0.00 |
+| 100,000 | 0.759 | 0.908 | 1.010 | 0.02 |
+| 1,000,000 | 6.617 | 7.040 | 7.321 | 0.27 |
+| 4,000,000 | 25.764 | 29.474 | 31.349 | 2.14 |
+
+The identical case is no slower than random vectors. The rank sort costs time when the index is
+built. With 8 numbers per vector and the sort included, the build takes:
+
+| Entity values | 1,000,000 vectors | 4,000,000 vectors |
+|---|---:|---:|
+| ascending | 0.19 s | 1.00 s |
+| shuffled | 0.64 s | 3.10 s |
+| random 32-character ids | 0.44 s | 2.32 s |
+
+The grid above builds with ascending values, the best case. `SCAN` returns the keys in no order.
+
+### Load from Redis
+
+The load of the index, run with `--redis-url` (Redis 7.4 in Docker, database 5, the vectors seeded
+as JSON, the keys removed afterwards). These runs predate the rank table, which adds the build
+times above to the load:
 
 | Numbers per vector | Vectors | Redis memory (MB) | Seed (s) | Load (s) | Per vector (microseconds) | Skipped | p50 (ms) |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -176,12 +213,14 @@ Limits of this section:
 - One run per size and 200 queries, so the p99 rests on the two slowest.
 - One query at a time. Concurrent searches, their effect on the lookup endpoint and on the event
   loop, and the service with the flag are not measured.
-- Cosine and k = 10 only. Random vectors do not change the cost of an exact search.
+- Cosine and k = 10 only. Random vectors do not change the cost of an exact search. Equal scores
+  are measured in the extreme case that every vector ties, not for groups of mixed size.
 - The load from Redis was run up to 1,000,000 vectors with 8 numbers and 100,000 with 128.
 
 Reproduce:
 
     python scripts/benchmark_embedding_search.py --dim 128 --vectors 1000000 --output r.jsonl
+    python scripts/benchmark_embedding_search.py --dim 128 --vectors 1000000 --identical
     python scripts/benchmark_embedding_search.py --dim 128 --vectors 100000 --redis-url redis://127.0.0.1:6379/5
 
 ## Limits

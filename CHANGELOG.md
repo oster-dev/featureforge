@@ -5,7 +5,7 @@ All notable changes, by topic. The delivery status and every known limit are in
 
 ## Unreleased
 
-- The exact similarity search is measured and recorded in ADR-032. `scripts/benchmark_embedding_search.py` runs one size per process and measures the latency, the size of the index and the peak memory, and with `--redis-url` the load of the index from Redis. At 128 numbers per vector the p99 stays under 50 ms up to 4,000,000 vectors and exceeds it at 6,000,000, and Redis memory and the start reach their limits earlier ([benchmarks](docs/benchmarks-embeddings.md#similarity-search)).
+- The exact similarity search is measured and recorded in ADR-032. `scripts/benchmark_embedding_search.py` runs one size per process and measures the latency, the size of the index and the peak memory, and with `--redis-url` the load of the index from Redis. At 128 numbers per vector the p99 stays under 50 ms up to 4,000,000 vectors and exceeds it at 6,000,000, and Redis memory and the start reach their limits earlier ([benchmarks](docs/benchmarks-embeddings.md#similarity-search)). A search over many equal scores no longer sorts them all: one query over 1,000,000 identical vectors took 134.7 ms before and takes 6.6 ms now.
 - The embedding endpoint can serve a similarity search. With `--embeddings-index` the service
   reads the vectors of every embedding spec from Redis at its start and answers
   `POST /v1/embeddings/search` with the top k by cosine or dot product, exactly and from
