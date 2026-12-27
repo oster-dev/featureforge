@@ -80,7 +80,7 @@ The serving service answers every entity and feature with `ok`, `missing`, `stal
 - **Flink job parallelism** with one watermark per Kafka partition, measured at 1.60 times the throughput at parallelism 2 and 2.56 times at parallelism 4 on one laptop ([ADR-019](docs/adr/ADR-019-per-partition-watermarks-and-source-parallelism.md), [benchmarks](docs/benchmarks-streaming.md)).
 - **Recovery drills** with a report each: a JobManager loss, a TaskManager loss under load, a Kafka broker outage, Redis and Cassandra stopped under load, a store stopped under the materializer, a spec upgrade, the embedding materializer in a restart loop, a refused record that is skipped, and the embedding endpoint with a stopped Redis and under overload. Seventeen alert rules have runbooks and `promtool` tests ([drills](docs/drills/README.md), [observability](docs/observability.md)).
 - **An ML workflow** from a training dataset to a registered model: a time split without a label leak, MLflow tracking with the lineage of the dataset, a gate before the registry and a staging stack ([ADR-018](docs/adr/ADR-018-ml-workflow.md)). Simulated events only.
-- **Embeddings** as their own spec kind: a materializer writes Redis and an Iceberg history, and an endpoint answers with the same four statuses ([ADR-024](docs/adr/ADR-024-embedding-specs.md) to [ADR-031](docs/adr/ADR-031-embedding-rejected-records.md), [benchmarks](docs/benchmarks-embeddings.md)). An exact similarity search over the vectors, served at `POST /v1/embeddings/search`, is built and not yet measured.
+- **Embeddings** as their own spec kind: a materializer writes Redis and an Iceberg history, and an endpoint answers with the same four statuses ([ADR-024](docs/adr/ADR-024-embedding-specs.md) to [ADR-031](docs/adr/ADR-031-embedding-rejected-records.md), [benchmarks](docs/benchmarks-embeddings.md)). An exact similarity search over the vectors, served at `POST /v1/embeddings/search`, is built and measured up to 6,000,000 vectors with 128 numbers ([ADR-032](docs/adr/ADR-032-embedding-similarity-search.md), [benchmarks](docs/benchmarks-embeddings.md#similarity-search)).
 - **A 48 h soak** of the whole stack at 10 events per second on one laptop, without a restart ([report](docs/soak-full-stack.md)).
 
 The platform is the spec-driven path. The Feast-based batch path is batch path v1. It serves the
@@ -630,7 +630,7 @@ Pick a path by the time you have:
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Component design and data flow |
 | [docs/DESIGN.md](docs/DESIGN.md) | Design narrative: time model, store contract, serving, known limits, comparison with Feast and Chronon |
 | [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md) | Target platform design |
-| [docs/adr/](docs/adr/) | Architecture decision records (ADR-001 to ADR-031) |
+| [docs/adr/](docs/adr/) | Architecture decision records (ADR-001 to ADR-032) |
 | [SECURITY.md](SECURITY.md) | Scope and how to report a vulnerability |
 | [CHANGELOG.md](CHANGELOG.md) | Changes by release |
 | [docs/streaming-migration.md](docs/streaming-migration.md) | Streaming provenance and verification boundaries |
