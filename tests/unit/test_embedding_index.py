@@ -129,7 +129,7 @@ def test_the_index_does_not_change_when_its_source_does():
 def test_size_dimension_and_bytes():
     index = EmbeddingIndex(["a", "b"], [[1, 2, 3], [4, 5, 6]], dimension=3)
 
-    assert (len(index), index.dimension, index.nbytes) == (2, 3, 2 * 3 * 4 + 2 * 4)
+    assert (len(index), index.dimension, index.nbytes) == (2, 3, 2 * 3 * 4 + 2 * 4 + 2 * 4)
 
 
 @pytest.mark.parametrize(
@@ -161,3 +161,39 @@ def test_an_invalid_query_is_refused(query, k, metric, message):
 
     with pytest.raises(ValueError, match=message):
         index.search(query, k, metric=metric)
+
+
+@pytest.mark.parametrize("k", [1, 2, 7, 50, 199, 200, 400])
+def test_many_equal_scores_are_cut_by_entity_value_at_every_k(k):
+    rng = random.Random(k)
+    pool = [(1.0, 0.0), (0.0, 1.0), (1.0, 1.0), (2.0, 0.0)]
+    values = [f"e{position:04d}" for position in range(200)]
+    rng.shuffle(values)
+    vectors = [pool[rng.randrange(len(pool))] for _ in values]
+    query = (1.0, 0.0)
+    index = EmbeddingIndex(values, vectors, dimension=2)
+
+    scores = _oracle(values, vectors, query, "dot")
+    expected = sorted(scores.items(), key=lambda item: (-item[1], item[0]))[:k]
+    hits = index.search(query, k, metric="dot")
+
+    assert [(hit.entity_value, hit.score) for hit in hits] == expected
+
+
+def test_identical_vectors_are_ordered_by_entity_value_for_cosine():
+    values = [f"e{position:05d}" for position in range(1000)][::-1]
+    index = EmbeddingIndex(values, [(0.6, 0.8)] * 1000, dimension=2)
+
+    hits = index.search((0.6, 0.8), 10)
+
+    assert [hit.entity_value for hit in hits] == [f"e{position:05d}" for position in range(10)]
+    assert len({hit.score for hit in hits}) == 1
+
+
+def test_an_excluded_entity_leaves_its_place_to_the_next_of_equal_score():
+    values = [f"e{position}" for position in range(6)]
+    index = EmbeddingIndex(values, [(1.0, 0.0)] * 6, dimension=2)
+
+    hits = index.search((1.0, 0.0), 3, exclude="e1")
+
+    assert [hit.entity_value for hit in hits] == ["e0", "e2", "e3"]
