@@ -5,6 +5,14 @@ All notable changes, by topic. The delivery status and every known limit are in
 
 ## Unreleased
 
+- The embedding endpoint can serve a similarity search. With `--embeddings-index` the service
+  reads the vectors of every embedding spec from Redis at its start and answers
+  `POST /v1/embeddings/search` with the top k by cosine or dot product, exactly and from
+  memory, for a vector or for the vector of an entity. `--index-max-vectors` (default
+  1,000,000) stops the start instead of cutting the index. The answer states the size and
+  the age of the index, and the service exports the duration of a search and the size and
+  build time of each index. The index is not refreshed while the service runs, and its
+  latency and memory are not measured yet ([STATUS.md](STATUS.md)).
 - The history join benchmark has `--hot-share PERCENT`, which moves a share of the versions and
   of the observations to one entity. With one entity holding 50 percent of 20 million versions
   the sorted join takes 11.35 s, against about 6.7 s without it. With 20 million versions and

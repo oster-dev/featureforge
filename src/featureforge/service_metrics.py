@@ -8,9 +8,10 @@ import time
 from collections import Counter
 from collections.abc import Callable, Sequence
 
-from prometheus_client import CollectorRegistry, Histogram, generate_latest
+from prometheus_client import CollectorRegistry, Gauge, Histogram, generate_latest
 from prometheus_client import Counter as PrometheusCounter
 
+from featureforge.embedding_search import LoadedIndex
 from featureforge.embedding_serving import EmbeddingEntry
 from featureforge.feature_service import FeatureEntry
 
@@ -110,6 +111,33 @@ class ServiceMetrics:
         self._embedding_requests = {
             outcome: embedding_requests.labels(outcome) for outcome in OUTCOMES
         }
+        self._search_duration = Histogram(
+            "featureforge_embedding_search_duration_seconds",
+            "Time the service spent on one similarity search, measured inside the search.",
+            buckets=LAG_BUCKETS,
+            registry=self.registry,
+        )
+        search_requests = PrometheusCounter(
+            "featureforge_embedding_search_requests_total",
+            "Similarity search requests, by outcome.",
+            ["outcome"],
+            registry=self.registry,
+        )
+        self._search_requests = {
+            outcome: search_requests.labels(outcome) for outcome in ("ok", "request_error")
+        }
+        self._index_vectors = Gauge(
+            "featureforge_embedding_index_vectors",
+            "Vectors in the similarity index of an embedding version.",
+            ["embedding", "version"],
+            registry=self.registry,
+        )
+        self._index_built = Gauge(
+            "featureforge_embedding_index_built_timestamp_seconds",
+            "Unix time at which the similarity index of an embedding version was built.",
+            ["embedding", "version"],
+            registry=self.registry,
+        )
         self._loop_lag = Histogram(
             "featureforge_event_loop_lag_seconds",
             "How late the event loop woke a task that sleeps for a fixed interval.",
@@ -155,6 +183,18 @@ class ServiceMetrics:
 
     def record_embedding_rejected(self, outcome: str) -> None:
         self._embedding_requests[outcome].inc()
+
+    def record_embedding_search(self, elapsed_ms: float) -> None:
+        self._search_duration.observe(elapsed_ms / 1000)
+        self._search_requests["ok"].inc()
+
+    def record_embedding_search_rejected(self) -> None:
+        self._search_requests["request_error"].inc()
+
+    def set_embedding_index(self, loaded: LoadedIndex) -> None:
+        labels = (loaded.spec.name, str(loaded.spec.version))
+        self._index_vectors.labels(*labels).set(len(loaded.index))
+        self._index_built.labels(*labels).set(loaded.built_at.timestamp())
 
     def record_loop_lag(self, seconds: float) -> None:
         self._loop_lag.observe(seconds)

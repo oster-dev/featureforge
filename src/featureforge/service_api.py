@@ -16,6 +16,12 @@ from redis import Redis
 from redis.asyncio import Redis as AsyncRedis
 from starlette.concurrency import run_in_threadpool
 
+from featureforge.embedding_index import MAX_K
+from featureforge.embedding_search import (
+    DEFAULT_MAX_VECTORS,
+    EmbeddingSearch,
+    SearchRequestError,
+)
 from featureforge.embedding_serving import EmbeddingRef, EmbeddingServer
 from featureforge.feature_service import (
     FailPolicyError,
@@ -55,11 +61,25 @@ class EmbeddingLookupBody(_Body):
     reference_time: datetime | None = None
 
 
+class SearchQueryBody(_Body):
+    vector: list[float] | None = None
+    entity: dict[str, str] | None = None
+
+
+class EmbeddingSearchBody(_Body):
+    embedding: EmbeddingRefBody
+    query: SearchQueryBody
+    k: int = Field(default=10, ge=1, le=MAX_K)
+    metric: str = "cosine"
+    reference_time: datetime | None = None
+
+
 def create_app(
     server: FeatureServer,
     metrics: ServiceMetrics | None = None,
     *,
     embeddings: EmbeddingServer | None = None,
+    embedding_search: EmbeddingSearch | None = None,
 ) -> FastAPI:
     service_metrics = metrics if metrics is not None else ServiceMetrics()
 
@@ -142,6 +162,28 @@ def create_app(
             service_metrics.record_embedding_lookup(result.entries, result.elapsed_ms)
             return JSONResponse(result.to_dict())
 
+    if embedding_search is not None:
+        searcher = embedding_search
+
+        @app.post("/v1/embeddings/search")
+        async def embedding_search_endpoint(body: EmbeddingSearchBody) -> JSONResponse:
+            ref = EmbeddingRef(body.embedding.name, body.embedding.version)
+            try:
+                found = await run_in_threadpool(
+                    searcher.search,
+                    ref,
+                    vector=body.query.vector,
+                    entity=body.query.entity,
+                    k=body.k,
+                    metric=body.metric,
+                    reference_time=body.reference_time,
+                )
+            except SearchRequestError as error:
+                service_metrics.record_embedding_search_rejected()
+                return JSONResponse({"detail": str(error)}, status_code=422)
+            service_metrics.record_embedding_search(found.elapsed_ms)
+            return JSONResponse(found.to_dict())
+
     return app
 
 
@@ -212,6 +254,20 @@ def main(argv: Sequence[str] | None = None) -> None:
         default=None,
         help="Connections of the embedding endpoint to Redis (default 40).",
     )
+    parser.add_argument(
+        "--embeddings-index",
+        action="store_true",
+        help=(
+            "Load the vectors of the embedding specs into memory at the start and serve "
+            "/v1/embeddings/search (needs --embeddings-dir)."
+        ),
+    )
+    parser.add_argument(
+        "--index-max-vectors",
+        type=int,
+        default=DEFAULT_MAX_VECTORS,
+        help="Stop the start when an embedding holds more vectors in Redis (default 1,000,000).",
+    )
     parser.add_argument("--budget-ms", type=float, default=50.0)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8080)
@@ -219,6 +275,10 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(argv)
     if args.redis_pool_size is not None and args.redis_pool_size < 1:
         parser.error("--redis-pool-size must be at least 1")
+    if args.index_max_vectors < 1:
+        parser.error("--index-max-vectors must be at least 1")
+    if args.embeddings_index and args.embeddings_dir is None:
+        parser.error("--embeddings-index needs --embeddings-dir")
 
     import uvicorn
 
@@ -230,8 +290,12 @@ def main(argv: Sequence[str] | None = None) -> None:
     metrics = ServiceMetrics(backends[0])
     metrics.observe_gc()
 
-    def serve(server: FeatureServer, embeddings: EmbeddingServer | None = None) -> None:
-        app = create_app(server, metrics, embeddings=embeddings)
+    def serve(
+        server: FeatureServer,
+        embeddings: EmbeddingServer | None = None,
+        search: EmbeddingSearch | None = None,
+    ) -> None:
+        app = create_app(server, metrics, embeddings=embeddings, embedding_search=search)
         freeze_startup_heap()
         uvicorn.run(
             app,
@@ -278,7 +342,17 @@ def main(argv: Sequence[str] | None = None) -> None:
             args.budget_ms,
             observer=metrics.pool_observer("features"),
         )
-        serve(server, embeddings)
+        search = None
+        if args.embeddings_index:
+            from featureforge.embedding_search import build_embedding_search
+
+            search = build_embedding_search(
+                args.embeddings_dir,
+                args.redis_url,
+                max_vectors=args.index_max_vectors,
+                on_loaded=metrics.set_embedding_index,
+            )
+        serve(server, embeddings, search)
     else:
         parser.error(f"unsupported online store: {backends[0]}")
 
