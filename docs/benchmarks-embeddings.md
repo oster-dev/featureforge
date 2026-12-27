@@ -188,6 +188,62 @@ built. With 8 numbers per vector and the sort included, the build takes:
 
 The grid above builds with ascending values, the best case. `SCAN` returns the keys in no order.
 
+### Concurrent searches
+
+Does a running search slow the lookup? `scripts/benchmark_embedding_search_concurrency.py` starts
+the service with `--embeddings-index` over 1,000,000 users with different vectors of 8 numbers (one
+uvicorn process, Redis database 6; the service was ready after 10.1 s and held 399 MB), sends
+lookups of 5 users at a fixed rate with the load generator of the serving benchmark and runs a
+number of search clients at the same time. A search client sends its next search when the last one
+is answered (cosine, k = 10). Each scenario ran 3 times for 30 s, interleaved, after a warm-up of
+10 s, on the laptop of the tables above with the client and the service on the same machine. The
+tables show the median of the 3 runs.
+
+Lookups at 1,000 requests per second, latency from the due time of each request:
+
+| Search clients | Searches per second | Lookup p50 (ms) | Lookup p99 (ms, range) | p99.9 (ms) | Maximum (ms) | Event loop lag p99 (ms) | Cores of the service |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0 | - | 1.60 | 5.29 (4.78 to 6.14) | 14.65 | 19.95 | 1.09 | 0.45 |
+| 1 | 139 | 1.11 | 3.36 (3.35 to 6.76) | 12.10 | 16.15 | 0.50 | 1.29 |
+| 4 | 443 | 1.33 | 4.53 (4.17 to 6.60) | 12.17 | 16.51 | 0.50 | 4.46 |
+| 16 | 898 | 5.00 | 13.47 (12.59 to 14.12) | 20.73 | 33.38 | 4.39 | 10.44 |
+
+The searches in the same runs and with the lookups nearly idle (10 per second), milliseconds:
+
+| Search clients | Lookups per second | Searches per second | Search p50 | Search p99 | In the service p50 | In the service p99 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 10 | 140 | 7.34 | 9.97 | 7.04 | 9.68 |
+| 1 | 1,000 | 139 | 7.36 | 10.10 | 7.03 | 9.70 |
+| 4 | 1,000 | 443 | 9.08 | 13.54 | 8.67 | 13.01 |
+| 16 | 10 | 1,042 | 14.86 | 28.13 | 12.54 | 24.81 |
+| 16 | 1,000 | 898 | 17.52 | 28.71 | 13.56 | 23.63 |
+
+- Up to 4 searches at the same time do not change the p99 of the lookup measurably: its ranges
+  overlap with the run without searches. 16 searches use 10.4 of the 14 cores, and the lookup p50
+  rises from 1.60 to 5.00 ms and the p99 from 5.29 to 13.47 ms. That is under the 25 ms of the
+  serving target and the 50 ms budget. No request failed in any run.
+- The event loop does not block: its lag stays at 4.4 ms at p99 or less, and the share of lag over
+  50 ms is zero in all 18 runs. The search runs in the thread pool, and the lookup slows only when
+  the searches use most of the cores.
+- One search uses about one core and takes about 7 ms with 1,000,000 vectors of 8 numbers. Four
+  clients do 443 searches per second, and 16 clients 1,042 when the lookups are idle, the limit of
+  the cores. Under 16 clients a search takes 17.5 ms at p50 instead of 7.4 ms.
+- Lookups with one search client were faster at p50 than without (1.11 against 1.60 ms). The cause
+  was not examined, so differences of about 1 ms at p50 are not read.
+- In one run (1 search client, third run) 45 of 150,000 entries, from 9 requests, came back as
+  `backend_error` with `TimeoutError`, and the maximum was 52.2 ms against a budget of 50 ms. The
+  17 other runs, all six with 16 searches among them, had none. STATUS.md names rare timeout bursts
+  of the serving as an open cause. This run does not show whether the search had a part.
+
+Limits of the concurrent runs:
+
+- 1,000,000 vectors with 8 numbers and one service process. 128 numbers, a larger index and more
+  than one process are not measured, and the lookups return 8 numbers, which makes them cheaper
+  than with 128.
+- 3 runs per scenario. The window of the search figures is the last 30 s of each call and is
+  approximate. The search clients are threads of the benchmark process, whose CPU is not counted.
+- The service sets no limit on concurrent searches, and none was needed up to 16.
+
 ### Load from Redis
 
 The load of the index, run with `--redis-url` (Redis 7.4 in Docker, database 5, the vectors seeded
@@ -211,8 +267,8 @@ times above to the load:
 Limits of this section:
 
 - One run per size and 200 queries, so the p99 rests on the two slowest.
-- One query at a time. Concurrent searches, their effect on the lookup endpoint and on the event
-  loop, and the service with the flag are not measured.
+- The tables before "Concurrent searches" take one query at a time. The concurrent runs use
+  1,000,000 vectors with 8 numbers and one service process.
 - Cosine and k = 10 only. Random vectors do not change the cost of an exact search. Equal scores
   are measured in the extreme case that every vector ties, not for groups of mixed size.
 - The load from Redis was run up to 1,000,000 vectors with 8 numbers and 100,000 with 128.
@@ -222,6 +278,7 @@ Reproduce:
     python scripts/benchmark_embedding_search.py --dim 128 --vectors 1000000 --output r.jsonl
     python scripts/benchmark_embedding_search.py --dim 128 --vectors 1000000 --identical
     python scripts/benchmark_embedding_search.py --dim 128 --vectors 100000 --redis-url redis://127.0.0.1:6379/5
+    python scripts/benchmark_embedding_search_concurrency.py --output concurrency.json
 
 ## Limits
 

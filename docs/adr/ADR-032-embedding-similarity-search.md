@@ -61,6 +61,12 @@ JSON value per entity (ADR-025).
 - An approximate index becomes the next step when a version holds more than about 4,000,000
   vectors, which is the largest size with a p99 under 50 ms here, or when the start time or the
   memory of Redis stops first.
-- Not measured: concurrent searches, their effect on the lookup and on the event loop, and a start
-  of the service with the flag. The latency alert reads the lookup histogram only, so a slow
+- Concurrent searches were measured with 1,000,000 vectors of 8 numbers and lookups at 1,000
+  requests per second ([report](../benchmarks-embeddings.md#concurrent-searches)). Up to 4
+  searches at the same time did not change the p99 of the lookup measurably. 16 searches, which
+  used 10.4 of the 14 cores, raised it from 5.3 ms to 13.5 ms, still under 25 ms, and the event
+  loop never lagged over 50 ms. No limit on concurrent searches applied up to 16.
+- The service started with the flag after 10.1 s and held 399 MB for that index.
+- Not measured: concurrent searches with 128 numbers or with more than 1,000,000 vectors, and
+  more than one service process. The latency alert reads the lookup histogram only, so a slow
   search raises no alert.
