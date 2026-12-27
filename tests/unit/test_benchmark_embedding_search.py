@@ -66,3 +66,12 @@ def test_the_command_appends_one_json_line(tmp_path):
 def test_a_size_below_one_is_refused():
     with pytest.raises(SystemExit):
         bench.main(["--vectors", "0"])
+
+
+def test_identical_vectors_all_tie_for_first_place():
+    result = bench.measure_search(
+        vectors=300, dim=8, k=5, metric="cosine", queries=5, warmup=1, seed=1, identical=True
+    )
+
+    assert result["identical"] is True
+    assert result["hits"] == 5

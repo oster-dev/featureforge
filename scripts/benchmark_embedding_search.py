@@ -74,20 +74,32 @@ def time_queries(
 
 
 def measure_search(
-    vectors: int, dim: int, k: int, metric: str, queries: int, warmup: int, seed: int
+    vectors: int,
+    dim: int,
+    k: int,
+    metric: str,
+    queries: int,
+    warmup: int,
+    seed: int,
+    identical: bool = False,
 ) -> dict[str, Any]:
     rng = np.random.default_rng(seed)
     started = time.perf_counter()
     matrix = unit_vectors(rng, vectors, dim)
+    if identical:
+        matrix[:] = matrix[0]
     generation = time.perf_counter() - started
     values = [f"e{position:09d}" for position in range(vectors)]
     started = time.perf_counter()
     index = EmbeddingIndex(values, matrix, dimension=dim)
     build = time.perf_counter() - started
     probes = unit_vectors(rng, queries + warmup, dim)
+    if identical:
+        probes[:] = matrix[0]
     latencies, hits = time_queries(index, probes, k, metric, warmup)
     return {
         "mode": "memory",
+        "identical": identical,
         "vectors": vectors,
         "dim": dim,
         "k": k,
@@ -205,6 +217,11 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--queries", type=int, default=200)
     parser.add_argument("--warmup", type=int, default=20)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--identical",
+        action="store_true",
+        help="Give every vector and every query the same value, so that all vectors tie.",
+    )
     parser.add_argument("--redis-url", default=None, help="Measure the load from Redis too.")
     parser.add_argument("--output", default=None, help="Append the result as a JSON line.")
     args = parser.parse_args(argv)
@@ -227,7 +244,14 @@ def main(argv: list[str] | None = None) -> None:
         )
     else:
         result = measure_search(
-            args.vectors, args.dim, args.k, args.metric, args.queries, args.warmup, args.seed
+            args.vectors,
+            args.dim,
+            args.k,
+            args.metric,
+            args.queries,
+            args.warmup,
+            args.seed,
+            args.identical,
         )
     result |= {
         **git_state(),

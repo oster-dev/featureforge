@@ -58,6 +58,9 @@ class EmbeddingIndex:
         self._norms = np.linalg.norm(self._matrix, axis=1)
         self._has_direction = self._norms > 0
         self._position = {value: position for position, value in enumerate(self._values)}
+        order = sorted(range(len(self._values)), key=self._values.__getitem__)
+        self._ranks = np.empty(len(order), dtype=np.int32)
+        self._ranks[order] = np.arange(len(order), dtype=np.int32)
 
     def __len__(self) -> int:
         return len(self._values)
@@ -68,8 +71,8 @@ class EmbeddingIndex:
 
     @property
     def nbytes(self) -> int:
-        """Bytes of the matrix and of the norms."""
-        return int(self._matrix.nbytes + self._norms.nbytes)
+        """Bytes of the matrix, of the norms and of the ranks of the entity values."""
+        return int(self._matrix.nbytes + self._norms.nbytes + self._ranks.nbytes)
 
     def vector(self, entity_value: str) -> tuple[float, ...] | None:
         position = self._position.get(entity_value)
@@ -116,9 +119,16 @@ class EmbeddingIndex:
             return []
         kth = scores.size - take
         threshold = np.partition(scores, kth)[kth]
-        candidates = np.flatnonzero(scores >= threshold).tolist()
-        candidates.sort(key=lambda position: (-float(scores[position]), self._values[position]))
+        candidates = np.flatnonzero(scores >= threshold)
+        candidate_scores = scores[candidates]
+        above = candidates[candidate_scores > threshold]
+        tied = candidates[candidate_scores == threshold]
+        missing = take - above.size
+        if tied.size > missing:
+            tied = tied[np.argpartition(self._ranks[tied], missing - 1)[:missing]]
+        chosen = np.concatenate((above, tied))
+        order = np.lexsort((self._ranks[chosen], -scores[chosen]))
         return [
             SearchHit(self._values[position], float(scores[position]))
-            for position in candidates[:take]
+            for position in chosen[order].tolist()
         ]
