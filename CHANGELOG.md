@@ -5,6 +5,7 @@ All notable changes, by topic. The delivery status and every known limit are in
 
 ## Unreleased
 
+- The exact similarity search is measured and recorded in ADR-032. `scripts/benchmark_embedding_search.py` runs one size per process and measures the latency, the size of the index and the peak memory, and with `--redis-url` the load of the index from Redis. At 128 numbers per vector the p99 stays under 50 ms up to 4,000,000 vectors and exceeds it at 6,000,000, and Redis memory and the start reach their limits earlier ([benchmarks](docs/benchmarks-embeddings.md#similarity-search)).
 - The embedding endpoint can serve a similarity search. With `--embeddings-index` the service
   reads the vectors of every embedding spec from Redis at its start and answers
   `POST /v1/embeddings/search` with the top k by cosine or dot product, exactly and from
@@ -12,7 +13,7 @@ All notable changes, by topic. The delivery status and every known limit are in
   1,000,000) stops the start instead of cutting the index. The answer states the size and
   the age of the index, and the service exports the duration of a search and the size and
   build time of each index. The index is not refreshed while the service runs, and its
-  latency and memory are not measured yet ([STATUS.md](STATUS.md)).
+  latency and memory are measured ([benchmarks](docs/benchmarks-embeddings.md#similarity-search)).
 - The history join benchmark has `--hot-share PERCENT`, which moves a share of the versions and
   of the observations to one entity. With one entity holding 50 percent of 20 million versions
   the sorted join takes 11.35 s, against about 6.7 s without it. With 20 million versions and

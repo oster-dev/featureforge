@@ -709,11 +709,10 @@ flowchart LR
         B2[History and datasets<br/>Iceberg offline store]:::wip
         B3[Operations<br/>alerts, ten drills, 48 h soak<br/>open: maintenance under load,<br/>metrics of the stores]:::wip
         B4[ML workflow<br/>training, registry, staging stack<br/>simulated data]:::wip
-        B5[Embeddings<br/>Redis, history, endpoint<br/>open: Cassandra reader]:::wip
+        B5[Embeddings<br/>Redis, history, endpoint,<br/>exact similarity search<br/>open: Cassandra reader]:::wip
     end
     subgraph Plan["Planned"]
         direction TB
-        C2[Similarity search]:::plan
         C3[ML workflow<br/>promotion and rollback]:::plan
     end
     Done --> Wip --> Plan
@@ -723,7 +722,7 @@ flowchart LR
     classDef plan fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Planned and **not implemented**: a list default for the fallback, metrics of the stores, a similarity search over embeddings, and promotion and rollback for the ML workflow. Scope and order: [STATUS.md](STATUS.md) and
+Planned and **not implemented**: a list default for the fallback, metrics of the stores, and promotion and rollback for the ML workflow. Scope and order: [STATUS.md](STATUS.md) and
 [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md).
 
 ---
@@ -804,6 +803,7 @@ Planned and **not implemented**: a list default for the fallback, metrics of the
 | [029](docs/adr/ADR-029-embedding-history.md) | The embedding history table |
 | [030](docs/adr/ADR-030-embedding-materializer.md) | The embedding materializer |
 | [031](docs/adr/ADR-031-embedding-rejected-records.md) | Rejected records in the embedding materializer |
+| [032](docs/adr/ADR-032-embedding-similarity-search.md) | Similarity search over the vectors of an embedding |
 
 ## Principles
 

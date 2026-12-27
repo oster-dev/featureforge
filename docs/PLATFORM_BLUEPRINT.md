@@ -354,7 +354,7 @@ flowchart LR
 | Mixed-feature ML workflow | Label specs (ADR-012), training datasets in two modes (ADR-014), the `build-training-dataset` command, the dataset loader and the Arrow batch loader, a Metaflow flow with MLflow tracking and a registry gate on a staging stack (ADR-018) | Label audit of the source, batch-only against batch-plus-stream comparison, model-backed inference, promotion and rollback | In progress |
 | Operations and application release | Service and streaming metrics, dashboards, alert rules with runbooks, an optional Slack channel, ten recovery drills, a 48 h soak of the whole stack, release 1.0.0, benchmarks with a runner and a compare script, clean-clone quickstart, dev container, tour notebook | Table maintenance under load, metrics of the stores | In progress |
 
-Bounded later extensions: cloud staging deployment and similarity search over embeddings. Embedding lookup by entity is delivered (ADR-028). The Metaflow flow, MLflow tracking and the registry gate are delivered locally ([ADR-018](adr/ADR-018-ml-workflow.md)). Promotion and rollback are not.
+Bounded later extension: cloud staging deployment. Embedding lookup by entity is delivered (ADR-028), and so is an exact similarity search over a snapshot of the vectors in memory ([ADR-032](adr/ADR-032-embedding-similarity-search.md)). An approximate index is not planned for 1.1.0. The Metaflow flow, MLflow tracking and the registry gate are delivered locally ([ADR-018](adr/ADR-018-ml-workflow.md)). Promotion and rollback are not.
 
 ---
 
