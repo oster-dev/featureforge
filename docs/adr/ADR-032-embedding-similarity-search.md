@@ -70,7 +70,9 @@ JSON value per entity (ADR-025).
 - Not measured: concurrent searches with 128 numbers or with more than 1,000,000 vectors, and
   more than one service process.
 - `EmbeddingSearchLatencyHigh` reads the duration of the search (p99 above 50 ms for 5 minutes) and
-  has a runbook and a `promtool` test. The lookup alerts read only the lookup histogram.
+  has a runbook, a `promtool` test and a drill ([report](../drills/embedding-search-overload.md)): with
+  16 clients on 4,000,000 vectors the alert went pending after 30 s and firing after 330 s. The lookup
+  alerts read only the lookup histogram.
 - The index is a snapshot of the start of the service. A restart refreshes it, and the runbook
   names the age of the index and the 48 hours after which the lookup no longer has a vector that
   the index still returns. No alert reads the age, because every service that runs longer than a

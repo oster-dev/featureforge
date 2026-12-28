@@ -1,0 +1,39 @@
+4000000 vectors of 8 numbers, baseline 90 s with 1 client, load 720 s with 16 clients, recovery up to 600 s.
+Seeding 4000000 users in redis://127.0.0.1:6379/6 ...
+Seeded in 37 s.
+Service ready after 41.3 s, 1411.0 MB resident.
+Report: /Users/nicoostermann/projekte/Projekte/featureforge/output/drills/embedding-search-overload-4000k-dim8-16c-20261228T194053Z.json
+{"minute": 1, "phase": "baseline", "searches_per_s": 39.3, "client_p50_ms": 26.5, "client_p99_ms": 35.7, "p99_inside_ms": 49.5, "service_cores": 1.13, "alert": "inactive"}
+{"minute": 2, "phase": "mixed", "searches_per_s": 137.3, "client_p50_ms": 53.8, "client_p99_ms": 101.0, "p99_inside_ms": 99.2, "service_cores": 5.91, "alert": "inactive"}
+{"minute": 3, "phase": "load", "searches_per_s": 274.2, "client_p50_ms": 56.9, "client_p99_ms": 102.8, "p99_inside_ms": 99.4, "service_cores": 12.56, "alert": "pending"}
+{"minute": 4, "phase": "load", "searches_per_s": 274.8, "client_p50_ms": 56.7, "client_p99_ms": 102.4, "p99_inside_ms": 99.4, "service_cores": 12.58, "alert": "pending"}
+{"minute": 5, "phase": "load", "searches_per_s": 274.5, "client_p50_ms": 56.9, "client_p99_ms": 101.5, "p99_inside_ms": 99.3, "service_cores": 12.6, "alert": "pending"}
+{"minute": 6, "phase": "load", "searches_per_s": 275.3, "client_p50_ms": 56.7, "client_p99_ms": 100.7, "p99_inside_ms": 99.4, "service_cores": 12.63, "alert": "pending"}
+{"minute": 7, "phase": "load", "searches_per_s": 275.5, "client_p50_ms": 56.8, "client_p99_ms": 101.0, "p99_inside_ms": 99.3, "service_cores": 12.63, "alert": "pending"}
+{"minute": 8, "phase": "load", "searches_per_s": 274.6, "client_p50_ms": 56.8, "client_p99_ms": 102.4, "p99_inside_ms": 99.5, "service_cores": 12.6, "alert": "firing"}
+{"minute": 9, "phase": "load", "searches_per_s": 275.1, "client_p50_ms": 56.8, "client_p99_ms": 101.3, "p99_inside_ms": 99.4, "service_cores": 12.63, "alert": "firing"}
+{"minute": 10, "phase": "load", "searches_per_s": 274.9, "client_p50_ms": 56.8, "client_p99_ms": 101.3, "p99_inside_ms": 99.3, "service_cores": 12.61, "alert": "firing"}
+{"minute": 11, "phase": "load", "searches_per_s": 274.9, "client_p50_ms": 56.9, "client_p99_ms": 101.3, "p99_inside_ms": 99.4, "service_cores": 12.63, "alert": "firing"}
+{"minute": 12, "phase": "load", "searches_per_s": 274.9, "client_p50_ms": 56.7, "client_p99_ms": 102.6, "p99_inside_ms": 99.5, "service_cores": 12.61, "alert": "firing"}
+{"minute": 13, "phase": "load", "searches_per_s": 274.8, "client_p50_ms": 56.8, "client_p99_ms": 101.8, "p99_inside_ms": 99.4, "service_cores": 12.6, "alert": "firing"}
+{"minute": 14, "phase": "mixed", "searches_per_s": 175.4, "client_p50_ms": 54.6, "client_p99_ms": 103.1, "p99_inside_ms": 99.5, "service_cores": 7.83, "alert": "firing"}
+{"minute": 15, "phase": "recovery", "searches_per_s": 37.5, "client_p50_ms": 27.7, "client_p99_ms": 37.5, "p99_inside_ms": 49.6, "service_cores": 1.13, "alert": "firing"}
+{"minute": 16, "phase": "recovery", "searches_per_s": 38.2, "client_p50_ms": 27.1, "client_p99_ms": 36.8, "p99_inside_ms": 49.6, "service_cores": 1.13, "alert": "firing"}
+{"minute": 17, "phase": "recovery", "searches_per_s": 38.6, "client_p50_ms": 26.9, "client_p99_ms": 36.5, "p99_inside_ms": 49.6, "service_cores": 1.13, "alert": "firing"}
+{"minute": 18, "phase": "recovery", "searches_per_s": 38.9, "client_p50_ms": 26.7, "client_p99_ms": 36.1, "p99_inside_ms": 49.6, "service_cores": 1.13, "alert": "firing"}
+{"minute": 19, "phase": "recovery", "searches_per_s": 38.8, "client_p50_ms": 26.7, "client_p99_ms": 36.4, "p99_inside_ms": 49.6, "service_cores": 1.13, "alert": "inactive"}
+{
+  "alerts": {
+    "active_before_the_load": false,
+    "pending_after_load_start_s": 30.1,
+    "firing_after_load_start_s": 330.5,
+    "inactive_after_load_end_s": 316.6
+  },
+  "checks": {
+    "alert_inactive_before_the_load": true,
+    "p99_inside_above_50_ms_in_a_minute_of_the_load": true,
+    "alert_pending_during_the_load": true,
+    "alert_firing_during_the_load": true,
+    "alert_inactive_after_the_load": true
+  }
+}

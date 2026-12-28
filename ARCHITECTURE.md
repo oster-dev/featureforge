@@ -76,7 +76,7 @@ flowchart TB
 
     subgraph Ops["Operations"]
         direction LR
-        PROM[Prometheus and Grafana<br/>18 alert rules · runbooks] --- DRILL[Recovery drills<br/>10 reports]
+        PROM[Prometheus and Grafana<br/>18 alert rules · runbooks] --- DRILL[Recovery drills<br/>11 reports]
     end
 
     GEN --> PD
@@ -109,7 +109,7 @@ flowchart TB
 | Batch path v1: retrieval and materialization | Feast, point-in-time joins |
 | ML workflow | A Metaflow flow trains from a training dataset, MLflow tracks the run with the lineage of the dataset and registers a model behind a gate (ADR-018) |
 | Observability | Prometheus metrics of the service, the streaming commands, the embedding materializer and Flink, provisioned Grafana dashboards, eighteen alert rules with runbooks, an optional Slack channel, an open-load benchmark with a compare script |
-| Recovery | Ten recovery drills with a report each ([docs/drills/](docs/drills/README.md)) |
+| Recovery | Eleven recovery drills with a report each ([docs/drills/](docs/drills/README.md)) |
 | Quality | pytest, Ruff, mypy, nine CI jobs |
 
 ---
@@ -707,7 +707,7 @@ flowchart LR
         direction TB
         B1[Spec engine<br/>float components]:::wip
         B2[History and datasets<br/>Iceberg offline store]:::wip
-        B3[Operations<br/>alerts, ten drills, 48 h soak<br/>open: maintenance under load,<br/>metrics of the stores]:::wip
+        B3[Operations<br/>alerts, eleven drills, 48 h soak<br/>open: maintenance under load,<br/>metrics of the stores]:::wip
         B4[ML workflow<br/>training, registry, staging stack<br/>simulated data]:::wip
         B5[Embeddings<br/>Redis, history, endpoint,<br/>exact similarity search<br/>open: Cassandra reader]:::wip
     end
@@ -764,7 +764,7 @@ Planned and **not implemented**: a list default for the fallback, metrics of the
 - Serving is measured on one laptop with one service process. The budget is a socket timeout
   and not a deadline over the whole request. Rare bursts of `backend_error` from timeouts
   appeared with both backends, and the cause is open ([docs/benchmarks.md](docs/benchmarks.md)).
-- Alert rules reach an Alertmanager and a webhook sink. A Slack channel is an optional override. Ten recovery drills ran on one laptop with one
+- Alert rules reach an Alertmanager and a webhook sink. A Slack channel is an optional override. Eleven recovery drills ran on one laptop with one
   small setup each. A 30 h soak of the generic Flink job passed ([report](docs/benchmarks/soak-stream-job.md)). A 48 h soak of the whole stack passed at 10 events per second ([report](docs/soak-full-stack.md)). Table maintenance under load is not shown.
 - The TaskManager instability seen in CI is isolated, not explained.
 

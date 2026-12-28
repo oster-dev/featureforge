@@ -64,5 +64,7 @@ The alert is shown by the `promtool` unit tests in `docker/prometheus/alerts_tes
 when the p99 lies between 50 and 100 ms, stays silent when every search is under 25 ms and stays
 silent without any search. The limits behind it are measured in
 [benchmarks-embeddings.md](../benchmarks-embeddings.md#similarity-search) and
-[benchmarks-embeddings.md](../benchmarks-embeddings.md#concurrent-searches). No drill has overloaded
-the search.
+[benchmarks-embeddings.md](../benchmarks-embeddings.md#concurrent-searches). A drill overloaded
+the search with 16 clients on 4,000,000 vectors: the alert went pending after 30 s,
+firing after 330 s and inactive 317 s after the load ended
+([embedding-search-overload.md](../drills/embedding-search-overload.md)).
