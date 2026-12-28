@@ -58,6 +58,10 @@ and the Prometheus data source are provisioned from files in `docker/grafana`.
 | `featureforge_embedding_entries_total` | counter | `backend`, `status` | embedding entries returned, by `ok`, `missing`, `stale`, `backend_error` |
 | `featureforge_embedding_requests_total` | counter | `outcome` | embedding requests by `ok` and `request_error`. `fail_policy` exists as a label value and stays zero, because embeddings have no fail policy |
 | `featureforge_embedding_lookup_duration_seconds` | histogram | `backend` | time spent on one embedding lookup, measured inside the lookup |
+| `featureforge_embedding_search_duration_seconds` | histogram | - | time spent on one similarity search, measured inside the search |
+| `featureforge_embedding_search_requests_total` | counter | `outcome` | similarity search requests by `ok` and `request_error` |
+| `featureforge_embedding_index_vectors` | gauge | `embedding`, `version` | vectors in the similarity index |
+| `featureforge_embedding_index_built_timestamp_seconds` | gauge | `embedding`, `version` | Unix time at which the similarity index was built, at the start of the service |
 | `featureforge_event_loop_lag_seconds` | histogram | none | how late the event loop wakes a task that sleeps for 20 ms |
 | `featureforge_redis_pool_acquire_seconds` | histogram | `pool` | how long a request waited for a Redis connection, with the opening of one if the connection was not connected |
 | `featureforge_redis_pool_connect_seconds` | histogram | `pool`, `outcome` | how long it took to open a Redis connection, with `outcome` `ok` or `error` |
@@ -122,13 +126,14 @@ The event writer also stops when it finds an event with a known `event_id` and a
 
 ## Embedding alerts
 
-Three rules read the embedding metrics of the endpoint (`featureforge_embedding_entries_total` and `featureforge_embedding_lookup_duration_seconds`). The embedding materializer needs none of its own: its metrics carry `component="materializer"`, so the streaming alerts above cover it, and `StreamCommandStopped` names the job `embedding-materializer`. The threshold of the latency alert comes from the [measurement of the endpoint](benchmarks-embeddings.md#threshold-of-the-latency-alert).
+Four rules read the embedding metrics of the endpoint (`featureforge_embedding_entries_total`, `featureforge_embedding_lookup_duration_seconds` and `featureforge_embedding_search_duration_seconds`). The embedding materializer needs none of its own: its metrics carry `component="materializer"`, so the streaming alerts above cover it, and `StreamCommandStopped` names the job `embedding-materializer`. The threshold of the latency alert comes from the [measurement of the endpoint](benchmarks-embeddings.md#threshold-of-the-latency-alert).
 
 | Alert | Severity | Fires when | Runbook |
 |---|---|---|---|
 | `EmbeddingServiceBackendErrors` | critical | more than 1 percent of the embedding entries are `backend_error` for 2 minutes | [embedding service](runbooks/embedding-service.md) |
 | `EmbeddingServiceStaleEntries` | warning | more than 10 percent of the embedding entries are `stale` for 10 minutes | [embedding service](runbooks/embedding-service.md) |
 | `EmbeddingServiceLatencyHigh` | warning | p99 of the embedding lookup duration above 50 ms for 5 minutes | [embedding service](runbooks/embedding-service.md) |
+| `EmbeddingSearchLatencyHigh` | warning | p99 of the similarity search duration above 50 ms for 5 minutes | [embedding search](runbooks/embedding-search-slow.md) |
 
 ## Maintenance alerts
 
@@ -205,8 +210,8 @@ the limits are in [benchmarks.md](benchmarks.md), "Event loop lag by rate".
 
 ## Alert rules
 
-`docker/prometheus/alerts.yml` holds seventeen rules: the six for the serving path below, the six of
-[Streaming alerts](#streaming-alerts), the three of [Embedding alerts](#embedding-alerts) and the two of [Maintenance alerts](#maintenance-alerts). Prometheus loads them in the
+`docker/prometheus/alerts.yml` holds eighteen rules: the six for the serving path below, the six of
+[Streaming alerts](#streaming-alerts), the four of [Embedding alerts](#embedding-alerts) and the two of [Maintenance alerts](#maintenance-alerts). Prometheus loads them in the
 Compose stack and lists them at [http://127.0.0.1:9090/alerts](http://127.0.0.1:9090/alerts). There
 is an Alertmanager that routes each alert to a webhook sink, see [Notification](#notification). The thresholds are starting values, not SLOs.
 
