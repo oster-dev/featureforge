@@ -498,3 +498,63 @@ tests:
   - eval_time: 15m
     alertname: EmbeddingServiceLatencyHigh
     exp_alerts: []
+- interval: 15s
+  input_series:
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="0.005"}
+    values: 0+0x80
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="0.01"}
+    values: 0+0x80
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="0.025"}
+    values: 0+0x80
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="0.05"}
+    values: 0+0x80
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="0.1"}
+    values: 0+100x80
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="+Inf"}
+    values: 0+100x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: EmbeddingSearchLatencyHigh
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: The p99 of the similarity search duration is above 50 ms
+        description: The histogram measures the time inside one search, without HTTP handling and without the wait for a thread. The exact search was measured with a p99 under 50 ms up to 4,000,000 vectors, and one search uses about one core. The threshold is a starting value, not an SLO.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/embedding-search-slow.md
+- interval: 15s
+  input_series:
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="0.005"}
+    values: 0+0x80
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="0.01"}
+    values: 0+0x80
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="0.025"}
+    values: 0+100x80
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="0.05"}
+    values: 0+100x80
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="0.1"}
+    values: 0+100x80
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="+Inf"}
+    values: 0+100x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: EmbeddingSearchLatencyHigh
+    exp_alerts: []
+- interval: 15s
+  input_series:
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="0.005"}
+    values: 0+0x80
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="0.01"}
+    values: 0+0x80
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="0.025"}
+    values: 0+0x80
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="0.05"}
+    values: 0+0x80
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="0.1"}
+    values: 0+0x80
+  - series: featureforge_embedding_search_duration_seconds_bucket{le="+Inf"}
+    values: 0+0x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: EmbeddingSearchLatencyHigh
+    exp_alerts: []

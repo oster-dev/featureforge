@@ -59,3 +59,6 @@ The alerts are shown by the `promtool` unit tests in `docker/prometheus/alerts_t
 
 The limits behind `EmbeddingServiceLatencyHigh` are measured in
 [benchmarks-embeddings.md](../benchmarks-embeddings.md).
+
+The similarity search has its own alert and runbook:
+[embedding-search-slow.md](embedding-search-slow.md).

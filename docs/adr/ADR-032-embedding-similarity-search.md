@@ -36,7 +36,7 @@ JSON value per entity (ADR-025).
   `featureforge_embedding_index_vectors` and
   `featureforge_embedding_index_built_timestamp_seconds`.
 - **Not decided here.** A Cassandra reader for embeddings, an approximate index, filters, a search
-  at a past time and a refresh of the index. There is no alert and no runbook for the search.
+  at a past time and a refresh of the index.
 
 ## Consequences
 
@@ -68,5 +68,10 @@ JSON value per entity (ADR-025).
   loop never lagged over 50 ms. No limit on concurrent searches applied up to 16.
 - The service started with the flag after 10.1 s and held 399 MB for that index.
 - Not measured: concurrent searches with 128 numbers or with more than 1,000,000 vectors, and
-  more than one service process. The latency alert reads the lookup histogram only, so a slow
-  search raises no alert.
+  more than one service process.
+- `EmbeddingSearchLatencyHigh` reads the duration of the search (p99 above 50 ms for 5 minutes) and
+  has a runbook and a `promtool` test. The lookup alerts read only the lookup histogram.
+- The index is a snapshot of the start of the service. A restart refreshes it, and the runbook
+  names the age of the index and the 48 hours after which the lookup no longer has a vector that
+  the index still returns. No alert reads the age, because every service that runs longer than a
+  day would fire it.
