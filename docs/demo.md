@@ -790,6 +790,30 @@ COMPOSE_PROFILES=cassandra docker compose up -d --build
 pytest -v -m integration tests/integration/test_cassandra_end_to_end.py
 ```
 
+### 7. Read embeddings through the embedding service
+
+```bash
+make quickstart-embeddings
+```
+
+The command starts Redis, writes two demo vectors for `user_embedding` through the Redis store, starts a second `featureforge-serve` with `--embeddings-dir` on port 8081 and asks it about three users. The Compose service does not serve embeddings, so this service runs only for the length of the command. `dim` and `model` come from the stored vector, and `model` is its model version:
+
+```text
+wrote demo_user_fresh: written
+wrote demo_user_old: written
+
+entity               status      dim model        age_s  note
+demo_user_fresh      ok            8 2026-12         61  fresh
+demo_user_old        stale         8 2026-12      90001  stale
+demo_user_unknown    missing       - -                -  -
+```
+
+| User | Status | Why |
+|---|---|---|
+| `demo_user_fresh` | `ok` | The vector is younger than the freshness SLO of 24 hours |
+| `demo_user_old` | `stale` | The vector is 25 hours old. It is still returned, marked as stale |
+| `demo_user_unknown` | `missing` | Nothing was written. The entry has no vector |
+
 ### What this demo does not prove
 
 - The quickstart writes its values through the spec store directly. It does not run Kafka or
@@ -841,6 +865,7 @@ runs them with zero skips.
 | Symptom | Fix |
 |---|---|
 | `make quickstart` stops with `the service ... did not become ready` | `docker compose ps` and `docker compose logs feature-service --tail 50`. Port 8080 must be free |
+| `make quickstart-embeddings` stops before the table | Port 8081 must be free (`lsof -i :8081`) and Redis must be up (`docker compose ps`) |
 | Every entry is `backend_error` outside the failure demo | Redis is stopped: `docker compose start redis` |
 | Redis unavailable | `docker compose down && docker compose up -d`, then `docker compose exec -T redis redis-cli ping` |
 | Serving tests skipped | Redis reachable, `feast apply` run, canonical partitions present, features materialized (see below) |
