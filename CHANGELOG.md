@@ -5,6 +5,7 @@ All notable changes, by topic. The delivery status and every known limit are in
 
 ## Unreleased
 
+- `make quickstart-embeddings` starts Redis, writes two demo vectors for `user_embedding` through the Redis store, starts a second `featureforge-serve` with `--embeddings-dir` on port 8081 for the length of the run and asks it about three users: a fresh vector (`ok`), one older than the freshness SLO of 24 h (`stale`, the vector is still returned) and one that was never written (`missing`). The Compose service does not serve embeddings, and the Compose file stays as it is.
 - The documents agree with 1.1.0. The blueprint no longer calls the similarity search not built, STATUS counts eighteen alert rules everywhere and lists the limits of embeddings on Cassandra and of the similarity index, and the runbook of the embedding endpoint covers Cassandra.
 
 ## 1.1.0
