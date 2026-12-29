@@ -8,7 +8,7 @@
 
 <div align="center">
 
-**Last updated: 2026-12-24** &nbsp;·&nbsp; **Version 1.0.0** &nbsp;·&nbsp; [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
+**Last updated: 2026-12-29** &nbsp;·&nbsp; **Version 1.1.0** &nbsp;·&nbsp; [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
 
 [At a glance](#at-a-glance) · [Delivered](#delivered) · [In progress](#in-progress) · [Next](#next) · [Known gaps](#known-gaps) · [Out of scope](#deliberately-out-of-scope) · [Reading the evidence](#how-to-read-the-evidence)
 
