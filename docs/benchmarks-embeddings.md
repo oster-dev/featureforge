@@ -5,6 +5,8 @@ Measured on 2026-12-20. This report measures `POST /v1/embeddings/lookup`
 [`scripts/benchmark_embedding_serving.py`](../scripts/benchmark_embedding_serving.py). The load generator
 is the one of the [feature serving benchmark](benchmarks.md), so the method and the columns are the same.
 The numbers describe one laptop with one Redis container, not a network and not production.
+The section [Cassandra](#cassandra) repeats the measurement against the Cassandra reader of
+[ADR-033](adr/ADR-033-embedding-cassandra-reader.md).
 
 ## Setup
 
@@ -118,6 +120,114 @@ budget (`--budget-ms`), the socket timeout of the Redis read, and 0.05 is a buck
 
 The rule does not see a saturated process whose lookups still end within the budget. Dimension 8 at 6,000
 req/s has a histogram p99 of 48.1–48.2 ms and no failed entries. The [drill](drills/embedding-endpoint.md) measured it: `FeatureServiceEventLoopLate` did not become pending either. With up to 600 requests in flight the lookups took longer than the budget and `EmbeddingServiceLatencyHigh` fired.
+
+## Cassandra
+
+Measured on 2026-12-29 with commit `5aed42f` and `dirty: false`. The same script and the same load run
+against the Cassandra reader of [ADR-033](adr/ADR-033-embedding-cassandra-reader.md) with `--backend cassandra`.
+The Redis numbers above are from 2026-12-20 and from other commits, so the comparison is between two sessions
+on the same laptop and not within one session. Server CPU cores is the CPU of the service process, as above.
+The CPU of the Cassandra container is not part of it.
+
+| Item | Value |
+|---|---|
+| Cassandra | 5.0.9, one node in a container on the same machine, keyspace `ff_loadtest_embeddings`, the only container of the compose project that ran |
+| Data | 100,000 users as above, seeded before each dimension, then a flush and a wait until no compaction is pending |
+| Runs | dimension 8: two series of 3 runs (6 runs per rate, the second series a rerun on the same data); dimensions 128 and 768: one series of 3 runs |
+| Warning | Cassandra warns that `vm.max_map_count` is 262144 and below the recommended 1048575. It was not changed. |
+
+Each cell shows the range of all runs of the rate, including runs with failed entries.
+
+### Dimension 8 on Cassandra
+
+| Target req/s | Achieved req/s | Client p50 ms | Client p99 ms | Histogram p99 ms | Failed entries | Server CPU cores |
+|---|---|---|---|---|---|---|
+| 100 | 100 | 8.48–9.63 | 13.5–39.5 | 9.98–18.6 | 0–20 | 0.17–0.19 |
+| 250 | 250 | 6.45–8.63 | 11.9–53.0 | 9.87–18.9 | 0–155 | 0.34 |
+| 500 | 500 | 3.69–5.28 | 6.62–8.68 | 5.16–9.08 | 0 | 0.44–0.50 |
+| 1,000 | 1,000 | 2.44–2.95 | 6.39–10.1 | 4.96–7.27 | 0–155 | 0.61–0.64 |
+| 1,500 | 1,500 | 2.51–3.02 | 6.89–9.30 | 4.94–6.61 | 0 | 0.74–0.80 |
+| 2,000 | 1,999–2,000 | 5.31–6.88 | 21.2–37.1 | 17.8–22.3 | 0–110 | 0.99–1.03 |
+| 3,000 | 2,393–2,413 | 3,587–3,948 | 7,252–7,542 | 24.9–25.0 | 0 | 0.98–0.99 |
+
+### Dimension 128 on Cassandra
+
+| Target req/s | Achieved req/s | Client p50 ms | Client p99 ms | Histogram p99 ms | Failed entries | Server CPU cores |
+|---|---|---|---|---|---|---|
+| 100 | 100 | 11.0–13.0 | 16.6–18.4 | 20.3–23.5 | 0 | 0.25 |
+| 250 | 250 | 6.59–7.51 | 11.3–14.2 | 9.88–10.0 | 0 | 0.36–0.37 |
+| 500 | 500 | 4.92–5.34 | 13.1–13.6 | 9.60–9.93 | 0 | 0.52 |
+| 750 | 750 | 3.71–4.44 | 15.4–17.2 | 12.4–18.5 | 0–480 | 0.65–0.67 |
+| 1,000 | 1,000 | 4.43–5.80 | 17.8–21.9 | 14.6–19.9 | 0 | 0.80–0.83 |
+| 1,500 | 1,255–1,265 | 2,825–2,960 | 5,525–5,814 | 49.1 | 0 | 0.97 |
+
+### Dimension 768 on Cassandra
+
+| Target req/s | Achieved req/s | Client p50 ms | Client p99 ms | Histogram p99 ms | Failed entries | Server CPU cores |
+|---|---|---|---|---|---|---|
+| 50 | 50 | 21.4–22.4 | 32.9–34.4 | 25.0–26.6 | 0 | 0.25 |
+| 100 | 100 | 15.1–16.4 | 26.2–27.4 | 24.6–24.7 | 0 | 0.34 |
+| 150 | 150 | 14.0–14.9 | 25.4–26.4 | 24.3–24.4 | 0 | 0.44 |
+| 200 | 200 | 11.9–12.7 | 23.9 | 23.7–23.8 | 0 | 0.54 |
+| 300 | 300 | 10.9–11.4 | 22.6–31.8 | 22.5–23.7 | 0–40 | 0.73–0.74 |
+| 500 | 417–497 | 2,240–3,280 | 4,356–6,142 | 99.5–99.9 | 10,635–23,430 | 0.93–0.95 |
+
+### Limit of one process on Cassandra
+
+| Dimension | Response bytes | Highest rate with a p99 up to 25 ms | Redis | Saturation, achieved req/s | CPU per request ms | Redis |
+|---|---|---|---|---|---|---|
+| 8 | 2,009 | 1,500 req/s | 4,000 req/s | 2,393–2,413 | 0.49–0.53 | 0.19–0.20 |
+| 128 | 14,529 | 1,000 req/s | 1,000 req/s | 1,255–1,265 | 0.80–0.83 | 0.58–0.59 |
+| 768 | 82,219 | 200 req/s | 300 req/s | 417–497 | 2.70 | 2.08 |
+
+A rate counts only if the p99 of every run is up to 25 ms. Dimension 8 at 2,000 req/s has 21.2–37.1 ms and
+dimension 768 at 300 req/s has 22.6–31.8 ms. The saturation of dimension 768 is a range and not a limit, see
+below. Latency is higher at low rates than at medium rates, as on Redis: dimension 8 has a client p50 of
+8.48–9.63 ms at 100 req/s and 2.44–2.95 ms at 1,000 req/s.
+
+### Timeouts below saturation
+
+In 8 of 66 runs below saturation some entries failed, all with the error type `OperationTimedOut`, which is
+a query that did not end within the budget of 50 ms. These are 216 requests of about 1.27 million (0.017
+percent). A failed query fails all five entries of its request, so the failed entries are always a multiple of
+five. The worst run is dimension 128 at 750 req/s with 96 of 22,500 requests (0.43 percent).
+
+The failures do not cluster. They appear at 100, 250, 300, 750, 1,000 and 2,000 req/s, in the first series of
+dimension 8 and in the rerun on warm data (4 of 18 runs, then 2 of 18). The cause is open. The log of
+Cassandra has no GC message after the first series of dimension 8.
+
+### Overload on Cassandra
+
+- Dimension 8 at 3,000 req/s and dimension 128 at 1,500 req/s: no failed entries. The client p50 is 3,587–3,948 ms
+  and 2,825–2,960 ms, the service completes 2,393–2,413 and 1,255–1,265 req/s.
+- Dimension 768 at 500 req/s: 10,635–23,430 of 75,000 entries failed (14.2–31.2 percent), 0 HTTP errors. All
+  three runs have `OperationTimedOut`. In run 2, 13,795 of the 23,430 entries have `NoHostAvailable`. This run
+  has the highest achieved rate of the three (497 req/s), so failing requests are counted as completed.
+
+On Redis the same overload fails 3.7–6.0 percent of the entries (dimension 768 at 500 req/s).
+
+### Threshold of the latency alert on Cassandra
+
+| Case | Histogram p99 ms |
+|---|---|
+| Not saturated and all entries ok, every run of the three dimensions | at most 26.6 (dimension 768, 50 req/s) |
+| Not saturated with failed entries, the 8 runs of the timeouts above | 7.3–23.7 |
+| Saturated, no failed entries: dimension 8 at 3,000 req/s | 24.9–25.0 |
+| Saturated, no failed entries: dimension 128 at 1,500 req/s | 49.1 |
+| Failed entries: dimension 768 at 500 req/s | 99.5–99.9 |
+
+The rule compares the p99 with 0.05 s. It does not see the single timeouts, because a few requests do not move
+a p99. It does not see a saturated process of dimension 8 and sees one of dimension 128 only by 0.9 ms. It
+fires for dimension 768 at 500 req/s.
+
+### Reports
+
+| Report | Commit | Dirty |
+|---|---|---|
+| [`embedding-serving-cassandra-dim8-series1-5aed42f.json`](benchmarks/embedding-serving-cassandra-dim8-series1-5aed42f.json) | `5aed42f` | False |
+| [`embedding-serving-cassandra-dim8-series2-5aed42f.json`](benchmarks/embedding-serving-cassandra-dim8-series2-5aed42f.json) | `5aed42f` | False |
+| [`embedding-serving-cassandra-dim128-5aed42f.json`](benchmarks/embedding-serving-cassandra-dim128-5aed42f.json) | `5aed42f` | False |
+| [`embedding-serving-cassandra-dim768-5aed42f.json`](benchmarks/embedding-serving-cassandra-dim768-5aed42f.json) | `5aed42f` | False |
 
 ## Similarity search
 
@@ -304,7 +414,7 @@ Reproduce:
 | [`embedding-serving-dim128-bed59a5.json`](benchmarks/embedding-serving-dim128-bed59a5.json) | `bed59a5` | True |
 | [`embedding-serving-dim768-692b966.json`](benchmarks/embedding-serving-dim768-692b966.json) | `692b966` | True |
 
-- Not measured: the Cassandra reader of ADR-033 (built after these measurements), more than one process, a network between client and service,
+- Not measured: more than one process, a network between client and service,
   other numbers of entries per request, and clients that open more connections than the generator.
 
 ## Reproduce
@@ -313,4 +423,8 @@ Reproduce:
 caffeinate -dims python scripts/benchmark_embedding_serving.py --dim 128
 caffeinate -dims python scripts/benchmark_embedding_serving.py --dim 768 --rates 50,100,200,300,500,750,1000
 caffeinate -dims python scripts/benchmark_embedding_serving.py --dim 8 --rates 4000,6000
+docker compose --profile cassandra up -d --wait cassandra
+caffeinate -dims python scripts/benchmark_embedding_serving.py --backend cassandra --dim 8 --rates 100,250,500,1000,1500,2000,3000
+caffeinate -dims python scripts/benchmark_embedding_serving.py --backend cassandra --dim 128 --rates 100,250,500,750,1000,1500
+caffeinate -dims python scripts/benchmark_embedding_serving.py --backend cassandra --dim 768 --rates 50,100,150,200,300,500
 ```

@@ -37,8 +37,11 @@ is no longer refused for Cassandra.
 
 ## Consequences
 
-- The latency and the memory of the endpoint on Cassandra are not measured. The numbers of
-  ADR-016 describe the feature path, and a vector is a larger answer than a few counts.
+- The latency of the endpoint on Cassandra is measured in the
+  [Cassandra section of the benchmarks](../benchmarks-embeddings.md#cassandra). The highest rate with a
+  p99 up to 25 ms is 1,500 req/s with dimension 8 (Redis: 4,000), 1,000 req/s with dimension 128 (Redis:
+  1,000) and 200 req/s with dimension 768 (Redis: 300). Rarely a query exceeds the budget of 50 ms and
+  fails the five entries of its request with `backend_error`. The memory of the endpoint is not measured.
 - The materializer still writes Redis only (ADR-030). A vector reaches Cassandra through
   `CassandraEmbeddingStore`, not through the stream.
 - Not built: a Cassandra target of the materializer, similarity search on Cassandra and a drill

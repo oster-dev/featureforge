@@ -6,6 +6,10 @@ generator of benchmark_feature_serving.py. The load is open: a request is due at
 time and its latency counts from that due time.
 
     python scripts/benchmark_embedding_serving.py --dim 128 --rates 100,250,500,1000
+    python scripts/benchmark_embedding_serving.py --backend cassandra --dim 128 --rates 100,250,500
+
+With `--backend cassandra`, the vectors go to a keyspace of their own and the service
+reads them from Cassandra (ADR-033).
 
 Each request asks for the vector of five users. The users follow the same Zipf-like
 distribution as the feature benchmark. Every user holds the same unit vector, because the
@@ -18,6 +22,8 @@ before and after each run, which is the series that the alert rule reads.
 from __future__ import annotations
 
 import argparse
+import contextlib
+import importlib.metadata
 import json
 import math
 import os
@@ -26,6 +32,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -130,6 +137,116 @@ def seed(client: Any, facts: SpecFacts, dim: int, entities: int, batch: int = 20
         pipeline.execute()
     marker = json.dumps({"entities": entities, "dim": dim, "started": started})
     client.set(SEED_MARKER, marker, ex=facts.ttl_seconds - bench.SEED_RESERVE_SECONDS)
+
+
+def spec_with_store(text: str, store: str) -> str:
+    changed, count = re.subn(r"(\bonline: \{store: )\w+", rf"\g<1>{store}", text, count=1)
+    if count != 1:
+        raise ValueError("the embedding spec has no online store")
+    return changed
+
+
+def cassandra_rows(
+    facts: SpecFacts, dim: int, entities: int
+) -> Iterator[tuple[str, str, str, str, int]]:
+    """Yield (entity key, entity value, feature, payload, ttl) as CassandraEmbeddingStore writes."""
+    _, payload = record_template(facts, dim)
+    feature = f"v{facts.version}:{facts.name}"
+    for rank in range(1, entities + 1):
+        entity = f"u{rank}"
+        yield (
+            facts.entity_key,
+            entity,
+            feature,
+            payload.replace(bench.TOKEN, entity),
+            facts.ttl_seconds,
+        )
+
+
+def seed_cassandra(
+    session: Any,
+    keyspace: str,
+    facts: SpecFacts,
+    dim: int,
+    entities: int,
+    concurrency: int = 64,
+) -> None:
+    from cassandra.concurrent import execute_concurrent_with_args
+
+    from featureforge.streaming.cassandra_schema import TABLE
+
+    started = time.time()
+    statement = session.prepare(
+        f"INSERT INTO {keyspace}.{TABLE} (entity_key, entity_value, feature, payload) "
+        "VALUES (?, ?, ?, ?) USING TTL ?"
+    )
+    for success, result in execute_concurrent_with_args(
+        session,
+        statement,
+        cassandra_rows(facts, dim, entities),
+        concurrency=concurrency,
+        results_generator=True,
+    ):
+        if not success:
+            raise result
+    marker_ttl = facts.ttl_seconds - bench.SEED_RESERVE_SECONDS
+    marker = json.dumps({"entities": entities, "dim": dim, "started": started})
+    session.execute(
+        f"INSERT INTO {keyspace}.{TABLE} (entity_key, entity_value, feature, payload) "
+        f"VALUES (%s, %s, %s, %s) USING TTL {marker_ttl}",
+        ("loadtest", "seed", "marker", marker),
+    )
+
+
+def open_cassandra(args: argparse.Namespace, facts: SpecFacts, stack: contextlib.ExitStack) -> Any:
+    from run_serving_benchmark import settle_cassandra
+
+    from featureforge.streaming.cassandra_connection import open_session
+    from featureforge.streaming.cassandra_schema import TABLE, ensure_schema
+
+    session = stack.enter_context(open_session(args.cassandra_host))
+    keyspace = args.cassandra_keyspace
+    ensure_schema(session, keyspace)
+    marker = bench.cassandra_seed_marker(session, keyspace)
+    if args.reseed or not seed_is_current(marker, args.entities, args.dim):
+        print(
+            f"Seeding {args.entities} vectors of {args.dim} numbers in keyspace {keyspace} ...",
+            file=sys.stderr,
+        )
+        session.execute(f"TRUNCATE {keyspace}.{TABLE}", timeout=300)
+        started = time.time()
+        seed_cassandra(session, keyspace, facts, args.dim, args.entities)
+        print(f"Seeded in {time.time() - started:.0f} s.", file=sys.stderr)
+    settle_cassandra(keyspace)
+    return session
+
+
+def service_arguments(
+    args: argparse.Namespace, directory: str, stack: contextlib.ExitStack
+) -> list[str]:
+    if args.backend == "redis":
+        return ["--embeddings-dir", directory, *pool_arguments(args.redis_pool_size)]
+    specs = stack.enter_context(tempfile.TemporaryDirectory())
+    bench.write_cassandra_specs(Path(specs))
+    return [
+        "--specs-dir",
+        specs,
+        "--embeddings-dir",
+        directory,
+        "--cassandra-host",
+        args.cassandra_host,
+        "--cassandra-keyspace",
+        args.cassandra_keyspace,
+    ]
+
+
+def environment_details(client: Any, session: Any) -> dict[str, Any]:
+    details: dict[str, Any] = bench.environment(client)
+    if session is not None:
+        row = session.execute("SELECT release_version FROM system.local").one()
+        details["cassandra_server"] = row.release_version
+        details["packages"]["cassandra-driver"] = importlib.metadata.version("cassandra-driver")
+    return details
 
 
 def check_probe(reply: dict[str, Any], dim: int, expected: int) -> None:
@@ -240,6 +357,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="connections of the service to Redis (default of the service: 40)",
     )
     parser.add_argument("--redis-url", default="redis://127.0.0.1:6379/1")
+    parser.add_argument("--backend", choices=("redis", "cassandra"), default="redis")
+    parser.add_argument("--cassandra-host", default="127.0.0.1")
+    parser.add_argument("--cassandra-keyspace", default="ff_loadtest_embeddings")
     parser.add_argument("--port", type=int, default=18080)
     parser.add_argument("--budget-ms", type=float, default=50.0)
     parser.add_argument("--seed", type=int, default=7)
@@ -255,10 +375,15 @@ def pool_arguments(pool_size: int | None) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    with contextlib.ExitStack() as stack:
+        return run(args, stack)
+
+
+def run(args: argparse.Namespace, stack: contextlib.ExitStack) -> int:
     os.environ["FEATUREFORGE_BENCH_TARGET"] = "embeddings"
     from redis import Redis
 
-    if (urlparse(args.redis_url).path.strip("/") or "0") == "0":
+    if args.backend == "redis" and (urlparse(args.redis_url).path.strip("/") or "0") == "0":
         print("Use a dedicated Redis database such as redis://127.0.0.1:6379/1.", file=sys.stderr)
         return 2
     rates = [int(value) for value in args.rates.split(",")]
@@ -267,8 +392,11 @@ def main(argv: list[str] | None = None) -> int:
     if (facts.name, facts.version) != (bench.EMBEDDING_NAME, bench.EMBEDDING_VERSION):
         print("The load generator asks for another embedding than the spec.", file=sys.stderr)
         return 2
-    client = Redis.from_url(args.redis_url)
-    if args.reseed or not seed_is_current(client.get(SEED_MARKER), args.entities, args.dim):
+    client = Redis.from_url(args.redis_url) if args.backend == "redis" else None
+    session = open_cassandra(args, facts, stack) if client is None else None
+    if client is not None and (
+        args.reseed or not seed_is_current(client.get(SEED_MARKER), args.entities, args.dim)
+    ):
         print(
             f"Seeding {args.entities} vectors of {args.dim} numbers in {args.redis_url} ...",
             file=sys.stderr,
@@ -278,23 +406,35 @@ def main(argv: list[str] | None = None) -> int:
         seed(client, facts, args.dim, args.entities)
         print(f"Seeded in {time.time() - started:.0f} s.", file=sys.stderr)
     reference = (bench.OBSERVATION + timedelta(seconds=args.reference_offset_s)).isoformat()
-    keys = client.dbsize()
-    memory = client.info("memory")["used_memory"]
+    backend_setup: dict[str, Any]
+    if client is not None:
+        backend_setup = {
+            "redis_keys": client.dbsize(),
+            "redis_used_memory_bytes": client.info("memory")["used_memory"],
+        }
+    else:
+        backend_setup = {
+            "cassandra_keyspace": args.cassandra_keyspace,
+            "cassandra_rows_expected": args.entities,
+            "read_consistency": "LOCAL_QUORUM",
+        }
+    suffix = "-cassandra" if client is None else ""
     rows: list[dict[str, Any]] = []
     output = args.output or Path(
-        f"output/benchmarks/embedding-serving-dim{args.dim}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.json"
+        f"output/benchmarks/embedding-serving{suffix}-dim{args.dim}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}.json"
     )
     output.parent.mkdir(parents=True, exist_ok=True)
     partial = output.with_suffix(".partial.json")
     with tempfile.TemporaryDirectory() as directory:
-        (Path(directory) / SPEC_PATH.name).write_text(
-            spec_with_dim(spec_text, args.dim), encoding="utf-8"
-        )
+        embedded = spec_with_dim(spec_text, args.dim)
+        if client is None:
+            embedded = spec_with_store(embedded, "cassandra")
+        (Path(directory) / SPEC_PATH.name).write_text(embedded, encoding="utf-8")
         server = bench.start_server(
             args.redis_url,
             args.port,
             args.budget_ms,
-            ["--embeddings-dir", directory, *pool_arguments(args.redis_pool_size)],
+            service_arguments(args, directory, stack),
         )
         try:
             response_bytes = probe(args, reference)
@@ -321,9 +461,8 @@ def main(argv: list[str] | None = None) -> int:
         "generated_at": datetime.now(UTC).isoformat(),
         "setup": {
             "entities": args.entities,
-            "backend": "redis",
-            "redis_keys": keys,
-            "redis_used_memory_bytes": memory,
+            "backend": args.backend,
+            **backend_setup,
             "entities_per_request": args.entities_per_request,
             "embedding": facts.name,
             "dim": args.dim,
@@ -335,7 +474,7 @@ def main(argv: list[str] | None = None) -> int:
             "repeats": args.repeats,
             "service": "one uvicorn process, access log off",
         },
-        "environment": bench.environment(client),
+        "environment": environment_details(client, session),
         "results": rows,
     }
     output.write_text(json.dumps(report, indent=2))
