@@ -185,5 +185,5 @@ small vectors, and only when enough requests are in flight.
   `BusyLoadingError` for 11,530 and 390 entries). Both are open.
 - Delivery. The states come from the API of Prometheus. Alertmanager and a channel are not part of the drill.
 - A crashed Redis (`docker compose stop` is a clean shutdown), a slow Redis without a stop, Cassandra (the endpoint
-  serves Redis only), vectors with varied values and the Compose service under the same load.
+  served Redis only when the drill ran, ADR-033 added Cassandra later), vectors with varied values and the Compose service under the same load.
 - Numbers for a service level objective. These are runs on one laptop (Apple M4 Pro), one process and one Redis.

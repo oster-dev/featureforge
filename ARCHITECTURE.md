@@ -537,6 +537,8 @@ sequenceDiagram
 | Endpoint | Purpose |
 |---|---|
 | `POST /v1/features/lookup` | At most 100 entities and 50 features. One entry for every pair, never dropped |
+| `POST /v1/embeddings/lookup` | One vector with a status per entity and embedding. Only with `--embeddings-dir` (ADR-028, ADR-033) |
+| `POST /v1/embeddings/search` | Exact top k over a snapshot of the vectors in memory. Only with `--embeddings-index`, Redis only (ADR-032) |
 | `GET /healthz` | The process is alive |
 | `GET /readyz` | The specs are loaded and the store answers a ping |
 | `GET /metrics` | Prometheus metrics |
@@ -559,7 +561,7 @@ sequenceDiagram
 - **Readers.** The Redis reader makes one `MGET` over the keys of all pairs and reads on the
   event loop with `redis.asyncio`. The Cassandra reader makes one partition read per entity,
   runs them concurrently at `LOCAL_QUORUM` and runs in the thread pool. One process serves one
-  backend.
+  backend, and its embeddings come from the same backend as its features (ADR-033).
 - **Isolation.** A corrupt record is `backend_error` for its own entry. The other entries of the
   request stay valid.
 - **Versions.** Without a version in the request, the highest loaded version of a name is used and

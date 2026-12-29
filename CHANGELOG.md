@@ -5,6 +5,8 @@ All notable changes, by topic. The delivery status and every known limit are in
 
 ## Unreleased
 
+- The documents agree with 1.1.0. The blueprint no longer calls the similarity search not built, STATUS counts eighteen alert rules everywhere and lists the limits of embeddings on Cassandra and of the similarity index, and the runbook of the embedding endpoint covers Cassandra.
+
 ## 1.1.0
 
 - The embedding endpoint reads from Cassandra. When the feature specs name Cassandra, `--embeddings-dir` serves the embedding specs of the directory through the same session and keyspace, with one query per entity partition and a status per vector as for Redis. `--embeddings-index` is refused with Cassandra, because the index loads its vectors from Redis ([ADR-033](docs/adr/ADR-033-embedding-cassandra-reader.md)). Seven integration tests against Cassandra are part of the Cassandra CI job. The latency of this path is not measured, and the materializer still writes Redis only.

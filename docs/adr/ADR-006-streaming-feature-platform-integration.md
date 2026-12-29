@@ -245,4 +245,4 @@ streaming path works.
 - [ADR-003: Feature Freshness SLOs and Fail-Safe Serving](ADR-003-freshness-slos-and-fail-safe-serving.md)
 - [ADR-004: GitHub Actions CI for Reproducible Validation](ADR-004-github-actions-ci.md)
 - [ADR-005: AWS S3 Offline-Store Production Profile](ADR-005-aws-s3-offline-store-profile.md)
-- [Streaming Migration Provenance](../docs/streaming-migration.md)
+- [Streaming Migration Provenance](../streaming-migration.md)

@@ -80,7 +80,7 @@ The serving service answers every entity and feature with `ok`, `missing`, `stal
 - **Flink job parallelism** with one watermark per Kafka partition, measured at 1.60 times the throughput at parallelism 2 and 2.56 times at parallelism 4 on one laptop ([ADR-019](docs/adr/ADR-019-per-partition-watermarks-and-source-parallelism.md), [benchmarks](docs/benchmarks-streaming.md)).
 - **Recovery drills** with a report each: a JobManager loss, a TaskManager loss under load, a Kafka broker outage, Redis and Cassandra stopped under load, a store stopped under the materializer, a spec upgrade, the embedding materializer in a restart loop, a refused record that is skipped, and the embedding endpoint with a stopped Redis and under overload. Eighteen alert rules have runbooks and `promtool` tests ([drills](docs/drills/README.md), [observability](docs/observability.md)).
 - **An ML workflow** from a training dataset to a registered model: a time split without a label leak, MLflow tracking with the lineage of the dataset, a gate before the registry and a staging stack ([ADR-018](docs/adr/ADR-018-ml-workflow.md)). Simulated events only.
-- **Embeddings** as their own spec kind: a materializer writes Redis and an Iceberg history, and an endpoint answers with the same four statuses ([ADR-024](docs/adr/ADR-024-embedding-specs.md) to [ADR-031](docs/adr/ADR-031-embedding-rejected-records.md), [benchmarks](docs/benchmarks-embeddings.md)). An exact similarity search over the vectors, served at `POST /v1/embeddings/search`, is built, measured up to 6,000,000 vectors with 128 numbers and operational, with an alert, a runbook and an overload drill ([ADR-032](docs/adr/ADR-032-embedding-similarity-search.md), [benchmarks](docs/benchmarks-embeddings.md#similarity-search)).
+- **Embeddings** as their own spec kind: a materializer writes Redis and an Iceberg history, and an endpoint reads Redis or Cassandra and answers with the same four statuses ([ADR-024](docs/adr/ADR-024-embedding-specs.md) to [ADR-031](docs/adr/ADR-031-embedding-rejected-records.md), [ADR-033](docs/adr/ADR-033-embedding-cassandra-reader.md), [benchmarks](docs/benchmarks-embeddings.md)). An exact similarity search over the vectors, served at `POST /v1/embeddings/search`, is built, measured up to 6,000,000 vectors with 128 numbers and operational, with an alert, a runbook and an overload drill ([ADR-032](docs/adr/ADR-032-embedding-similarity-search.md), [benchmarks](docs/benchmarks-embeddings.md#similarity-search)).
 - **A 48 h soak** of the whole stack at 10 events per second on one laptop, without a restart ([report](docs/soak-full-stack.md)).
 
 The platform is the spec-driven path. The Feast-based batch path is batch path v1. It serves the
@@ -472,6 +472,7 @@ through a `ServingReader` ([ADR-016](docs/adr/ADR-016-feature-serving.md)).
 | The fallback policy is explicit: `omit` is the default, `default_value` fills values but keeps the status, and `fail` answers 503 with the feature name | [`test_feature_service.py`](tests/unit/test_feature_service.py) |
 | The read on the event loop returns the same entries as the read in a worker thread, also when the backend fails | [`test_async_serving.py`](tests/unit/test_async_serving.py) |
 | The service reads Cassandra through its own reader, and a spec runs from events to the service on Cassandra with only `online.store` changed | [`test_serving_reader_cassandra.py`](tests/integration/test_serving_reader_cassandra.py), [`test_cassandra_end_to_end.py`](tests/integration/test_cassandra_end_to_end.py) |
+| The embedding endpoint gives every vector a status from Redis and from Cassandra, and a corrupt payload fails only its own entry | [`test_embedding_serving_redis.py`](tests/integration/test_embedding_serving_redis.py), [`test_embedding_serving_cassandra.py`](tests/integration/test_embedding_serving_cassandra.py) |
 | The service counts entries by status and requests by outcome, and a blocked event loop shows up as lag | [`test_service_metrics.py`](tests/unit/test_service_metrics.py), [`test_event_loop_lag.py`](tests/unit/test_event_loop_lag.py) |
 
 </details>
@@ -594,8 +595,9 @@ All three use the spec-driven store and materializer. The first two keep their t
 ## Status
 
 FeatureForge 1.1.0 is a complete local reference implementation of the scope described above. It
-follows [v0.1.0](https://github.com/oster-dev/featureforge/releases/tag/v0.1.0), the feature store
-foundation. Delivered since then: spec-driven streaming features, label specs, training datasets in
+follows [v1.0.0](https://github.com/oster-dev/featureforge/releases/tag/v1.0.0). Delivered since
+[v0.1.0](https://github.com/oster-dev/featureforge/releases/tag/v0.1.0), the feature store
+foundation: spec-driven streaming features, label specs, training datasets in
 two modes (event time and published-as-of), an Iceberg event fact store, Redis and Cassandra behind
 one store contract, a feature serving service with measured latency, metrics, a quickstart and a dev
 container, alert rules with runbooks and eleven recovery drills for both paths, an ML workflow from a
