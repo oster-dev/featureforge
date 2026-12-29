@@ -6,7 +6,7 @@ from typing import Any, cast
 from redis import Redis
 from redis.asyncio import Redis as AsyncRedis
 
-from featureforge.embedding_serving import EmbeddingRead
+from featureforge.embedding_serving import EmbeddingRead, decode_embedding_read
 from featureforge.serving_reader import DEFAULT_NAMESPACE, ProtocolError
 from featureforge.spec.embedding_model import EmbeddingSpec
 from featureforge.streaming.contracts.embedding_record import EmbeddingDecoder
@@ -51,15 +51,7 @@ class RedisEmbeddingReader:
         return [self._key(spec, value) for spec, value in plan]
 
     def _decode(self, spec: EmbeddingSpec, value: str, payload: Any) -> EmbeddingRead:
-        if payload is None:
-            return EmbeddingRead()
-        try:
-            record = self._decoders[(spec.name, spec.version)].parse(payload)
-            if record.entity_value != value:
-                raise ValueError("stored embedding entity does not match requested entity")
-            return EmbeddingRead(record=record)
-        except (ValueError, TypeError) as error:
-            return EmbeddingRead(error_type=type(error).__name__)
+        return decode_embedding_read(self._decoders[(spec.name, spec.version)], payload, value)
 
     def _decode_all(
         self, payloads: list[Any], plan: Sequence[tuple[EmbeddingSpec, str]]

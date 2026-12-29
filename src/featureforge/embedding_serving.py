@@ -17,7 +17,7 @@ from featureforge.feature_service import (
 )
 from featureforge.serving_reader import DEFAULT_NAMESPACE
 from featureforge.spec.embedding_model import EmbeddingSpec
-from featureforge.streaming.contracts.embedding_record import EmbeddingRecord
+from featureforge.streaming.contracts.embedding_record import EmbeddingDecoder, EmbeddingRecord
 from featureforge.streaming.contracts.feature_record import ENTITY_VALUE
 
 if TYPE_CHECKING:
@@ -30,6 +30,21 @@ class EmbeddingRead:
 
     record: EmbeddingRecord | None = None
     error_type: str | None = None
+
+
+def decode_embedding_read(
+    decoder: EmbeddingDecoder, payload: Any, entity_value: str
+) -> EmbeddingRead:
+    """Decode the payload of one stored vector. A bad payload fails only its own read."""
+    if payload is None:
+        return EmbeddingRead()
+    try:
+        record = decoder.parse(payload)
+        if record.entity_value != entity_value:
+            raise ValueError("stored embedding entity does not match requested entity")
+        return EmbeddingRead(record=record)
+    except (ValueError, TypeError) as error:
+        return EmbeddingRead(error_type=type(error).__name__)
 
 
 class EmbeddingReader(Protocol):

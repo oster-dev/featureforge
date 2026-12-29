@@ -304,7 +304,7 @@ Reproduce:
 | [`embedding-serving-dim128-bed59a5.json`](benchmarks/embedding-serving-dim128-bed59a5.json) | `bed59a5` | True |
 | [`embedding-serving-dim768-692b966.json`](benchmarks/embedding-serving-dim768-692b966.json) | `692b966` | True |
 
-- Not measured: a Cassandra reader (not built), more than one process, a network between client and service,
+- Not measured: the Cassandra reader of ADR-033 (built after these measurements), more than one process, a network between client and service,
   other numbers of entries per request, and clients that open more connections than the generator.
 
 ## Reproduce

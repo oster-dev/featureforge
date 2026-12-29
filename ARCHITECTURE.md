@@ -709,7 +709,7 @@ flowchart LR
         B2[History and datasets<br/>Iceberg offline store]:::wip
         B3[Operations<br/>alerts, eleven drills, 48 h soak<br/>open: maintenance under load,<br/>metrics of the stores]:::wip
         B4[ML workflow<br/>training, registry, staging stack<br/>simulated data]:::wip
-        B5[Embeddings<br/>Redis, history, endpoint,<br/>exact similarity search<br/>open: Cassandra reader]:::wip
+        B5[Embeddings<br/>Redis, history, endpoint,<br/>exact similarity search,<br/>Cassandra reader<br/>open: Cassandra target of the stream]:::wip
     end
     subgraph Plan["Planned"]
         direction TB
@@ -804,6 +804,7 @@ Planned and **not implemented**: a list default for the fallback, metrics of the
 | [030](docs/adr/ADR-030-embedding-materializer.md) | The embedding materializer |
 | [031](docs/adr/ADR-031-embedding-rejected-records.md) | Rejected records in the embedding materializer |
 | [032](docs/adr/ADR-032-embedding-similarity-search.md) | Similarity search over the vectors of an embedding |
+| [033](docs/adr/ADR-033-embedding-cassandra-reader.md) | The Cassandra reader for embeddings |
 
 ## Principles
 

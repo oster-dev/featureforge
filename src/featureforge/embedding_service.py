@@ -1,6 +1,7 @@
 """Wiring of the embedding endpoint of the serving service (ADR-028)."""
 
 from pathlib import Path
+from typing import Any
 
 import yaml
 from redis import Redis
@@ -53,5 +54,30 @@ def build_embedding_server(
     pool.observer = observer
     reader = RedisEmbeddingReader(
         client, specs, namespace=namespace, async_client=AsyncRedis(connection_pool=pool)
+    )
+    return EmbeddingServer(reader, specs)
+
+
+def build_cassandra_embedding_server(
+    specs_dir: Path,
+    session: Any,
+    budget_ms: float,
+    *,
+    keyspace: str | None = None,
+) -> EmbeddingServer:
+    """Build a server that reads the embedding specs of a directory from Cassandra.
+
+    The caller owns the session, which must open with `tuple_factory`. The budget of a
+    lookup is the timeout of each query. A spec that names another store is refused.
+    """
+    from featureforge.cassandra_embedding_reader import CassandraEmbeddingReader
+    from featureforge.streaming.cassandra_schema import DEFAULT_KEYSPACE
+
+    specs = [load_embedding_spec(path) for path in sorted(specs_dir.glob("*.yaml"))]
+    reader = CassandraEmbeddingReader(
+        session,
+        specs,
+        keyspace=DEFAULT_KEYSPACE if keyspace is None else keyspace,
+        timeout=budget_ms / 1000,
     )
     return EmbeddingServer(reader, specs)
