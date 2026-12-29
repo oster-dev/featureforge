@@ -593,7 +593,7 @@ All three use the spec-driven store and materializer. The first two keep their t
 
 ## Status
 
-FeatureForge 1.0.0 is a complete local reference implementation of the scope described above. It
+FeatureForge 1.1.0 is a complete local reference implementation of the scope described above. It
 follows [v0.1.0](https://github.com/oster-dev/featureforge/releases/tag/v0.1.0), the feature store
 foundation. Delivered since then: spec-driven streaming features, label specs, training datasets in
 two modes (event time and published-as-of), an Iceberg event fact store, Redis and Cassandra behind
@@ -602,13 +602,14 @@ container, alert rules with runbooks and eleven recovery drills for both paths, 
 training dataset to a registered model on a local staging stack, and a Spark history join and
 backfill measured up to 50 million rows.
 
-On `main` since 1.0.0: embeddings from the spec to the endpoint, a 48 h soak of the whole stack, an
-optional Slack channel for the alerts, and the query plan of the history join with corrected
-numbers of its benchmark. The changes are under Unreleased in [CHANGELOG.md](CHANGELOG.md).
+Added in 1.1.0: embeddings from the spec to the endpoint (Redis and Cassandra stores, a serving
+endpoint, an exact similarity search, a history table and a materializer), a 48 h soak of the
+whole stack, an optional Slack channel for the alerts, and the query plan of the history join
+with corrected numbers of its benchmark. The changes are under 1.1.0 in [CHANGELOG.md](CHANGELOG.md).
 
-Known limits at 1.0.0: the scaling of the CLI backfill (`backfill-spec`) is not measured, Cassandra
-and `published_as_of` support one entity key, and the query plan of the history join was not
-examined. Work in progress, planned work and every known limit are in **[STATUS.md](STATUS.md)**,
+Known limits at 1.1.0: the scaling of the CLI backfill (`backfill-spec`) is not measured, Cassandra
+and `published_as_of` support one entity key, and the latency of the embedding endpoint on
+Cassandra is not measured. Work in progress, planned work and every known limit are in **[STATUS.md](STATUS.md)**,
 the single source for the current state.
 
 ---
