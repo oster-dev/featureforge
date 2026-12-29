@@ -25,7 +25,7 @@ BENCH_BACKEND ?= redis
         docker-config docker-up docker-down \
         check-freshness e2e e2e-no-skip e2e-clean e2e-clean-all \
         materialize-incremental demo bench-compare bench-smoke bench-record quickstart \
-        quickstart-failure
+        quickstart-failure quickstart-embeddings
 
 help:
 	@echo "FeatureForge development commands:"
@@ -62,6 +62,7 @@ help:
 	@echo "  make demo                     Run e2e, online lookup, and ranking demo"
 	@echo "  make quickstart               Start Redis and the feature service, write three demo values, read them"
 	@echo "  make quickstart-failure       Same, then stop Redis and read again (backend_error)"
+	@echo "  make quickstart-embeddings    Start Redis, write three demo vectors, read them through an embedding service"
 	@echo ""
 	@echo "Storage and freshness contract:"
 	@echo "  OUTPUT_DIR                    Run artifacts such as source data and manifests"
@@ -201,3 +202,7 @@ quickstart:
 quickstart-failure:
 	docker compose up -d --build --wait redis feature-service
 	$(PYTHON) scripts/quickstart.py --with-failure
+
+quickstart-embeddings:
+	docker compose up -d --wait redis
+	$(PYTHON) scripts/quickstart_embeddings.py

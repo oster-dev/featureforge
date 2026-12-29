@@ -169,6 +169,23 @@ Other endpoints: `GET /healthz`, `GET /readyz` and `GET /metrics`.
 
 </details>
 
+`make quickstart-embeddings` does the same for vectors. It starts Redis, writes two demo vectors for `user_embedding` through the Redis store, starts a second `featureforge-serve` with `--embeddings-dir` on port 8081 for the length of the run and asks it about three users: a fresh vector (`ok`), one older than the freshness SLO of 24 hours (`stale`, the vector is still returned) and one that was never written (`missing`). The Compose service does not serve embeddings, so the script starts the second service itself.
+
+<details>
+<summary><b>Expected output of the embedding quickstart</b></summary>
+
+```text
+wrote demo_user_fresh: written
+wrote demo_user_old: written
+
+entity               status      dim model        age_s  note
+demo_user_fresh      ok            8 2026-12         61  fresh
+demo_user_old        stale         8 2026-12      90001  stale
+demo_user_unknown    missing       - -                -  -
+```
+
+</details>
+
 **No local setup:**
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/oster-dev/featureforge)
 
