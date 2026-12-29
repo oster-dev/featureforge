@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -28,6 +29,8 @@ class EmbeddingIndex:
     score and, at equal scores, in ascending entity value, so the answer is deterministic
     also at the edge of k. A vector without direction (all zeros) has no cosine and is never
     a hit for that metric. The index copies its input and does not change afterwards.
+    The rows are kept in the ascending order of their entity values, so the position of a row
+    is its rank.
     """
 
     def __init__(
@@ -43,7 +46,7 @@ class EmbeddingIndex:
             raise ValueError("entity_values must be strings")
         if len(set(entity_values)) != len(entity_values):
             raise ValueError("entity_values must be unique")
-        matrix = np.array(vectors, dtype=np.float32)
+        matrix = np.asarray(vectors, dtype=np.float32)
         if matrix.ndim == 1 and matrix.size == 0:
             matrix = matrix.reshape(0, dimension)
         if matrix.ndim != 2 or matrix.shape[1] != dimension:
@@ -52,15 +55,12 @@ class EmbeddingIndex:
             raise ValueError("entity_values and vectors differ in length")
         if not np.isfinite(matrix).all():
             raise ValueError("vectors must hold finite numbers")
+        order = sorted(range(len(entity_values)), key=entity_values.__getitem__)
         self._dimension = dimension
-        self._values = tuple(entity_values)
-        self._matrix = np.ascontiguousarray(matrix)
+        self._values = tuple(map(entity_values.__getitem__, order))
+        self._matrix = matrix[np.array(order, dtype=np.intp)]
         self._norms = np.linalg.norm(self._matrix, axis=1)
         self._has_direction = self._norms > 0
-        self._position = {value: position for position, value in enumerate(self._values)}
-        order = sorted(range(len(self._values)), key=self._values.__getitem__)
-        self._ranks = np.empty(len(order), dtype=np.int32)
-        self._ranks[order] = np.arange(len(order), dtype=np.int32)
 
     def __len__(self) -> int:
         return len(self._values)
@@ -71,11 +71,17 @@ class EmbeddingIndex:
 
     @property
     def nbytes(self) -> int:
-        """Bytes of the matrix, of the norms and of the ranks of the entity values."""
-        return int(self._matrix.nbytes + self._norms.nbytes + self._ranks.nbytes)
+        """Bytes of the matrix and of the norms. The entity values are not counted."""
+        return int(self._matrix.nbytes + self._norms.nbytes)
+
+    def _locate(self, entity_value: str) -> int | None:
+        position = bisect_left(self._values, entity_value)
+        if position < len(self._values) and self._values[position] == entity_value:
+            return position
+        return None
 
     def vector(self, entity_value: str) -> tuple[float, ...] | None:
-        position = self._position.get(entity_value)
+        position = self._locate(entity_value)
         if position is None:
             return None
         return tuple(float(number) for number in self._matrix[position])
@@ -110,7 +116,7 @@ class EmbeddingIndex:
                 scores = scores / (self._norms * np.float32(length))
             scores[~self._has_direction] = -np.inf
         if exclude is not None:
-            position = self._position.get(exclude)
+            position = self._locate(exclude)
             if position is not None:
                 scores[position] = -np.inf
 
@@ -125,9 +131,9 @@ class EmbeddingIndex:
         tied = candidates[candidate_scores == threshold]
         missing = take - above.size
         if tied.size > missing:
-            tied = tied[np.argpartition(self._ranks[tied], missing - 1)[:missing]]
+            tied = tied[np.argpartition(tied, missing - 1)[:missing]]
         chosen = np.concatenate((above, tied))
-        order = np.lexsort((self._ranks[chosen], -scores[chosen]))
+        order = np.lexsort((chosen, -scores[chosen]))
         return [
             SearchHit(self._values[position], float(scores[position]))
             for position in chosen[order].tolist()

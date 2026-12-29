@@ -129,7 +129,7 @@ def test_the_index_does_not_change_when_its_source_does():
 def test_size_dimension_and_bytes():
     index = EmbeddingIndex(["a", "b"], [[1, 2, 3], [4, 5, 6]], dimension=3)
 
-    assert (len(index), index.dimension, index.nbytes) == (2, 3, 2 * 3 * 4 + 2 * 4 + 2 * 4)
+    assert (len(index), index.dimension, index.nbytes) == (2, 3, 2 * 3 * 4 + 2 * 4)
 
 
 @pytest.mark.parametrize(
@@ -197,3 +197,15 @@ def test_an_excluded_entity_leaves_its_place_to_the_next_of_equal_score():
     hits = index.search((1.0, 0.0), 3, exclude="e1")
 
     assert [hit.entity_value for hit in hits] == ["e0", "e2", "e3"]
+
+
+def test_vector_and_exclude_find_every_entity_whatever_the_input_order() -> None:
+    values = ["m", "c", "x", "a", "t"]
+    vectors = [[float(number), 1.0] for number in range(len(values))]
+    index = EmbeddingIndex(values, vectors, dimension=2)
+    for number, value in enumerate(values):
+        assert index.vector(value) == (float(number), 1.0)
+    for absent in ("", "0", "b", "n", "z", "aa"):
+        assert index.vector(absent) is None
+    hits = index.search([1.0, 0.0], 5, metric="dot", exclude="x")
+    assert [hit.entity_value for hit in hits] == ["t", "a", "c", "m"]
