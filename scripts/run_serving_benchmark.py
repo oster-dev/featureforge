@@ -202,9 +202,9 @@ def nodetool(*arguments: str) -> str:
     return result.stdout
 
 
-def settle_cassandra() -> None:
+def settle_cassandra(keyspace: str = KEYSPACE) -> None:
     print("Flushing the table and waiting until no compaction is pending ...", file=sys.stderr)
-    nodetool("flush", KEYSPACE)
+    nodetool("flush", keyspace)
     deadline = time.monotonic() + COMPACTION_TIMEOUT
     quiet_since: float | None = None
     last_completed = -1
