@@ -27,7 +27,7 @@ The age of the index in seconds is `time() - featureforge_embedding_index_built_
 
 | Pattern | Likely cause |
 |---|---|
-| `featureforge_embedding_index_vectors` is above 4,000,000 | The exact search reads every vector, so its time grows with their number. The p99 stayed under 50 ms up to 4,000,000 vectors and was 62.1 ms at 6,000,000 vectors with 128 numbers. |
+| `featureforge_embedding_index_vectors` is above 4,000,000 | The exact search reads every vector, so its time grows with their number. The p99 stayed under 50 ms up to 4,000,000 vectors and was 61.7 ms at 6,000,000 vectors with 128 numbers. |
 | The CPU of the service is several cores and `featureforge_embedding_search_requests_total` grows fast | One search uses about one core. 16 concurrent searches used 10.4 of 14 cores and raised the p99 of the lookup from 5.3 to 13.5 ms. The service sets no limit, so find the client that sends them. |
 | `EmbeddingServiceLatencyHigh` fires as well | The searches take the cores of the lookup. Reduce the search load first. |
 | The index is small, the load is low and the CPU of the service is low | Something else on the host takes the cores. Look at `docker stats` and the host. |
