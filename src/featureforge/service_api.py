@@ -246,7 +246,10 @@ def main(argv: Sequence[str] | None = None) -> None:
         "--embeddings-dir",
         type=Path,
         default=None,
-        help="Serve the embedding specs of this directory at /v1/embeddings/lookup (Redis only).",
+        help=(
+            "Serve the embedding specs of this directory at /v1/embeddings/lookup, "
+            "from the online store of the features (Redis or Cassandra)."
+        ),
     )
     parser.add_argument(
         "--redis-pool-size",
@@ -305,8 +308,8 @@ def main(argv: Sequence[str] | None = None) -> None:
             access_log=not args.quiet,
         )
 
-    if args.embeddings_dir is not None and backends[0] != "redis":
-        parser.error("embeddings are served from Redis only")
+    if args.embeddings_index and backends[0] != "redis":
+        parser.error("--embeddings-index loads the vectors from Redis only")
 
     if backends[0] == "cassandra":
         from cassandra.query import tuple_factory
@@ -319,10 +322,21 @@ def main(argv: Sequence[str] | None = None) -> None:
             local_dc=args.cassandra_local_dc,
             row_factory=tuple_factory,
         ) as session:
+            embeddings = None
+            if args.embeddings_dir is not None:
+                from featureforge.embedding_service import build_cassandra_embedding_server
+
+                embeddings = build_cassandra_embedding_server(
+                    args.embeddings_dir,
+                    session,
+                    args.budget_ms,
+                    keyspace=args.cassandra_keyspace,
+                )
             serve(
                 build_cassandra_server(
                     specs, session, args.budget_ms, keyspace=args.cassandra_keyspace
-                )
+                ),
+                embeddings,
             )
     elif backends[0] == "redis":
         embeddings = None

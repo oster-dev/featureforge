@@ -367,6 +367,7 @@ jobs:
             tests/integration/test_online_store_contract.py \
             tests/integration/test_serving_reader_cassandra.py \
             tests/integration/test_embedding_store_cassandra.py \
+            tests/integration/test_embedding_serving_cassandra.py \
             --junitxml=/tmp/featureforge-cassandra.xml
 
           python - <<'PYTEST_REPORT'
@@ -379,6 +380,7 @@ jobs:
               "test_online_store_contract",
               "test_serving_reader_cassandra",
               "test_embedding_store_cassandra",
+              "test_embedding_serving_cassandra",
           ):
               if not any(
                   case.get("classname", "").split(".")[-1] == suite for case in cases
