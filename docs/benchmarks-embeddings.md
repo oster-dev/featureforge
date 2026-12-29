@@ -130,31 +130,33 @@ macOS 26.6.2), NumPy 2.5.3. Milliseconds per query:
 
 | Numbers per vector | Vectors | p50 | p99 | Maximum | Index (MB) | Peak memory (MB) |
 |---:|---:|---:|---:|---:|---:|---:|
-| 8 | 10,000 | 0.101 | 0.126 | 0.126 | 0.38 | 38 |
-| 8 | 100,000 | 0.790 | 0.989 | 1.004 | 3.8 | 64 |
-| 8 | 1,000,000 | 6.735 | 9.135 | 9.799 | 38 | 309 |
-| 8 | 4,000,000 | 27.010 | 35.348 | 35.787 | 153 | 1,145 |
-| 8 | 8,000,000 | 53.636 | 70.479 | 74.889 | 305 | 2,255 |
-| 128 | 10,000 | 0.102 | 0.128 | 0.133 | 5.0 | 53 |
-| 128 | 100,000 | 0.891 | 1.141 | 1.162 | 49.6 | 217 |
-| 128 | 1,000,000 | 8.304 | 10.312 | 10.366 | 496 | 1,844 |
-| 128 | 2,000,000 | 16.227 | 21.436 | 22.510 | 992 | 3,660 |
-| 128 | 4,000,000 | 32.391 | 41.818 | 42.171 | 1,984 | 7,285 |
-| 128 | 6,000,000 | 48.259 | 62.129 | 62.227 | 2,975 | 8,365 |
+| 8 | 10,000 | 0.101 | 0.126 | 0.134 | 0.34 | 38 |
+| 8 | 100,000 | 0.824 | 1.165 | 3.271 | 3.4 | 60 |
+| 8 | 1,000,000 | 6.642 | 8.882 | 9.123 | 34 | 259 |
+| 8 | 4,000,000 | 26.770 | 35.035 | 38.531 | 137 | 953 |
+| 8 | 8,000,000 | 53.332 | 69.102 | 69.334 | 275 | 1,868 |
+| 128 | 10,000 | 0.101 | 0.127 | 0.145 | 4.9 | 53 |
+| 128 | 100,000 | 0.887 | 1.130 | 1.168 | 49.2 | 212 |
+| 128 | 1,000,000 | 8.302 | 10.317 | 10.473 | 492 | 1,800 |
+| 128 | 2,000,000 | 16.430 | 21.007 | 27.234 | 984 | 3,578 |
+| 128 | 4,000,000 | 32.315 | 41.886 | 44.745 | 1,968 | 6,313 |
+| 128 | 6,000,000 | 48.123 | 61.706 | 77.848 | 2,953 | 7,915 |
 
 - The time grows linearly with the number of vectors: at p50 about 6.7 ms per million vectors with
-  8 numbers and about 8.1 ms with 128 numbers. Sixteen times more numbers per vector cost 20 to 23
+  8 numbers and about 8.1 ms with 128 numbers. Sixteen times more numbers per vector cost 21 to 25
   percent more time. The passes over the scores probably cost more than reading the matrix, which
   these runs do not isolate.
-- Against the 50 ms of the lookup budget, the p99 stays under it up to 4,000,000 vectors (35.3 ms
-  with 8 numbers, 41.8 ms with 128) and exceeds it at 6,000,000 vectors with 128 numbers (62.1 ms)
-  and at 8,000,000 with 8 numbers (70.5 ms).
-- The index holds `4 x numbers + 8` bytes per vector: the matrix, the norm and the rank of the
-  entity value.
-- From 1,000,000 vectors on, the peak memory is 2.8 to 3.7 times the index with 128 numbers: the
+- Against the 50 ms of the lookup budget, the p99 stays under it up to 4,000,000 vectors (35.0 ms
+  with 8 numbers, 41.9 ms with 128) and exceeds it at 6,000,000 vectors with 128 numbers (61.7 ms)
+  and at 8,000,000 with 8 numbers (69.1 ms).
+- The index holds `4 x numbers + 4` bytes per vector: the matrix and the norm. The rows lie in the
+  order of the entity values, so the position of a row is its rank and no rank table is needed.
+  The entity values themselves are not counted, about 70 bytes each as Python strings.
+- From 1,000,000 vectors on, the peak memory is 2.7 to 3.7 times the index with 128 numbers: the
   generated matrix, a temporary of the same size for the norms and the copy that the index holds.
-  With 8 numbers the entity values and their dictionary dominate: 2,255 MB at 8,000,000 vectors
-  for an index of 305 MB.
+  With 8 numbers the entity values, which the size of the index does not count, add to the peak:
+  1,868 MB at 8,000,000 vectors for an index of 275 MB. The first layout of the index held a
+  dictionary from entity value to position as well and peaked at 2,255 MB for 305 MB.
 
 ### Equal scores
 
@@ -165,26 +167,29 @@ each, from a one-off script). That is about 16 times the time for random vectors
 with the number of tied vectors, about 135 nanoseconds for each. A group of that size can occur when
 many entities share one default vector.
 
-The index now keeps the rank of each entity value. A search takes the vectors above the score of
-the k-th place, picks the missing ones among the vectors at that score by rank and sorts only k
-hits. The answer is the same as before, and a test compares it with a reference on many equal
-scores. With identical vectors and 128 numbers, 200 queries each:
+The index now keeps its rows in the ascending order of their entity values, so the position of a
+row is its rank. A search takes the vectors above the score of the k-th place, picks the missing
+ones among the vectors at that score by position and sorts only k hits. The answer is the same
+as before, and a test compares it with a reference on many equal scores. With identical vectors
+and 128 numbers, 200 queries each:
 
 | Vectors | p50 (ms) | p99 (ms) | Maximum (ms) | Build (s) |
 |---:|---:|---:|---:|---:|
-| 10,000 | 0.088 | 0.102 | 0.120 | 0.00 |
-| 100,000 | 0.759 | 0.908 | 1.010 | 0.02 |
-| 1,000,000 | 6.617 | 7.040 | 7.321 | 0.27 |
-| 4,000,000 | 25.764 | 29.474 | 31.349 | 2.14 |
+| 10,000 | 0.084 | 0.129 | 0.412 | 0.00 |
+| 100,000 | 0.678 | 0.763 | 0.770 | 0.02 |
+| 1,000,000 | 6.062 | 6.601 | 6.784 | 0.19 |
+| 4,000,000 | 24.720 | 29.877 | 31.600 | 1.17 |
 
-The identical case is no slower than random vectors. The rank sort costs time when the index is
-built. With 8 numbers per vector and the sort included, the build takes:
+The identical case is no slower than random vectors. The first layout, with a separate rank table,
+measured 0.088, 0.759, 6.617 and 25.764 ms at p50 for these four sizes. Sorting the entity values
+costs time when the index is built. With 8 numbers per vector and the sort included, the build
+takes:
 
 | Entity values | 1,000,000 vectors | 4,000,000 vectors |
 |---|---:|---:|
-| ascending | 0.19 s | 1.00 s |
-| shuffled | 0.64 s | 3.10 s |
-| random 32-character ids | 0.44 s | 2.32 s |
+| ascending | 0.12 s | 0.54 s |
+| shuffled | 0.58 s | 2.69 s |
+| random 32-character ids | 0.46 s | 2.34 s |
 
 The grid above builds with ascending values, the best case. `SCAN` returns the keys in no order.
 
@@ -247,8 +252,8 @@ Limits of the concurrent runs:
 ### Load from Redis
 
 The load of the index, run with `--redis-url` (Redis 7.4 in Docker, database 5, the vectors seeded
-as JSON, the keys removed afterwards). These runs predate the rank table, which adds the build
-times above to the load:
+as JSON, the keys removed afterwards). These runs predate the sort of the entity values, which
+adds the build times above to the load:
 
 | Numbers per vector | Vectors | Redis memory (MB) | Seed (s) | Load (s) | Per vector (microseconds) | Skipped | p50 (ms) |
 |---:|---:|---:|---:|---:|---:|---:|---:|

@@ -74,8 +74,12 @@ The five checks of the script hold: the alert is inactive before the load, the p
   doubles from 26.5 to 56.8 ms. One search used about 29 ms of CPU alone (1.13 cores at 39 searches per
   second) and about 46 ms under 16 clients (12.6 cores at 275 per second). The cause was not examined.
 - The service held 1,411 MB after the start with 4,000,000 vectors of 8 numbers. The index itself is 160 MB
-  (`4 × dimension + 8` bytes per vector), and 399 MB were resident with 1,000,000 vectors. Where the rest
-  goes was not examined.
+  (`4 × dimension + 8` bytes per vector in the layout of this run), and 399 MB were resident with 1,000,000 vectors. Where the rest
+  goes was not examined in this run. A later measurement found it in the entity values, which the size of
+  the index does not count (about 280 MB), and in a dictionary from entity value to position that the
+  index held. The change that removed the dictionary lowered the service by 301 MB to 1,110 MB after its
+  start (77 MB without the index). About half of that is probably memory that the load frees and that stays
+  resident on this laptop. It was not measured on Linux.
 
 ## What it does not show
 

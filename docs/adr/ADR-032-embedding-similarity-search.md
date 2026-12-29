@@ -41,23 +41,28 @@ JSON value per entity (ADR-025).
 ## Consequences
 
 - On one laptop, one query at a time in the process, the p99 of the exact search stays under the
-  50 ms of the lookup budget up to 4,000,000 vectors (35.3 ms with 8 numbers, 41.8 ms with 128).
-  It exceeds 50 ms at 6,000,000 vectors with 128 numbers (62.1 ms) and at 8,000,000 with 8
-  numbers (70.5 ms). The time grows linearly, about 6.7 ms per million vectors with 8 numbers and
+  50 ms of the lookup budget up to 4,000,000 vectors (35.0 ms with 8 numbers, 41.9 ms with 128).
+  It exceeds 50 ms at 6,000,000 vectors with 128 numbers (61.7 ms) and at 8,000,000 with 8
+  numbers (69.1 ms). The time grows linearly, about 6.7 ms per million vectors with 8 numbers and
   8.1 ms with 128 ([report](../benchmarks-embeddings.md#similarity-search)).
-- The index takes `4 x numbers + 8` bytes per vector, 496 MB for 1,000,000 vectors with 128
-  numbers. In the benchmark, which generates the matrix, normalizes it and copies it into the
-  index, the peak is 2.8 to 3.7 times that from 1,000,000 vectors on. The peak of the load from
-  Redis alone was not measured. The rank table adds 0.2 to 0.6 s per 1,000,000 vectors to the
-  build (0.64 s for 1,000,000 shuffled values, 3.1 s for 4,000,000).
+- The index takes `4 x numbers + 4` bytes per vector, 492 MB for 1,000,000 vectors with 128
+  numbers. The entity values come on top, about 70 bytes each as Python strings. In the
+  benchmark, which generates the matrix, normalizes it and copies it into the index, the peak is
+  2.7 to 3.7 times the index from 1,000,000 vectors on. Sorting the entity values adds 0.1 to
+  0.6 s per 1,000,000 vectors to the build (0.58 s for 1,000,000 shuffled values, 2.7 s for
+  4,000,000). A service with 4,000,000 vectors of 8 numbers held 1,110 MB after its start, 77 MB
+  without the index and 1,411 MB with the first layout of the index. About half of it was
+  probably memory that the load frees and that stays resident on this laptop. This was not
+  measured on Linux, and the peak of the load from Redis alone was not measured.
 - The first version sorted every vector at the score of the k-th place in Python. A query over
   1,000,000 identical vectors with 128 numbers took 134.7 ms, 16 times the time for random
-  vectors, and grew with the number of tied vectors. With the ranks the same query takes 6.6 ms
-  at p50 and 7.0 ms at p99, as long as random vectors.
+  vectors, and grew with the number of tied vectors. With the rows in the order of the entity
+  values the same query takes 6.1 ms at p50 and 6.6 ms at p99 (6.6 and 7.0 ms with the rank table
+  of the first fix), as long as random vectors.
 - Redis and the start reach their limits before the search does. A vector with 128 numbers takes
   about 3.0 KB as JSON in Redis, and the load takes about 50 microseconds per vector, so 100,000
   vectors load in 5.1 s. With 8 numbers it takes 9 microseconds per vector. These loads were
-  measured before the rank table.
+  measured before the entity values were sorted at the build.
 - An approximate index becomes the next step when a version holds more than about 4,000,000
   vectors, which is the largest size with a p99 under 50 ms here, or when the start time or the
   memory of Redis stops first.

@@ -146,6 +146,8 @@ def load_index(
     read_pending()
 
     matrix = np.concatenate(chunks) if chunks else np.empty((0, dimension), dtype=np.float32)
+    chunks.clear()
+    taken.clear()
     index = EmbeddingIndex(values, matrix, dimension=dimension)
     return LoadedIndex(
         spec=spec,
