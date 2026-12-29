@@ -23,11 +23,23 @@ docker compose --profile materializer ps embedding-materializer
 docker compose --profile materializer logs --tail 50 embedding-materializer
 ```
 
+When the feature specs name Cassandra, the endpoint reads Cassandra (ADR-033). Check the node instead
+of Redis:
+
+```bash
+docker compose --profile cassandra ps cassandra
+docker compose --profile cassandra exec cassandra cqlsh -e "SELECT now() FROM system.local"
+```
+
+The embedding materializer writes Redis only. On Cassandra the vectors come from the process that
+writes through `CassandraEmbeddingStore`, so look there for stale entries. The numbers on this page
+were measured with Redis.
+
 ## What it means
 
 | Alert | Pattern | Likely cause |
 |---|---|---|
-| `EmbeddingServiceBackendErrors` | Every entry is a `backend_error` | The Redis store of the embeddings is down or unreachable. Follow [feature-service-backend-errors.md](feature-service-backend-errors.md) |
+| `EmbeddingServiceBackendErrors` | Every entry is a `backend_error` | The store of the embeddings (Redis or Cassandra) is down or unreachable. Follow [feature-service-backend-errors.md](feature-service-backend-errors.md) |
 | `EmbeddingServiceBackendErrors` | Every entry is a `backend_error` and `redis-cli ping` answers `PONG` | The reader raises for another reason. Read the log of the service (`docker compose logs feature-service --tail 100`) |
 | `EmbeddingServiceStaleEntries` | The embedding materializer is not running or its lag grows | The vectors are older than the `freshness_slo` of the spec (24 h for `user_embedding`). See [stream-process-stopped.md](stream-process-stopped.md) and [stream-command-stalled.md](stream-command-stalled.md) |
 | `EmbeddingServiceStaleEntries` | The materializer runs and its lag is zero | No new vectors reach the topic, or their observation time lies after the reference time. Look at the job that writes `user-embeddings.validated.v1` |
@@ -50,7 +62,7 @@ neither alert fires for `missing`.
 
 ## What not to do
 
-Never write vectors into Redis by hand and never lower the checks of the record parser to make a
+Never write vectors into the store by hand and never lower the checks of the record parser to make a
 record pass.
 
 ## Evidence
