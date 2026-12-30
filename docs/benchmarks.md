@@ -1,7 +1,21 @@
 # Feature serving benchmarks
 
-Status: first baseline. Numbers describe one laptop, one service process and
-the commit named below. They are measurements, not guarantees.
+This document is a journal in the order of the work: each section states the commit it measured, and older
+sections are not updated. All numbers describe one laptop and one service process. They are measurements, not
+guarantees.
+
+## Current results
+
+The latest record runs, 5 entities per request with 2 features each, 3 runs of 30 s per rate:
+
+| Backend | p99 at 1,000 req/s | p99 at the highest rate below saturation | Saturation | Commit |
+|---|---|---|---|---|
+| Redis | 5.5 to 10.2 ms (two record runs) | 5.1 to 7.3 ms at 4,000 req/s (both runs) | 4,600 to 4,900 req/s | [`94625c4`](#baselines-after-change-6-adr-016), [`dca0138`](#second-record-run-after-change-6-adr-016) |
+| Cassandra | 10.6 to 12.9 ms | 46.2 to 54.0 ms at 2,000 req/s | about 2,100 req/s | [`3a31f56`](#baselines-cassandra-after-change-6-adr-016) |
+
+Some runs had short bursts of `backend_error`: Redis in 3 of 42 runs (up to 1,200 entries), Cassandra in 3 of 15
+(up to 700 entries). The cause is open. The embedding endpoint has its own
+[report](benchmarks-embeddings.md).
 
 ## Setup
 
@@ -21,7 +35,7 @@ Latency counts from the time a request was due, so a queue shows up in the
 numbers. Service time counts from the actual send. The machine was on AC power
 and kept awake with `caffeinate -dimsu`.
 
-## Results
+## First baseline
 
 Main run: `docs/benchmarks/feature-serving-20261120T233907Z.json`. Ranges cover
 the three runs per rate.

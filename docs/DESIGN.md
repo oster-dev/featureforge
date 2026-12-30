@@ -12,7 +12,7 @@
 
 </div>
 
-Last updated 2026-11-25.
+Last updated 2026-12-30.
 
 > [!NOTE]
 > This document explains how the parts fit together and why they were built this way.
