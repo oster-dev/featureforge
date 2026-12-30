@@ -7,11 +7,13 @@ These tests verify the current local serving environment. They require:
 3. Offline feature snapshots in output/offline_store/.
 4. Feature views materialized to Redis.
 
-They skip cleanly when that local integration environment is unavailable.
+They skip when that local integration environment is unavailable. With
+FEATUREFORGE_REQUIRE_SERVING=1, as in CI, they run and fail instead.
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pandas as pd
@@ -98,13 +100,17 @@ def _local_serving_environment_available() -> bool:
         return False
 
 
-pytestmark = pytest.mark.skipif(
-    not _local_serving_environment_available(),
-    reason=(
-        "Requires local Redis plus materialized FeatureForge offline snapshots. "
-        "Run Docker Compose, feast apply, and feast materialize first."
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(
+        os.environ.get("FEATUREFORGE_REQUIRE_SERVING") != "1"
+        and not _local_serving_environment_available(),
+        reason=(
+            "Requires local Redis plus materialized FeatureForge offline snapshots. "
+            "Run Docker Compose, feast apply, and feast materialize first."
+        ),
     ),
-)
+]
 
 
 @pytest.fixture(scope="module")
@@ -218,6 +224,50 @@ def test_content_online_features_match_latest_offline_snapshot(
             offline_value=expected[feature_name],
             feature_name=feature_name,
         )
+
+
+def test_every_user_matches_the_latest_offline_snapshot(
+    user_offline_snapshot: pd.DataFrame,
+) -> None:
+    """Parity for all users of the snapshot, not for one chosen user."""
+    from feast import FeatureStore
+
+    assert len(user_offline_snapshot) > 1
+    store = FeatureStore(repo_path=str(FEATURE_REPO_PATH))
+    online = store.get_online_features(
+        features=store.get_feature_service("user_engagement_service"),
+        entity_rows=[{"user_id": user} for user in user_offline_snapshot["user_id"]],
+    ).to_dict()
+
+    for index, (_, expected) in enumerate(user_offline_snapshot.iterrows()):
+        assert online["user_id"][index] == expected["user_id"]
+        for feature_name in USER_FEATURE_COLUMNS:
+            _assert_online_value_matches_offline(
+                online_value=online[feature_name][index],
+                offline_value=expected[feature_name],
+                feature_name=f"{expected['user_id']} {feature_name}",
+            )
+
+
+def test_every_content_item_matches_the_latest_offline_snapshot(
+    content_offline_snapshot: pd.DataFrame,
+) -> None:
+    """Parity for all content items of the snapshot, through the serving function."""
+    assert len(content_offline_snapshot) > 1
+    found, skipped = get_content_popularity_features_batch(
+        list(content_offline_snapshot["content_id"]),
+        repo_path=FEATURE_REPO_PATH,
+    )
+
+    assert skipped == ()
+    online = {item.content_id: item for item in found}
+    for _, expected in content_offline_snapshot.iterrows():
+        for feature_name in CONTENT_FEATURE_COLUMNS:
+            _assert_online_value_matches_offline(
+                online_value=getattr(online[expected["content_id"]], feature_name),
+                offline_value=expected[feature_name],
+                feature_name=f"{expected['content_id']} {feature_name}",
+            )
 
 
 def test_unknown_entities_are_not_returned_from_online_store() -> None:
