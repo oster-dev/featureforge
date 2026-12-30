@@ -14,7 +14,8 @@ The latest record runs, 5 entities per request with 2 features each, 3 runs of 3
 | Cassandra | 10.6 to 12.9 ms | 46.2 to 54.0 ms at 2,000 req/s | about 2,100 req/s | [`3a31f56`](#baselines-cassandra-after-change-6-adr-016) |
 
 Some runs had short bursts of `backend_error`: Redis in 3 of 42 runs (up to 1,200 entries), Cassandra in 3 of 15
-(up to 700 entries). The cause is open. The embedding endpoint has its own
+(up to 700 entries). The cause is open. These runs predate the
+request limits and the read deadline of the service, which were not benchmarked. The embedding endpoint has its own
 [report](benchmarks-embeddings.md).
 
 ## Setup

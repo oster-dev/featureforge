@@ -193,7 +193,8 @@ A value is never replaced by a silent zero. A reader raises when its backend fai
 partial result, so the service marks every entry of that request. The per-feature fallback policy is
 `omit`, `default_value` or `fail`, and `fail` answers 503. There are no retries in the request path,
 because a retry hides tail latency inside the budget. The budget is 50 ms per request, enforced as a
-socket timeout per operation and not as a deadline over the whole request. The response states that it is not an atomic snapshot.
+socket timeout per operation. A Redis lookup also has a read deadline that includes the wait for a pool
+connection. Neither is a deadline over the whole request. The response states that it is not an atomic snapshot.
 
 **Measured numbers** (one laptop, one service process, details and limits in
 [docs/benchmarks.md](benchmarks.md)):

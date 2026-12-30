@@ -555,8 +555,12 @@ sequenceDiagram
 - **Fallback per feature.** `omit` (default) keeps the status and a null value, `default_value`
   returns the configured values, and `fail` answers the whole request with 503 when that feature
   is a `backend_error`. `missing` is a data state and never fails a request.
-- **Budget.** 50 ms per request by default, enforced as the socket timeout of the store client. It
-  is not a deadline over the whole request: validation and serialization come on top.
+- **Budget.** 50 ms per request by default, enforced as the socket timeout of the store client. A
+  Redis lookup also has a deadline (`--deadline-ms`, default the budget) that includes the wait for a pool
+  connection. It is not a deadline over the whole request: validation and serialization come on top, and a
+  running Cassandra read is not interrupted.
+- **Limits.** 413 above `--max-body-bytes` (1 MiB), 422 for over-long names and entity values, and 503 when
+  32 similarity searches already wait.
 - **No retries** in the request path. A retry hides tail latency inside the budget.
 - **Readers.** The Redis reader makes one `MGET` over the keys of all pairs and reads on the
   event loop with `redis.asyncio`. The Cassandra reader makes one partition read per entity,
@@ -763,8 +767,8 @@ Planned and **not implemented**: a list default for the fallback, metrics of the
 - The event fact table has one writer and no retention, and its append slows down with the
   number of data files. A manual command compacts the settled days (ADR-020).
 - Cassandra runs as one local node. Replication and the failure of a node are not shown.
-- Serving is measured on one laptop with one service process. The budget is a socket timeout
-  and not a deadline over the whole request. Rare bursts of `backend_error` from timeouts
+- Serving is measured on one laptop with one service process. The budget is a socket timeout,
+  plus a read deadline on Redis, and not a deadline over the whole request. Rare bursts of `backend_error` from timeouts
   appeared with both backends, and the cause is open ([docs/benchmarks.md](docs/benchmarks.md)).
 - Alert rules reach an Alertmanager and a webhook sink. A Slack channel is an optional override. Eleven recovery drills ran on one laptop with one
   small setup each. A 30 h soak of the generic Flink job passed ([report](docs/benchmarks/soak-stream-job.md)). A 48 h soak of the whole stack passed at 10 events per second ([report](docs/soak-full-stack.md)). Table maintenance under load is not shown.

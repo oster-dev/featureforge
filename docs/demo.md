@@ -820,7 +820,8 @@ demo_user_unknown    missing       - -                -  -
   Flink. Demo C part 7 shows the path from events.
 - The service is one process on one machine, and the local Cassandra is one node. Nothing here
   shows replication, several processes or a production load.
-- The budget of 50 ms is a socket timeout per operation, not a deadline over the whole request.
+- The budget of 50 ms is a socket timeout per operation, plus a read deadline for a Redis lookup. It is not a
+  deadline over the whole request.
 - The alert rules reach only a webhook sink unless the optional Slack channel is configured
   ([alert delivery](alert-delivery.md)), and the smoke run is not a measurement.
 
