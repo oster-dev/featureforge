@@ -318,3 +318,30 @@ def test_a_repeated_observation_does_not_multiply_the_values(spark):
     ).collect()
 
     assert [row["play_count"] for row in rows] == [1]
+
+
+@pytest.mark.parametrize("ansi", ["false", "true"])
+@pytest.mark.parametrize(
+    "expression",
+    [
+        "skip_count / play_count",
+        "1.0 if (skip_count / play_count) > 0 else 0.0",
+        "skip_count / play_count if play_count > 0 else 0.5",
+        "1.0 if play_count > 0 and skip_count / play_count > 0 else 0.0",
+        "1.0 if play_count == 0 or skip_count / play_count > 0 else 0.0",
+        "1.0 if 0 < play_count < skip_count / play_count else 0.0",
+    ],
+)
+def test_a_division_by_zero_gives_what_the_reference_gives(spark, expression, ansi):
+    spec = SKIP_RATE.model_copy(update={"derived": {"skip_rate": expression}})
+    events = [
+        make_event(1, T0, "user_000001", "content_000001", "skip"),
+        make_event(2, T0, "user_000002", "content_000001", "play"),
+    ]
+    entities = [{"user_id": "user_000001"}, {"user_id": "user_000002"}]
+
+    spark.conf.set("spark.sql.ansi.enabled", ansi)
+    try:
+        assert_parity(spark, spec, events, entities, [T0])
+    finally:
+        spark.conf.set("spark.sql.ansi.enabled", "false")

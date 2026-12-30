@@ -28,7 +28,7 @@ from typing import Any
 from featureforge.spec import kmv
 from featureforge.spec.entity_key import decode_entity_value, encode_entity_value
 from featureforge.spec.model import EVENTS_SEEN, FeatureSpec, Op, UpdatePolicy
-from featureforge.spec.reference import evaluate_expression, names_in
+from featureforge.spec.reference import evaluate_derived, evaluate_expression
 
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 _MS = timedelta(milliseconds=1)
@@ -296,10 +296,7 @@ def feature_record(
     aggregates = aggregate_values(plan, accumulator)
     values: dict[str, Any] = dict(aggregates)
     for name, expression in plan.derived:
-        if any(aggregates.get(ref) is None for ref in names_in(expression)):
-            values[name] = None
-        else:
-            values[name] = evaluate_expression(expression, aggregates)
+        values[name] = evaluate_derived(expression, aggregates)
     if plan.events_seen_slot is not None:
         values[EVENTS_SEEN] = accumulator[plan.events_seen_slot]
     return json.dumps(

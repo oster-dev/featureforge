@@ -258,3 +258,18 @@ def test_composite_record_is_read_back_by_the_decoder(skip_spec):
     record = RecordDecoder(spec, composite_keys=True).parse(text)
     assert record.entity_value == key
     assert dict(record.key_parts) == event
+
+
+def _record(spec):
+    plan = build_flink_plan(spec)
+    state = accumulate(plan, {"event_type": "skip"}, plan.zero)
+    return json.loads(feature_record(plan, "user_1", 0, 24 * HOUR_MS, state))
+
+
+def test_a_division_by_zero_is_null_in_the_job_and_accepted_by_the_decoder(skip_spec):
+    spec = skip_spec.model_copy(update={"derived": {"skip_rate": "skip_count / play_count"}})
+
+    record = _record(spec)
+
+    assert record["skip_rate"] is None
+    assert RecordDecoder(spec).parse(json.dumps(record)).derived == {"skip_rate": None}

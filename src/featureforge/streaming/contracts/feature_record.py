@@ -296,8 +296,8 @@ class RecordDecoder:
                     expected_value = None
                 else:
                     expected_value = compile_expression(expression)(counts)
-            except ZeroDivisionError as exc:
-                raise ValueError(f"{name} cannot be evaluated for these counts") from exc
+            except ZeroDivisionError:
+                expected_value = None
             if value is None:
                 if expected_value is not None:
                     raise ValueError(f"{name} must be a number")
