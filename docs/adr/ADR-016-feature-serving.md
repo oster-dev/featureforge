@@ -1,6 +1,6 @@
 # ADR-016 Feature serving service
 
-- Status: Accepted. Decides the contract of the feature serving service: protocol, request, per-feature status, timeouts, fallback and versions. Nothing is implemented yet.
+- Status: Accepted. Decides the contract of the feature serving service: protocol, request, per-feature status, timeouts, fallback and versions. Implemented. Corrected on 2026-12-30: the budget is set per server and not per request, a deadline bounds the wait for a connection, request limits are stated, and errors are logged.
 - Date: 2026-11-20
 - Author: Nico Ostermann
 - Deciders: Nico Ostermann
@@ -23,7 +23,8 @@ Goal: one network contract that returns a feature vector for several entities wi
 | Protocol | HTTP and JSON with FastAPI. gRPC only if a measurement shows that serialization matters. |
 | Endpoints | `POST /v1/features/lookup`, `GET /healthz` (process is alive), `GET /readyz` (specs loaded and the store answers a ping). |
 | Scope | Features defined by specs. The Feast batch features stay behind `OnlineFeatureClient` until they are specs. The first backend is Redis. Cassandra follows through the protocol of ADR-013. |
-| Request | `features`: a list of `{name, version?}`. `entities`: a list of key maps, for example `{"user_id": "u1"}`. At most 100 entities and 50 features per request, otherwise 422. Optional `reference_time` with an explicit time zone and optional `budget_ms`. |
+| Request | `features`: a list of `{name, version?}`. `entities`: a list of key maps, for example `{"user_id": "u1"}`. At most 100 entities and 50 features per request, otherwise 422. Optional `reference_time` with an explicit time zone. The request carries no budget: `--budget-ms` sets it for the server. |
+| Request limits | A body above `--max-body-bytes` (default 1 MiB) is answered with 413. An entity value has at most 256 characters and a feature name at most 256, otherwise 422. A search vector has at most 65,536 numbers. |
 | Response | One entry for every requested pair of entity and feature. An entry is never dropped. Each entry has `status`, `values`, `observation_time`, `age_seconds`, `freshness`, `version`, `published_at`, `defaulted` and `error_type`. `values` maps the counter and derived names of the spec to numbers, because one record holds all of them. The response states `atomic: false`. |
 | Status | `ok`: present and fresh. `missing`: no key, an unknown entity, or an expired key. `stale`: present, and the age is above `freshness_slo` or the observation time is in the future. `backend_error`: a timeout, a connection error or a record that fails validation. The `freshness` field keeps the exact reason of `stale`. |
 | Stale values | A `stale` entry keeps its value, so the caller sees the value and its age and decides. |
@@ -33,12 +34,12 @@ Goal: one network contract that returns a feature vector for several entities wi
 | Redis reader | One `MGET` over the keys of all pairs, as in the row above. It is the reference reader and its behavior does not change. |
 | Cassandra reader | One query per entity partition: `SELECT feature, payload FROM <keyspace>.online_features WHERE entity_key = ? AND entity_value = ? AND feature IN ?`, with the key prefixes of the requested features. All queries of a request run concurrently and the request waits for all of them. A failure of any query fails the request, because a partial result would depend on timing. Reads use `LOCAL_QUORUM`, a constructor argument as in ADR-013. The timeout of a query is the budget of the request. A request starts at most one query per entity, so at most 100. Whether that fan-out is acceptable is a measurement in `docs/benchmarks.md` and not an assumption of this ADR. |
 | Isolation | A corrupt record is `backend_error` for its own entry. The other entries of the request stay valid. |
-| Timeouts | A budget per request, default 50 ms. A request makes one round trip to one store, so the budget is the socket and connect timeout of the Redis client. A separate timeout per backend call matters once a request reads from several backends. The values are first targets and not SLOs. A timeout is `backend_error`, and `error_type` is the name of the exception class, for example `TimeoutError`. |
+| Timeouts | A budget per request, default 50 ms. A request makes one round trip to one store, so the budget is the socket and connect timeout of the Redis client. A separate timeout per backend call matters once a request reads from several backends. The values are first targets and not SLOs. A timeout is `backend_error`, and `error_type` is the name of the exception class, for example `TimeoutError`. The socket timeout does not cover the wait for a connection of the pool, so a Redis lookup also has a deadline (`--deadline-ms`, default the budget) that includes it. A read that passes it is `backend_error` with `TimeoutError` on every entry. The similarity search reads memory and has no deadline; it answers 503 when 32 searches already wait. |
 | Retries | None in the request path. A retry hides tail latency inside the budget. |
 | Fallback | `online.fallback` in the spec has a `policy`: `omit` (default), `default_value` or `fail`. `default_value` needs a `defaults` map that names every counter and derived field of the spec. It applies to `missing` and `backend_error`. `omit` keeps the status and a null value. `default_value` returns the configured values, keeps the status and sets `defaulted: true`. `fail` answers the whole request with 503 when this feature is a `backend_error`. `missing` is a data state and never fails a request. |
 | Versions | The request names a feature and optionally a version. Without one, the highest loaded version of that name is used. The response states the resolved version. The version is part of the key. An unknown name or version is 422, not a feature status. |
 | Specs | Loaded from a directory at startup. No reload at runtime. |
-| Errors | The response carries `error_type` only. The message goes to the log. |
+| Errors | The response carries `error_type` only. The message and the traceback go to the log, at most once per 10 seconds for each place and exception class. |
 | Out of scope | Authentication, TLS and rate limiting. FeatureForge stays a local reference implementation. |
 
 ## Consequences
@@ -46,7 +47,7 @@ Goal: one network contract that returns a feature vector for several entities wi
 - Positive: a model never receives a value without a status, and a failing store cannot hang a request.
 - Positive: the `fail` policy lets a caller refuse a degraded vector for a feature that must not be guessed.
 - Negative: JSON and a Python service add overhead per request. The size of that overhead is a measurement, not an assumption.
-- Negative: the budget is enforced by socket timeouts. It is not a hard guarantee. Validation and serialization time come on top.
+- Negative: the budget is enforced by socket timeouts and the deadline of the read. It is not a hard guarantee: a blocking read of Cassandra in a thread is not interrupted, and validation and serialization time come on top. Under overload the deadline turns requests that used to be answered late into `backend_error`.
 - Negative: stores are read at slightly different times. The response is not an atomic snapshot.
 - Negative: mapping `future` to `stale` loses a distinction in the status value. The `freshness` field carries it.
 - Negative: a new dependency on FastAPI and uvicorn, as an optional extra.
