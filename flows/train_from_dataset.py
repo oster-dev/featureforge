@@ -13,7 +13,7 @@ from featureforge.ml.columns import label_columns
 from featureforge.ml.lineage import manifest_lineage
 from featureforge.ml.registry import track_run
 from featureforge.ml.splitting import split_by_time
-from featureforge.ml.training import evaluate, train_model
+from featureforge.ml.training import evaluate, published_rows, train_model
 from featureforge.spec.training_loader import load_training_dataset
 
 
@@ -36,7 +36,8 @@ class TrainFromDatasetFlow(FlowSpec):
         loaded = load_training_dataset(path)
         self.label_column, self.observable_column = label_columns(loaded.frame)
         self.lineage = manifest_lineage(path)
-        self.frame = loaded.frame
+        self.frame = published_rows(loaded.frame)
+        self.unpublished_rows = len(loaded.frame) - len(self.frame)
         self.next(self.split)
 
     @step
@@ -74,6 +75,7 @@ class TrainFromDatasetFlow(FlowSpec):
                 "train_rows": len(self.train_frame),
                 "test_rows": len(self.test_frame),
                 "excluded_rows": len(self.excluded_frame),
+                "unpublished_rows": self.unpublished_rows,
             },
             params={
                 "test_days": self.test_days,

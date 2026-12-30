@@ -71,12 +71,13 @@ Never reset the consumer group to the latest offset to clear the lag. That skips
 
 ## A record that the parser refuses
 
-The embedding materializer no longer stops at such a record (ADR-031). It counts the record as
+The feature materializer and the embedding materializer (ADR-031) do not stop at such a record. The embedding materializer counts the record as
 `rejected_tombstone`, `rejected_invalid_encoding`, `rejected_invalid_json` or
 `rejected_embedding_contract_violation`, writes a line `Record rejected` with the reason, the partition and the
 offset to its log, and reads on. [stream-records-rejected.md](stream-records-rejected.md) has the steps for that case.
 
-The service stops only when more than `--max-consecutive-rejected` records in a row (default 100) are rejected.
+The feature materializer counts a record that does not match its spec as `rejected_feature_contract_violation`
+instead. Either command stops only when more than `--max-consecutive-rejected` records in a row (default 100) are rejected.
 The log then names the last record (`N records in a row were rejected, the last at offset X`), and the committed
 offset stands on it. The cause is a producer that breaks the contract for every record, so fix the producer first.
 A restart begins at the record that went over the limit, skips it and reads on, and it counts from 0 again, so it

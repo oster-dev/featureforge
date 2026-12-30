@@ -239,7 +239,9 @@ Preserved and tested:
 
 Feast 0.66.0's default Redis path was observed to skip equal-timestamp writes,
 so an unchanged Feast push is not assumed to support provisional same-window
-corrections. Do not disable deduplication globally and do not alter observation
+corrections. The same was observed with 0.69.0 on `feast materialize`; no test in the repository records
+either observation. A window of the generic job that becomes empty publishes no record, so the online value stays until its TTL.
+ADR-034 (proposed, not implemented) is the plan for it. Do not disable deduplication globally and do not alter observation
 timestamps to force updates through. Any replacement store must pass the
 existing correction, concurrency and replay tests first. The Cassandra store did that through the
 contract suite of ADR-013 before the materializer was allowed to write to it.
@@ -350,7 +352,7 @@ flowchart LR
 | Baseline and compatibility | Released batch behavior preserved, dependencies inventoried, import provenance recorded | Nothing | Done |
 | First streaming vertical slice | Play-count slice, validation-to-online behavior, common read interface | Nothing | Done |
 | Corrections and historical publication | Skip rate and late corrections. Spec model, exact reference and one generic Flink job for all features, hand-written jobs removed. The generic job scales over partitions with one watermark per partition (ADR-019). Spec-driven store and materializer, proven end to end for a YAML-only feature. History, evidence append, published-as-of retrieval and its parity with Redis over a bounded replay (ADR-010, ADR-011). Event fact table (ADR-015) | gap detection inside the history | In progress |
-| Online stores and feature serving | `OnlineStore` protocol with one contract suite for Redis and Cassandra (ADR-013). Feature serving service with a status per value, a reader per backend, and drills for a stopped and a slow Redis and for a stopped Redis and a stopped Cassandra under load (ADR-016) | Several Cassandra nodes, a deadline over the whole request, an asynchronous Cassandra reader | In progress |
+| Online stores and feature serving | `OnlineStore` protocol with one contract suite for Redis and Cassandra (ADR-013). Feature serving service with a status per value, a reader per backend, and drills for a stopped and a slow Redis and for a stopped Redis and a stopped Cassandra under load (ADR-016) | Several Cassandra nodes, a deadline over the whole request (only the Redis read has one), an asynchronous Cassandra reader | In progress |
 | Mixed-feature ML workflow | Label specs (ADR-012), training datasets in two modes (ADR-014), the `build-training-dataset` command, the dataset loader and the Arrow batch loader, a Metaflow flow with MLflow tracking and a registry gate on a staging stack (ADR-018) | Label audit of the source, batch-only against batch-plus-stream comparison, model-backed inference, promotion and rollback | In progress |
 | Operations and application release | Service and streaming metrics, dashboards, alert rules with runbooks, an optional Slack channel, eleven recovery drills, a 48 h soak of the whole stack, releases 1.0.0 and 1.1.0, benchmarks with a runner and a compare script, clean-clone quickstart, dev container, tour notebook | Table maintenance under load, metrics of the stores | In progress |
 

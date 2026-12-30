@@ -1,7 +1,7 @@
 # Runbook: embedding service, backend errors, stale entries and slow lookups
 
 Alerts: `EmbeddingServiceBackendErrors` (critical), `EmbeddingServiceStaleEntries` (warning),
-`EmbeddingServiceLatencyHigh` (warning).
+`EmbeddingServiceLatencyHigh` (warning), `EmbeddingServiceMissingEntries` (warning).
 
 They read the embedding metrics of the endpoint `POST /v1/embeddings/lookup` (ADR-028). The
 `FeatureService*` alerts read other metrics and stay silent for it.
@@ -50,7 +50,8 @@ The alert compares the p99 of the lookup duration with 50 ms, the default budget
 
 A vector that nobody refreshes for 48 hours expires from Redis (`online.ttl`) and the entry turns
 `missing`. A long stop of the materializer therefore ends in `missing` and not in `stale`, and
-neither alert fires for `missing`.
+`EmbeddingServiceMissingEntries` reports it when more than half of the entries are `missing` for
+ten minutes. Requests for entities without any vector count too.
 
 ## What to do
 

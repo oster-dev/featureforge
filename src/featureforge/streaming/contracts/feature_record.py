@@ -146,7 +146,7 @@ def record_layout(
     keys = tuple(spec.keys)
     counters = counter_names(spec)
     derived = tuple(spec.derived)
-    taken = (*BASE_FIELDS, *keys, *counters, *derived)
+    taken = (*BASE_FIELDS, "spec_version", *keys, *counters, *derived)
     if len(set(taken)) != len(taken):
         raise ValueError(f"record field names of spec {spec.name} must be unique")
     return keys, counters, derived
@@ -229,6 +229,12 @@ class RecordDecoder:
         if not isinstance(data, dict):
             raise ValueError("record must be a JSON object")
 
+        # Optional: records of version 1 jobs and stored values do not carry it.
+        if "spec_version" in data:
+            version = data.pop("spec_version")
+            if type(version) is not int or version != spec.version:
+                raise ValueError(f"spec_version must be {spec.version}, got {version!r}")
+
         if data.keys() != expected:
             raise ValueError(
                 f"record fields do not match spec {spec.name}: "
@@ -296,8 +302,8 @@ class RecordDecoder:
                     expected_value = None
                 else:
                     expected_value = compile_expression(expression)(counts)
-            except ZeroDivisionError as exc:
-                raise ValueError(f"{name} cannot be evaluated for these counts") from exc
+            except ZeroDivisionError:
+                expected_value = None
             if value is None:
                 if expected_value is not None:
                     raise ValueError(f"{name} must be a number")

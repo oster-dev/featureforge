@@ -93,6 +93,20 @@ def _eval(node: ast.AST, names: Mapping[str, Any]) -> Any:
     raise ValueError(f"unsupported expression node {type(node).__name__}")
 
 
+def evaluate_derived(expr: str, values: Mapping[str, Any]) -> Any:
+    """The value of a derived expression, or None if it has none (ADR-008).
+
+    It has none when a referenced value is missing or when the evaluation divides by zero.
+    Only the branches that are evaluated count, so a guarded division keeps its value.
+    """
+    if any(values[name] is None for name in _names(expr)):
+        return None
+    try:
+        return evaluate_expression(expr, values)
+    except ZeroDivisionError:
+        return None
+
+
 def referenced_event_fields(spec: FeatureSpec) -> set[str]:
     fields = set(spec.keys) | {spec.dedupe.key, "event_time"}
     for agg in spec.aggregations:
@@ -215,7 +229,7 @@ def evaluate_spec(
     """Evaluate every aggregation and derived value over (t - size, t].
 
     Identities are validated across the entire input before any filtering.
-    Missing values (an empty avg, min or max) are None, never zero.
+    Missing values (an empty avg, min or max, or a division by zero) are None, never zero.
     """
     validate_event_fields(spec)
     _check_entity(spec, entity)
@@ -259,10 +273,7 @@ def evaluate_spec(
         values[agg.name] = _aggregate(agg, matched)
 
     for name, expr in spec.derived.items():
-        refs = names_in(expr)
-        values[name] = (
-            None if any(values[ref] is None for ref in refs) else evaluate_expression(expr, values)
-        )
+        values[name] = evaluate_derived(expr, values)
 
     return SpecResult(spec.name, cutoff, window_start, values)
 

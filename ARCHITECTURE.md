@@ -76,7 +76,7 @@ flowchart TB
 
     subgraph Ops["Operations"]
         direction LR
-        PROM[Prometheus and Grafana<br/>18 alert rules · runbooks] --- DRILL[Recovery drills<br/>11 reports]
+        PROM[Prometheus and Grafana<br/>25 alert rules · runbooks] --- DRILL[Recovery drills<br/>11 reports]
     end
 
     GEN --> PD
@@ -108,7 +108,7 @@ flowchart TB
 | Training datasets | Spark: features from events (`event_time`) or from a pinned history snapshot (`published_as_of`), a label from events, Parquet by UTC day and a manifest |
 | Batch path v1: retrieval and materialization | Feast, point-in-time joins |
 | ML workflow | A Metaflow flow trains from a training dataset, MLflow tracks the run with the lineage of the dataset and registers a model behind a gate (ADR-018) |
-| Observability | Prometheus metrics of the service, the streaming commands, the embedding materializer and Flink, provisioned Grafana dashboards, eighteen alert rules with runbooks, an optional Slack channel, an open-load benchmark with a compare script |
+| Observability | Prometheus metrics of the service, the streaming commands, the embedding materializer and Flink, provisioned Grafana dashboards, 25 alert rules with runbooks, an optional Slack channel, an open-load benchmark with a compare script |
 | Recovery | Eleven recovery drills with a report each ([docs/drills/](docs/drills/README.md)) |
 | Quality | pytest, Ruff, mypy, nine CI jobs |
 
@@ -555,8 +555,12 @@ sequenceDiagram
 - **Fallback per feature.** `omit` (default) keeps the status and a null value, `default_value`
   returns the configured values, and `fail` answers the whole request with 503 when that feature
   is a `backend_error`. `missing` is a data state and never fails a request.
-- **Budget.** 50 ms per request by default, enforced as the socket timeout of the store client. It
-  is not a deadline over the whole request: validation and serialization come on top.
+- **Budget.** 50 ms per request by default, enforced as the socket timeout of the store client. A
+  Redis lookup also has a deadline (`--deadline-ms`, default the budget) that includes the wait for a pool
+  connection. It is not a deadline over the whole request: validation and serialization come on top, and a
+  running Cassandra read is not interrupted.
+- **Limits.** 413 above `--max-body-bytes` (1 MiB), 422 for over-long names and entity values, and 503 when
+  32 similarity searches already wait.
 - **No retries** in the request path. A retry hides tail latency inside the budget.
 - **Readers.** The Redis reader makes one `MGET` over the keys of all pairs and reads on the
   event loop with `redis.asyncio`. The Cassandra reader makes one partition read per entity,
@@ -599,7 +603,7 @@ flowchart LR
     FLINK[Flink JobManager<br/>and TaskManager] -->|built-in metrics| PROM
     BENCH[Benchmark service<br/>port 18080] -->|job feature-service-benchmark| PROM
     PROM --> GRAF[Grafana dashboards<br/>service · streaming]
-    PROM --> RULES[18 alert rules<br/>each with a runbook]
+    PROM --> RULES[25 alert rules<br/>each with a runbook]
     LOAD[Open-load benchmark] --> BENCH
     LOAD --> REP[(Report per run<br/>commit, machine, raw data)]
     REP --> CMP[Compare script<br/>a change must exceed the noise]
@@ -626,10 +630,10 @@ last poll and the number of reachable brokers, and Prometheus scrapes the built-
 
 ### Alert rules
 
-Eighteen rules in [`alerts.yml`](docker/prometheus/alerts.yml): six for the serving path (down, backend
-errors, failing requests, stale entries, latency, event loop lag), six for the streaming path (a
+25 rules in [`alerts.yml`](docker/prometheus/alerts.yml): eight for the serving path (down, backend
+errors, failing requests, stale entries, missing entries, internal errors, latency, event loop lag), ten for the streaming path (a
 Flink target down, a broker that cannot be reached, a command that stopped polling, a command that was
-stopped, a lag that does not fall, rejected events), four for the embedding endpoint (backend errors, stale entries, the latency of the lookup and the latency of the similarity search) and two for the table maintenance (a stale run and an unreachable Pushgateway). Each names a runbook under `docs/runbooks/` and
+stopped, a lag that does not fall, no records, rejected events, no running Flink job, a restarting job, failing checkpoints), five for the embedding endpoint (backend errors, stale entries, missing entries, the latency of the lookup and the latency of the similarity search) and two for the table maintenance (a stale run and an unreachable Pushgateway). Each names a runbook under `docs/runbooks/` and
 fires in a `promtool` unit test. An Alertmanager routes each alert to a webhook sink in the Compose stack. An optional override adds a Slack channel ([docs/alert-delivery.md](docs/alert-delivery.md)). The default stack and CI reach only the sink.
 
 ### Recovery drills
@@ -763,8 +767,8 @@ Planned and **not implemented**: a list default for the fallback, metrics of the
 - The event fact table has one writer and no retention, and its append slows down with the
   number of data files. A manual command compacts the settled days (ADR-020).
 - Cassandra runs as one local node. Replication and the failure of a node are not shown.
-- Serving is measured on one laptop with one service process. The budget is a socket timeout
-  and not a deadline over the whole request. Rare bursts of `backend_error` from timeouts
+- Serving is measured on one laptop with one service process. The budget is a socket timeout,
+  plus a read deadline on Redis, and not a deadline over the whole request. Rare bursts of `backend_error` from timeouts
   appeared with both backends, and the cause is open ([docs/benchmarks.md](docs/benchmarks.md)).
 - Alert rules reach an Alertmanager and a webhook sink. A Slack channel is an optional override. Eleven recovery drills ran on one laptop with one
   small setup each. A 30 h soak of the generic Flink job passed ([report](docs/benchmarks/soak-stream-job.md)). A 48 h soak of the whole stack passed at 10 events per second ([report](docs/soak-full-stack.md)). Table maintenance under load is not shown.
@@ -807,6 +811,7 @@ Planned and **not implemented**: a list default for the fallback, metrics of the
 | [031](docs/adr/ADR-031-embedding-rejected-records.md) | Rejected records in the embedding materializer |
 | [032](docs/adr/ADR-032-embedding-similarity-search.md) | Similarity search over the vectors of an embedding |
 | [033](docs/adr/ADR-033-embedding-cassandra-reader.md) | The Cassandra reader for embeddings |
+| [034](docs/adr/ADR-034-empty-windows.md) | Values for windows that become empty (proposed) |
 
 ## Principles
 

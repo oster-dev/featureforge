@@ -558,3 +558,227 @@ tests:
   - eval_time: 15m
     alertname: EmbeddingSearchLatencyHigh
     exp_alerts: []
+# Expired values turn from stale into missing: the missing alert takes over
+- interval: 1m
+  input_series:
+  - series: featureforge_lookup_entries_total{backend="redis",status="ok"}
+    values: 0+10x60
+  - series: featureforge_lookup_entries_total{backend="redis",status="stale"}
+    values: 0+90x20 1800+0x40
+  - series: featureforge_lookup_entries_total{backend="redis",status="missing"}
+    values: 0x20 0+90x40
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: FeatureServiceStaleEntries
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: More than 10 percent of the entries are stale
+        description: Values are older than the freshness SLO of their spec. The Flink job or the materializer may be behind. The threshold is a starting value.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/feature-service-stale-entries.md
+  - eval_time: 15m
+    alertname: FeatureServiceMissingEntries
+    exp_alerts: []
+  - eval_time: 45m
+    alertname: FeatureServiceStaleEntries
+    exp_alerts: []
+  - eval_time: 45m
+    alertname: FeatureServiceMissingEntries
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: More than half of the entries are missing
+        description: The store has no value for most requested entities. Values that expired by their TTL turn from stale into missing, so the stale alert ends while the pipeline is still down. Requests for entities without any history count too. The threshold is a starting value.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/feature-service-stale-entries.md
+- interval: 15s
+  input_series:
+  - series: featureforge_lookup_entries_total{backend="redis",status="ok"}
+    values: 0+100x80
+  - series: featureforge_lookup_entries_total{backend="redis",status="missing"}
+    values: 0+10x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: FeatureServiceMissingEntries
+    exp_alerts: []
+- interval: 15s
+  input_series:
+  - series: featureforge_embedding_entries_total{backend="redis",status="ok"}
+    values: 0+10x80
+  - series: featureforge_embedding_entries_total{backend="redis",status="missing"}
+    values: 0+90x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: EmbeddingServiceMissingEntries
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: More than half of the embedding entries are missing
+        description: The store has no vector for most requested entities. Vectors that expired by their TTL turn from stale into missing. Requests for entities without any vector count too. The threshold is a starting value.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/embedding-service.md
+- interval: 15s
+  input_series:
+  - series: featureforge_embedding_entries_total{backend="redis",status="ok"}
+    values: 0+100x80
+  - series: featureforge_embedding_entries_total{backend="redis",status="missing"}
+    values: 0+10x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: EmbeddingServiceMissingEntries
+    exp_alerts: []
+- interval: 15s
+  input_series:
+  - series: featureforge_internal_errors_total
+    values: 0+1x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: FeatureServiceInternalErrors
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: The service answers requests with 500
+        description: A request ended in an unhandled error. It is in none of the request counters, and its traceback is in the log of the service.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/feature-service-backend-errors.md
+- interval: 15s
+  input_series:
+  - series: featureforge_internal_errors_total
+    values: 0+0x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: FeatureServiceInternalErrors
+    exp_alerts: []
+- interval: 15s
+  input_series:
+  - series: flink_jobmanager_numRunningJobs{job="flink-jobmanager",instance="jobmanager:9249"}
+    values: 1x20 0x60
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: FlinkNoRunningJob
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+        job: flink-jobmanager
+        instance: jobmanager:9249
+      exp_annotations:
+        summary: The JobManager runs no job
+        description: A job ran within the last day and none runs now. It failed for good or was cancelled, and the features stop updating. The alert ends one day after the last running job.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/flink-target-down.md
+- interval: 15s
+  input_series:
+  - series: flink_jobmanager_numRunningJobs{job="flink-jobmanager",instance="jobmanager:9249"}
+    values: 1x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: FlinkNoRunningJob
+    exp_alerts: []
+# A cluster that never ran a job raises nothing
+- interval: 15s
+  input_series:
+  - series: flink_jobmanager_numRunningJobs{job="flink-jobmanager",instance="jobmanager:9249"}
+    values: 0x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: FlinkNoRunningJob
+    exp_alerts: []
+- interval: 15s
+  input_series:
+  - series: flink_jobmanager_job_numRestarts{job="flink-jobmanager",instance="jobmanager:9249",job_name="features"}
+    values: 0+1x80
+  - series: flink_jobmanager_job_numberOfFailedCheckpoints{job="flink-jobmanager",instance="jobmanager:9249",job_name="features"}
+    values: 0+1x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: FlinkJobRestarting
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        job: flink-jobmanager
+        instance: jobmanager:9249
+        job_name: features
+      exp_annotations:
+        summary: A Flink job restarts over and over
+        description: The job restarted more than three times within ten minutes. It can count as running between two attempts and make no progress. The threshold is a starting value.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/flink-target-down.md
+  - eval_time: 15m
+    alertname: FlinkCheckpointsFailing
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        job: flink-jobmanager
+        instance: jobmanager:9249
+        job_name: features
+      exp_annotations:
+        summary: Checkpoints of a Flink job fail
+        description: Checkpoints have failed for some time. After a failure the job replays from the last checkpoint that succeeded, which gets older.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/flink-target-down.md
+- interval: 15s
+  input_series:
+  - series: flink_jobmanager_job_numRestarts{job="flink-jobmanager",instance="jobmanager:9249",job_name="features"}
+    values: 0x20 1x60
+  - series: flink_jobmanager_job_numberOfFailedCheckpoints{job="flink-jobmanager",instance="jobmanager:9249",job_name="features"}
+    values: 0x80
+  alert_rule_test:
+  - eval_time: 15m
+    alertname: FlinkJobRestarting
+    exp_alerts: []
+  - eval_time: 15m
+    alertname: FlinkCheckpointsFailing
+    exp_alerts: []
+# The loop polls and no record arrives. The embedding materializer is left out
+- interval: 15s
+  input_series:
+  - series: featureforge_stream_last_poll_timestamp_seconds{component="materializer",job="materializer",instance="host:9100",topic="features.test.v1"}
+    values: 0+15x240
+  - series: featureforge_stream_records_total{component="materializer",job="materializer",instance="host:9100",topic="features.test.v1",outcome="stored"}
+    values: 100+0x240
+  - series: featureforge_stream_last_poll_timestamp_seconds{component="materializer",job="embedding-materializer",instance="host:9100",topic="user-embeddings.validated.v1"}
+    values: 0+15x240
+  alert_rule_test:
+  - eval_time: 20m
+    alertname: StreamNoRecords
+    exp_alerts: []
+  - eval_time: 45m
+    alertname: StreamNoRecords
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        component: materializer
+        job: materializer
+        instance: host:9100
+        topic: features.test.v1
+      exp_annotations:
+        summary: A materializer has read no record for 30 minutes
+        description: The command polls Kafka and receives nothing, so the online values age. This does not depend on lookups. The producer, the Flink job or the topic is the likely cause. A topic without any traffic raises it too.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-command-stalled.md
+# Not one record since the start
+- interval: 15s
+  input_series:
+  - series: featureforge_stream_last_poll_timestamp_seconds{component="materializer",job="materializer",instance="host:9100",topic="features.test.v1"}
+    values: 0+15x240
+  alert_rule_test:
+  - eval_time: 45m
+    alertname: StreamNoRecords
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+        component: materializer
+        job: materializer
+        instance: host:9100
+        topic: features.test.v1
+      exp_annotations:
+        summary: A materializer has read no record for 30 minutes
+        description: The command polls Kafka and receives nothing, so the online values age. This does not depend on lookups. The producer, the Flink job or the topic is the likely cause. A topic without any traffic raises it too.
+        runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-command-stalled.md
+- interval: 15s
+  input_series:
+  - series: featureforge_stream_last_poll_timestamp_seconds{component="materializer",job="materializer",instance="host:9100",topic="features.test.v1"}
+    values: 0+15x240
+  - series: featureforge_stream_records_total{component="materializer",job="materializer",instance="host:9100",topic="features.test.v1",outcome="stored"}
+    values: 0+10x240
+  alert_rule_test:
+  - eval_time: 45m
+    alertname: StreamNoRecords
+    exp_alerts: []

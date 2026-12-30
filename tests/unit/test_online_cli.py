@@ -149,3 +149,34 @@ def test_cli_forwards_the_skip_rate_key_prefix(monkeypatch, capsys):
     assert main() == 0
     assert captured["skip_rate_key_prefix"] == "custom:skip-rate"
     capsys.readouterr()
+
+
+@pytest.mark.parametrize("arguments", [(), ("--stream-key-prefix", "custom:plays")])
+def test_the_play_count_namespace_comes_from_the_spec_unless_overridden(
+    monkeypatch, capsys, arguments
+):
+    from featureforge.streaming import online_store
+
+    prefixes = []
+
+    class Store:
+        def __init__(self, _client, *, key_prefix=None):
+            prefixes.append(key_prefix)
+
+        def read(self, _user_id):
+            return None
+
+    monkeypatch.setattr(online_store, "RedisUserPlayCountStore", Store)
+    real = OnlineFeatureClient.from_local.__func__
+
+    def only_the_play_count(cls, **kwargs):
+        client = real(cls, **kwargs)
+        client._stream_reader("user_000290")
+        return FakeClient(response=OnlineFeatureResponse(reference_time=REFERENCE, features=()))
+
+    monkeypatch.setattr(OnlineFeatureClient, "from_local", classmethod(only_the_play_count))
+    set_arguments(monkeypatch, *arguments)
+
+    assert main() == 0
+    assert prefixes == [arguments[1] if arguments else None]
+    capsys.readouterr()

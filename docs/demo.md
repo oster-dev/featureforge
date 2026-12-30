@@ -125,7 +125,7 @@ generation contracts evolve.
 ```bash
 docker compose exec -T redis redis-cli ping            # PONG
 find output/offline_store -name features.parquet       # six partitions per view
-pytest -v tests/integration/test_online_serving.py     # 5 passed
+pytest -v tests/integration/test_online_serving.py     # 7 passed
 ```
 
 The serving suite checks user and content parity against the latest offline
@@ -820,7 +820,8 @@ demo_user_unknown    missing       - -                -  -
   Flink. Demo C part 7 shows the path from events.
 - The service is one process on one machine, and the local Cassandra is one node. Nothing here
   shows replication, several processes or a production load.
-- The budget of 50 ms is a socket timeout per operation, not a deadline over the whole request.
+- The budget of 50 ms is a socket timeout per operation, plus a read deadline for a Redis lookup. It is not a
+  deadline over the whole request.
 - The alert rules reach only a webhook sink unless the optional Slack channel is configured
   ([alert delivery](alert-delivery.md)), and the smoke run is not a measurement.
 
@@ -854,7 +855,7 @@ Current status: see the badge in the [README](../README.md) and the
 
 ![Redis and Feast serving integration succeeded](images/ci-redis-and-feast-serving-integration.png)
 
-The baseline job skips the five online-serving tests on purpose, because they
+The baseline job skips the seven online-serving tests on purpose, because they
 need Redis, applied Feast definitions and materialized values. The serving job
 runs them with zero skips.
 

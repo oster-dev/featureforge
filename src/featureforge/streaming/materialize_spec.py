@@ -4,12 +4,15 @@ import argparse
 import contextlib
 import json
 import logging
+import signal
+import threading
+import time
 from collections import Counter
 from collections.abc import Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
-from confluent_kafka import Consumer, KafkaException, TopicPartition
+from confluent_kafka import Consumer, KafkaError, KafkaException, TopicPartition
 from redis import Redis
 
 from featureforge.spec.loader import load_spec
@@ -37,6 +40,10 @@ def open_history(arguments: argparse.Namespace, spec: FeatureSpec) -> HistoryTab
     return HistoryTable(open_catalog(Path(root), catalog_url), spec)
 
 
+DEFAULT_COMMIT_INTERVAL_SECONDS = 5.0
+DEFAULT_MAX_CONSECUTIVE_REJECTED = 100
+
+
 def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Materialize spec-driven feature updates from Kafka into Redis."
@@ -52,6 +59,21 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--cassandra-local-dc", default="datacenter1")
     parser.add_argument("--keyspace", default=DEFAULT_KEYSPACE)
     parser.add_argument("--commit-every", type=int, default=1000)
+    parser.add_argument(
+        "--max-consecutive-rejected",
+        type=int,
+        default=DEFAULT_MAX_CONSECUTIVE_REJECTED,
+        help=(
+            "Stop the run when more than this many records in a row are rejected "
+            "(default %(default)s). A valid record resets the count."
+        ),
+    )
+    parser.add_argument(
+        "--commit-interval-seconds",
+        type=float,
+        default=DEFAULT_COMMIT_INTERVAL_SECONDS,
+        help="Settle pending evidence and the offset after this many seconds, also when no record arrives.",
+    )
     parser.add_argument("--bounded", action="store_true")
     parser.add_argument(
         "--history-root",
@@ -107,6 +129,91 @@ def open_online_store(arguments: argparse.Namespace, spec: FeatureSpec) -> Itera
         raise ValueError(f"online store {backend} is not supported")
 
 
+STARTUP_RETRY_SECONDS = 60.0
+STARTUP_RETRY_DELAY_SECONDS = 2.0
+EMPTY_TOPIC_LOG_SECONDS = 60.0
+COORDINATOR_ERRORS = frozenset(
+    {
+        KafkaError.COORDINATOR_LOAD_IN_PROGRESS,
+        KafkaError.COORDINATOR_NOT_AVAILABLE,
+        KafkaError.NOT_COORDINATOR,
+    }
+)
+
+
+def read_committed(
+    consumer: Consumer,
+    partition: TopicPartition,
+    stop: threading.Event,
+    *,
+    timeout_seconds: float = STARTUP_RETRY_SECONDS,
+    delay_seconds: float = STARTUP_RETRY_DELAY_SECONDS,
+) -> TopicPartition:
+    """Read the committed offset and retry while the group coordinator is not ready.
+
+    A broker that has just started answers with NOT_COORDINATOR for a short time. Any other
+    error, a stop signal or the end of the time limit raises the error as before.
+    """
+    deadline = time.monotonic() + timeout_seconds
+    while True:
+        try:
+            committed = consumer.committed([partition], timeout=10)[0]
+        except KafkaException as caught:
+            failure = caught
+        else:
+            if committed.error is None:
+                return committed
+            failure = KafkaException(committed.error)
+
+        error = failure.args[0]
+        if error.code() not in COORDINATOR_ERRORS or stop.is_set() or time.monotonic() >= deadline:
+            raise failure
+
+        LOGGER.warning(
+            "The group coordinator is not ready (%s), retrying in %.0f s",
+            error.name(),
+            delay_seconds,
+        )
+        stop.wait(delay_seconds)
+
+
+def wait_for_first_record(
+    consumer: Consumer,
+    partition: TopicPartition,
+    topic: str,
+    stop: threading.Event,
+    metrics: StreamMetrics,
+    *,
+    delay_seconds: float = STARTUP_RETRY_DELAY_SECONDS,
+) -> tuple[int, int] | None:
+    """Wait until an empty topic holds a record. Return None when the stop signal comes first.
+
+    The wait counts as a poll, so StreamCommandNotPolling does not fire on an empty topic.
+    """
+    last_log: float | None = None
+    while not stop.is_set():
+        low, high = consumer.get_watermark_offsets(partition, timeout=10, cached=False)
+        metrics.polled()
+        if low != high:
+            return low, high
+
+        now = time.monotonic()
+        if last_log is None or now - last_log >= EMPTY_TOPIC_LOG_SECONDS:
+            LOGGER.info("Topic %s holds no record yet, waiting", topic)
+            last_log = now
+        stop.wait(delay_seconds)
+    return None
+
+
+def rejection_reason(error: ValueError) -> str:
+    """The outcome of a record that the parser refuses; the names follow the event writer."""
+    if isinstance(error, UnicodeDecodeError):
+        return "rejected_invalid_encoding"
+    if isinstance(error, json.JSONDecodeError):
+        return "rejected_invalid_json"
+    return "rejected_feature_contract_violation"
+
+
 def commit_offset(
     consumer: Consumer,
     partition: TopicPartition,
@@ -143,9 +250,26 @@ def settle(
     commit_offset(consumer, partition, next_offset)
 
 
-def materialize(arguments: argparse.Namespace, spec: FeatureSpec) -> Counter:
+def materialize(
+    arguments: argparse.Namespace,
+    spec: FeatureSpec,
+    stop: threading.Event | None = None,
+) -> Counter:
+    if stop is None:
+        stop = threading.Event()
+    arguments = argparse.Namespace(
+        **{
+            "commit_interval_seconds": DEFAULT_COMMIT_INTERVAL_SECONDS,
+            "max_consecutive_rejected": DEFAULT_MAX_CONSECUTIVE_REJECTED,
+            **vars(arguments),
+        }
+    )
     if arguments.commit_every < 1:
         raise ValueError("--commit-every must be positive")
+    if arguments.commit_interval_seconds <= 0:
+        raise ValueError("--commit-interval-seconds must be positive")
+    if arguments.max_consecutive_rejected < 1:
+        raise ValueError("--max-consecutive-rejected must be positive")
 
     topic = arguments.topic or default_topic(spec)
     results: Counter = Counter()
@@ -181,22 +305,21 @@ def materialize(arguments: argparse.Namespace, spec: FeatureSpec) -> Counter:
             partition_id = next(iter(topic_metadata.partitions))
             partition = TopicPartition(topic, partition_id)
 
-            low, high = consumer.get_watermark_offsets(
-                partition,
-                timeout=10,
-                cached=False,
-            )
+            low, high = consumer.get_watermark_offsets(partition, timeout=10, cached=False)
 
             if low == high:
-                raise RuntimeError(
-                    f"No readable records in topic {topic!r}: "
-                    f"earliest_available_offset={low}, end_offset={high}. "
-                    "Refusing to materialize an empty Kafka range."
-                )
+                if arguments.bounded:
+                    raise RuntimeError(
+                        f"No readable records in topic {topic!r}: "
+                        f"earliest_available_offset={low}, end_offset={high}. "
+                        "Refusing to materialize an empty Kafka range."
+                    )
+                watermarks = wait_for_first_record(consumer, partition, topic, stop, metrics)
+                if watermarks is None:
+                    return results
+                low, high = watermarks
 
-            committed = consumer.committed([partition], timeout=10)[0]
-            if committed.error is not None:
-                raise KafkaException(committed.error)
+            committed = read_committed(consumer, partition, stop)
 
             start = committed.offset if committed.offset >= 0 else low
             start = max(start, low)
@@ -219,26 +342,29 @@ def materialize(arguments: argparse.Namespace, spec: FeatureSpec) -> Counter:
                 )
                 return results
 
-            consumer.assign(
-                [
-                    TopicPartition(
-                        topic,
-                        partition_id,
-                        start,
-                    )
-                ]
-            )
+            consumer.assign([TopicPartition(topic, partition_id, start)])
 
             since_commit = 0
             last_offset = None
+            consecutive_rejected = 0
+            last_settle = time.monotonic()
 
-            while True:
+            while not stop.is_set():
                 message = consumer.poll(timeout=1.0)
                 metrics.polled()
 
                 if message is None:
                     position = start if last_offset is None else last_offset + 1
                     metrics.observe_lag(consumer, partition, position)
+                    if (
+                        since_commit
+                        and last_offset is not None
+                        and time.monotonic() - last_settle >= arguments.commit_interval_seconds
+                    ):
+                        settle(consumer, partition, last_offset + 1, history, pending)
+                        metrics.committed(consumer, partition, last_offset + 1)
+                        since_commit = 0
+                        last_settle = time.monotonic()
                     continue
 
                 if message.error():
@@ -246,24 +372,61 @@ def materialize(arguments: argparse.Namespace, spec: FeatureSpec) -> Counter:
 
                 metrics.saw(message)
 
+                record = None
+                reason = ""
+                detail = ""
                 try:
                     payload = message.value()
                     if payload is None:
-                        raise ValueError("Feature tombstones are not supported")
+                        reason = "rejected_tombstone"
+                        detail = "Feature tombstones are not supported"
+                    else:
+                        record = parse_feature_record(payload, spec, composite_keys=True)
+                except ValueError as error:
+                    reason = rejection_reason(error)
+                    detail = str(error)
 
-                    record = parse_feature_record(payload, spec, composite_keys=True)
-                    outcome = store.write(record)
-                    results[outcome] += 1
-                    metrics.record(outcome)
-                    if history is not None and outcome != "stale":
-                        pending.append(Evidence(record=record, published_at=datetime.now(UTC)))
-                except Exception:
-                    LOGGER.exception(
-                        "Materialization failed at partition=%s offset=%s",
+                if record is None:
+                    LOGGER.warning(
+                        "Record rejected: reason=%s partition=%s offset=%s detail=%s",
+                        reason,
                         message.partition(),
                         message.offset(),
+                        detail,
                     )
-                    raise
+                    results[reason] += 1
+                    metrics.record(reason)
+                    consecutive_rejected += 1
+                    if consecutive_rejected > arguments.max_consecutive_rejected:
+                        if since_commit and last_offset is not None:
+                            settle(consumer, partition, last_offset + 1, history, pending)
+                            metrics.committed(consumer, partition, last_offset + 1)
+                        raise RuntimeError(
+                            f"{consecutive_rejected} records in a row were rejected, "
+                            f"the last at offset {message.offset()}: {detail}"
+                        )
+                else:
+                    consecutive_rejected = 0
+                    try:
+                        outcome = store.write(record)
+                        results[outcome] += 1
+                        metrics.record(outcome)
+                        if history is not None and outcome != "stale":
+                            pending.append(Evidence(record=record, published_at=datetime.now(UTC)))
+                    except Exception:
+                        LOGGER.exception(
+                            "Materialization failed at partition=%s offset=%s",
+                            message.partition(),
+                            message.offset(),
+                        )
+                        # The records before this one are in the store. Their evidence would
+                        # be lost with the process, because a replay finds them stale.
+                        if since_commit and last_offset is not None:
+                            try:
+                                settle(consumer, partition, last_offset + 1, history, pending)
+                            except Exception:
+                                LOGGER.exception("Settling before the stop failed")
+                        raise
 
                 message_offset = message.offset()
                 if message_offset is None:
@@ -271,10 +434,14 @@ def materialize(arguments: argparse.Namespace, spec: FeatureSpec) -> Counter:
                 last_offset = message_offset
                 since_commit += 1
 
-                if since_commit >= arguments.commit_every:
+                if (
+                    since_commit >= arguments.commit_every
+                    or time.monotonic() - last_settle >= arguments.commit_interval_seconds
+                ):
                     settle(consumer, partition, last_offset + 1, history, pending)
                     metrics.committed(consumer, partition, last_offset + 1)
                     since_commit = 0
+                    last_settle = time.monotonic()
 
                 if arguments.bounded and last_offset + 1 >= high:
                     break
@@ -296,7 +463,10 @@ def main(argv: list[str] | None = None) -> None:
 
     arguments = parse_arguments(argv)
     spec = load_spec(arguments.spec)
-    results = materialize(arguments, spec)
+    stop = threading.Event()
+    for signum in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(signum, lambda *_: stop.set())
+    results = materialize(arguments, spec, stop)
     print(
         json.dumps(
             {"store_results": dict(sorted(results.items()))},

@@ -12,7 +12,7 @@
 
 </div>
 
-Last updated 2026-11-25.
+Last updated 2026-12-30.
 
 > [!NOTE]
 > This document explains how the parts fit together and why they were built this way.
@@ -193,7 +193,8 @@ A value is never replaced by a silent zero. A reader raises when its backend fai
 partial result, so the service marks every entry of that request. The per-feature fallback policy is
 `omit`, `default_value` or `fail`, and `fail` answers 503. There are no retries in the request path,
 because a retry hides tail latency inside the budget. The budget is 50 ms per request, enforced as a
-socket timeout per operation and not as a deadline over the whole request. The response states that it is not an atomic snapshot.
+socket timeout per operation. A Redis lookup also has a read deadline that includes the wait for a pool
+connection. Neither is a deadline over the whole request. The response states that it is not an atomic snapshot.
 
 **Measured numbers** (one laptop, one service process, details and limits in
 [docs/benchmarks.md](benchmarks.md)):
@@ -321,6 +322,7 @@ The full list is in [STATUS.md](../STATUS.md). The ones that shape the design:
   event writer, the validation job and the feature topic read one partition.
 - The Flink job and the Spark backfill support every aggregation of the spec language. `published_as_of` needs one entity key.
 - A `last_k` is stored under `window_replace` and served as a JSON array, and `approx_distinct` is computed by the Flink job and the Spark backfill, and its estimate is parsed and stored as a plain integer. `sum`, `min` and `max`, and `avg` as a derived value, are served with `componentwise_monotonic`.
+- A window that becomes empty publishes no record, so serving keeps the last value until `online.ttl` expires, while training in `event_time` mode computes the empty value ([ADR-034](adr/ADR-034-empty-windows.md), proposed).
 - The event table has one writer and no retention. Its append slows down with the number of
   data files (about 4 ms per file). A manual Spark command merges the files of the settled days
   ([ADR-020](adr/ADR-020-iceberg-table-maintenance.md)). Snapshot expiry is a manual command

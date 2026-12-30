@@ -6,6 +6,10 @@
 
 Every report names the setup, the result, what it shows and what it does not show. All runs are local, on one laptop, with synthetic data. A result is a measurement of that run, not a guarantee.
 
+Raw data is committed only for the drills under [`data/`](data/): the Redis and Cassandra outages and the
+embedding drills. For the JobManager loss, the TaskManager loss, the Kafka broker restart, the spec upgrade and
+the materializer store outage the report is the only record in the repository.
+
 | Report | What is stopped | Where it is measured |
 |---|---|---|
 | [jobmanager-loss.md](jobmanager-loss.md) | The Flink JobManager | Generic job, resubmitted from a retained checkpoint |

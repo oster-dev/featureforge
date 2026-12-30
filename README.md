@@ -2,7 +2,7 @@
 
 <div align="center">
 
-<img src="docs/images/hero.svg" alt="FeatureForge: one YAML feature spec drives a Flink job, a guarded materializer, an online store on Redis or Cassandra and a serving API with a status for every value. Events and accepted updates are also kept in Iceberg and feed point-in-time training datasets. A Metaflow flow trains from a dataset and registers a model in MLflow. Prometheus and Grafana watch the platform with eighteen alert rules, and eleven recovery drills have a report each." width="100%">
+<img src="docs/images/hero.svg" alt="FeatureForge: one YAML feature spec drives a Flink job, a guarded materializer, an online store on Redis or Cassandra and a serving API with a status for every value. Events and accepted updates are also kept in Iceberg and feed point-in-time training datasets. A Metaflow flow trains from a dataset and registers a model in MLflow. Prometheus and Grafana watch the platform with 25 alert rules, and eleven recovery drills have a report each." width="100%">
 
 [![CI](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml/badge.svg)](https://github.com/oster-dev/featureforge/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/oster-dev/featureforge)](https://github.com/oster-dev/featureforge/releases)
@@ -78,9 +78,9 @@ The serving service answers every entity and feature with `ok`, `missing`, `stal
 - **Online/offline parity** for one entity over two runs ([test](tests/integration/test_materialize_spec_kafka_to_history.py)).
 - **Feature serving** from Redis or Cassandra behind one contract, measured on one laptop ([ADR-016](docs/adr/ADR-016-feature-serving.md), [benchmarks](docs/benchmarks.md)).
 - **Flink job parallelism** with one watermark per Kafka partition, measured at 1.60 times the throughput at parallelism 2 and 2.56 times at parallelism 4 on one laptop ([ADR-019](docs/adr/ADR-019-per-partition-watermarks-and-source-parallelism.md), [benchmarks](docs/benchmarks-streaming.md)).
-- **Recovery drills** with a report each: a JobManager loss, a TaskManager loss under load, a Kafka broker outage, Redis and Cassandra stopped under load, a store stopped under the materializer, a spec upgrade, the embedding materializer in a restart loop, a refused record that is skipped, and the embedding endpoint with a stopped Redis and under overload. Eighteen alert rules have runbooks and `promtool` tests ([drills](docs/drills/README.md), [observability](docs/observability.md)).
+- **Recovery drills** with a report each: a JobManager loss, a TaskManager loss under load, a Kafka broker outage, Redis and Cassandra stopped under load, a store stopped under the materializer, a spec upgrade, the embedding materializer in a restart loop, a refused record that is skipped, and the embedding endpoint with a stopped Redis and under overload. 25 alert rules have runbooks and `promtool` tests ([drills](docs/drills/README.md), [observability](docs/observability.md)).
 - **An ML workflow** from a training dataset to a registered model: a time split without a label leak, MLflow tracking with the lineage of the dataset, a gate before the registry and a staging stack ([ADR-018](docs/adr/ADR-018-ml-workflow.md)). Simulated events only.
-- **Embeddings** as their own spec kind: a materializer writes Redis and an Iceberg history, and an endpoint reads Redis or Cassandra and answers with the same four statuses ([ADR-024](docs/adr/ADR-024-embedding-specs.md) to [ADR-031](docs/adr/ADR-031-embedding-rejected-records.md), [ADR-033](docs/adr/ADR-033-embedding-cassandra-reader.md), [benchmarks](docs/benchmarks-embeddings.md)). An exact similarity search over the vectors, served at `POST /v1/embeddings/search`, is built, measured up to 6,000,000 vectors with 128 numbers and operational, with an alert, a runbook and an overload drill ([ADR-032](docs/adr/ADR-032-embedding-similarity-search.md), [benchmarks](docs/benchmarks-embeddings.md#similarity-search)).
+- **Embeddings** as their own spec kind: a materializer writes Redis and an Iceberg history, and an endpoint reads Redis or Cassandra and answers with the same four statuses ([ADR-024](docs/adr/ADR-024-embedding-specs.md) to [ADR-031](docs/adr/ADR-031-embedding-rejected-records.md), [ADR-033](docs/adr/ADR-033-embedding-cassandra-reader.md), [benchmarks](docs/benchmarks-embeddings.md)). An exact similarity search over the vectors, served at `POST /v1/embeddings/search`, is built, with an alert, a runbook and an overload drill. The search itself was measured in process up to 8,000,000 vectors, where the p99 stays under 50 ms up to 4,000,000; through the service it ran with at most 4,000,000 vectors of 8 numbers ([ADR-032](docs/adr/ADR-032-embedding-similarity-search.md), [benchmarks](docs/benchmarks-embeddings.md#similarity-search)).
 - **A 48 h soak** of the whole stack at 10 events per second on one laptop, without a restart ([report](docs/soak-full-stack.md)).
 
 The platform is the spec-driven path. The Feast-based batch path is batch path v1. It serves the
@@ -270,7 +270,7 @@ flowchart TB
 
     subgraph Ops["Operations"]
         direction LR
-        PROM[Prometheus and Grafana<br/>18 alert rules · runbooks] --- DRILL[Recovery drills<br/>11 reports]
+        PROM[Prometheus and Grafana<br/>25 alert rules · runbooks] --- DRILL[Recovery drills<br/>11 reports]
     end
 
     GEN --> PD
@@ -299,7 +299,7 @@ flowchart TB
 | Event fact store | Apache Iceberg table `facts.interaction_events`, idempotent by `event_id` |
 | Offline store | Partitioned Parquet (local); S3 profile documented |
 | Batch path v1: feature definitions and retrieval | Feast |
-| Observability | Prometheus v3.16.0 and Grafana 13.4.0 for the serving path, the streaming commands and Flink, eighteen alert rules with runbooks |
+| Observability | Prometheus v3.16.0 and Grafana 13.4.0 for the serving path, the streaming commands and Flink, 25 alert rules with runbooks |
 | ML workflow | Metaflow, scikit-learn, MLflow tracking and registry; S3-compatible storage and PostgreSQL in the staging stack |
 | Contracts | Pydantic |
 | Quality | pytest, Ruff, mypy, GitHub Actions with nine jobs |
@@ -348,7 +348,8 @@ python -m featureforge.cli test-spec feature_repo/specs/user_play_count_1h.yaml 
 
 ## Guarantees and the evidence behind them
 
-Every row links to the test that proves it. Open a group to see its rows.
+Every row links to its evidence: a test, or for some recovery rows a drill script and its report. Open a
+group to see its rows.
 
 | Area | Guarantees | In short |
 |---|---|---|
@@ -367,12 +368,12 @@ Every row links to the test that proves it. Open a group to see its rows.
 
 | Guarantee | Evidence |
 |---|---|
-| Features use only events strictly before the observation time (no label leakage) | [`test_features.py`](tests/unit/test_features.py) |
+| Features use only events up to and including the observation time, window `(t − size, t]`, and never later ones (no label leakage) | [`test_features.py`](tests/unit/test_features.py) |
 | Spark and Pandas produce identical features | [`test_spark_parquet_features.py`](tests/unit/test_spark_parquet_features.py), [`test_backfill.py`](tests/unit/test_backfill.py) |
 | Backfills are idempotent and auditable via run manifests | [`test_backfill.py`](tests/unit/test_backfill.py), [`test_cli_backfill.py`](tests/integration/test_cli_backfill.py) |
-| Invalid feature partitions are blocked before they reach the online store | [`test_failed_materialization.py`](tests/failure_simulations/test_failed_materialization.py) |
+| Invalid feature partitions are blocked before they reach the online store | [`test_materialization.py`](tests/unit/test_materialization.py) (a failed report blocks full and incremental runs), [`test_failed_materialization.py`](tests/failure_simulations/test_failed_materialization.py) (a partition with a bad value never reaches Feast) |
 | Stale features are detected against an explicit freshness SLO | [`test_stale_features.py`](tests/failure_simulations/test_stale_features.py) |
-| Online values match the latest offline snapshot | [`test_online_serving.py`](tests/integration/test_online_serving.py) |
+| Online values match the latest offline snapshot, for every user and content item of the snapshot | [`test_online_serving.py`](tests/integration/test_online_serving.py) |
 
 </details>
 
@@ -494,7 +495,13 @@ through a `ServingReader` ([ADR-016](docs/adr/ADR-016-feature-serving.md)).
 
 </details>
 
-Not yet built: an asynchronous Cassandra reader, a deadline over the whole request and more than one
+The service answers 413 to a request body above 1 MiB, 422 to over-long names and entity values, and 503
+when 32 similarity searches already wait. A Redis lookup also has a read deadline (default: the budget) that
+includes the wait for a pool connection, so under overload a request that used to be answered late now reports
+`backend_error`. These limits are tested but not benchmarked or drilled.
+
+Not yet built: an asynchronous Cassandra reader, a deadline over the whole request (validation, serialization
+and a running Cassandra read are outside the deadline) and more than one
 service process. The cause of rare timeout bursts is open. They also occur well below saturation. See [STATUS.md](STATUS.md).
 
 ### Online access
@@ -510,7 +517,7 @@ service process. The cause of rare timeout bursts is open. They also occur well 
 
 ### Operations and recovery
 
-Prometheus scrapes the service, the two streaming commands, the embedding materializer and Flink. Eighteen alert rules have a
+Prometheus scrapes the service, the two streaming commands, the embedding materializer and Flink. All 25 alert rules have a
 runbook and a `promtool` test, and eleven recovery drills have a report in
 [docs/drills/](docs/drills/README.md). A drill runs from a test or a script, and its report records
 the setup, the numbers and what it does not show.
@@ -529,7 +536,7 @@ the setup, the numbers and what it does not show.
 | The loss of the TaskManager under a constant 10 events per second loses no event and counts none twice, and the job restores a checkpoint (three kill runs and a control run) | [`drill_taskmanager_loss.py`](scripts/drill_taskmanager_loss.py), [drill report](docs/drills/taskmanager-loss-under-load.md) |
 | The event writer and the materializer survive a restart and a 130 s outage of the Kafka broker without a restart of their own, with no event lost or written twice | [`test_stream_broker_restart.py`](tests/integration/test_stream_broker_restart.py), [drill report](docs/drills/kafka-broker-restart.md) |
 | A Redis stopped for 180 s under 1,000 requests per second gives only `backend_error`, never `ok` or `missing`, and the entries are `ok` again 7.3 to 8.3 s after the start | [`drill_store_outage.py`](scripts/drill_store_outage.py), [drill report](docs/drills/redis-outage-under-load.md) |
-| A Cassandra stopped under load gives only `backend_error`, and with the reconnection delay of 1 s to 5 s the entries are `ok` again 16 to 18 s after the start (before the fix 55 to 257 s) | [`cassandra_connection.py`](src/featureforge/streaming/cassandra_connection.py), [drill report](docs/drills/cassandra-outage-under-load.md) |
+| A Cassandra stopped under load gives only `backend_error`, and with the reconnection delay of 1 s to 5 s the entries are `ok` again 16 to 18 s after the start (before the fix 55 to 257 s) | [`test_cassandra_reconnection.py`](tests/unit/test_cassandra_reconnection.py) (the delay policy), [drill report](docs/drills/cassandra-outage-under-load.md) |
 | A materializer whose store stops ends with exit code 1 and commits nothing beyond its last write, and a second run resumes with no key missing | [`test_materializer_store_outage.py`](tests/integration/test_materializer_store_outage.py), [drill report](docs/drills/materializer-store-outage.md) |
 
 </details>
@@ -539,7 +546,8 @@ passed ([report](docs/benchmarks/soak-stream-job.md)). See [STATUS.md](STATUS.md
 
 ### Continuous integration
 
-All of the above run in CI on every pull request and push to `main`, plus a nightly run:
+The linked tests run in CI on every pull request and push to `main`, plus a nightly run. The drill scripts
+and the measurements behind the drill reports do not: a drill is run by hand on one laptop.
 
 | CI job | What it proves |
 |---|---|
@@ -551,9 +559,11 @@ All of the above run in CI on every pull request and push to `main`, plus a nigh
 | ML staging stack | The training flow runs against S3-compatible storage, PostgreSQL and an MLflow server. The job fails on a skipped test |
 | Prometheus alert rules | `promtool` checks the configuration and runs the unit tests of the alert rules |
 | Benchmark smoke (Redis) | The serving benchmark runs end to end against Redis with a short preset |
-| Embedding materializer service smoke | The Compose service starts on an empty topic without a restart, writes the history rows of six records from the producer and resumes at its committed offset after a restart |
+| Embedding materializer service smoke | The Compose service starts on an empty topic without a restart, writes the history rows of six records from the producer and resumes at its committed offset after a restart. The job also runs the quickstart and its failure case against the service image, and builds the materializer image and compares its redis-py version |
 
 The serving, the Cassandra and the ML staging job fail on a skipped test, so skipped never looks like proven.
+In the serving job this includes the online and offline parity tests, which the job requires to run. CI installs
+the versions of `uv.lock`.
 
 ---
 
@@ -564,6 +574,9 @@ git clone https://github.com/oster-dev/featureforge.git
 cd featureforge
 python3 -m venv .venv && source .venv/bin/activate
 python -m pip install -e ".[dev,feature-store,spark,streaming]"
+# The Spark tests need a Java 17 JDK; without one they are skipped locally.
+# For the versions that CI uses (uv.lock), run instead:
+# scripts/ci/install_locked.sh dev,feature-store,spark,streaming
 
 # Batch path: generate → backfill → validate → materialize → serve
 docker compose up -d redis
@@ -627,8 +640,9 @@ whole stack, an optional Slack channel for the alerts, and the query plan of the
 with corrected numbers of its benchmark. The changes are under 1.1.0 in [CHANGELOG.md](CHANGELOG.md).
 
 Known limits at 1.1.0: the scaling of the CLI backfill (`backfill-spec`) is not measured, Cassandra
-and `published_as_of` support one entity key, and the latency of the embedding endpoint on
-Cassandra is not measured. Work in progress, planned work and every known limit are in **[STATUS.md](STATUS.md)**,
+and `published_as_of` support one entity key. The latency of the embedding endpoint on Cassandra was
+measured after 1.1.0 ([report](docs/benchmarks-embeddings.md#cassandra)), and the cause of its rare timeouts
+there is open. Work in progress, planned work and every known limit are in **[STATUS.md](STATUS.md)**,
 the single source for the current state.
 
 ---
@@ -650,7 +664,7 @@ Pick a path by the time you have:
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Component design and data flow |
 | [docs/DESIGN.md](docs/DESIGN.md) | Design narrative: time model, store contract, serving, known limits, comparison with Feast and Chronon |
 | [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md) | Target platform design |
-| [docs/adr/](docs/adr/) | Architecture decision records (ADR-001 to ADR-033) |
+| [docs/adr/](docs/adr/) | Architecture decision records (ADR-001 to ADR-034) |
 | [SECURITY.md](SECURITY.md) | Scope and how to report a vulnerability |
 | [CHANGELOG.md](CHANGELOG.md) | Changes by release |
 | [docs/streaming-migration.md](docs/streaming-migration.md) | Streaming provenance and verification boundaries |
@@ -662,7 +676,7 @@ Pick a path by the time you have:
 | [docs/benchmarks-embeddings.md](docs/benchmarks-embeddings.md) | Embedding endpoint benchmarks: method, numbers and limits |
 | [docs/soak-full-stack.md](docs/soak-full-stack.md) | 48 h soak of the whole stack: setup, numbers and open questions |
 | [docs/alert-delivery.md](docs/alert-delivery.md) | Alerts in Slack: setup and measured delivery |
-| [docs/observability.md](docs/observability.md) | Prometheus and Grafana for the serving and the streaming path, the eighteen alert rules |
+| [docs/observability.md](docs/observability.md) | Prometheus and Grafana for the serving and the streaming path, the 25 alert rules |
 | [docs/drills/](docs/drills/README.md) | Eleven recovery drills: setup, numbers, what each shows and what it does not |
 | [docs/runbooks/](docs/runbooks/) | Batch path: stale features, failed backfill, failed materialization. Feature service: down, backend errors, stale entries, slow lookups, slow store, spec rollback. Embedding endpoint and search. Streaming path: Flink target down, broker unreachable, command stalled, process stopped, records rejected, event identity conflict. Maintenance: table maintenance stale, Pushgateway down |
 | [docs/aws-production-profile.md](docs/aws-production-profile.md) | Documented AWS mapping (S3, DynamoDB) |
@@ -676,7 +690,7 @@ MIT, see [LICENSE](LICENSE).
 
 <div align="center">
 <br>
-<sub>Every guarantee links to a test. What is not proven is listed in <a href="STATUS.md">STATUS.md</a>.</sub>
+<sub>Every guarantee links to a test or a drill report. What is not proven is listed in <a href="STATUS.md">STATUS.md</a>.</sub>
 <br>
 <sub><a href="#top">Back to top</a></sub>
 </div>

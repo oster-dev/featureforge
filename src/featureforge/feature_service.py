@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal
 
+from featureforge.error_log import log_failure
 from featureforge.serving_reader import DEFAULT_NAMESPACE, ServingReader
 from featureforge.spec.entity_key import decode_entity_value, encode_entity_value
 from featureforge.spec.model import FallbackPolicy, FeatureSpec
@@ -22,6 +25,9 @@ Freshness = Literal["fresh", "stale", "future"]
 
 MAX_ENTITIES = 100
 MAX_FEATURES = 50
+MAX_ENTITY_VALUE_LENGTH = 256
+
+_LOG = logging.getLogger(__name__)
 
 
 class RequestError(ValueError):
@@ -31,8 +37,16 @@ class RequestError(ValueError):
 class FailPolicyError(RuntimeError):
     """A feature with the fail policy had a backend error. The service answers 503."""
 
-    def __init__(self, features: Sequence[str]) -> None:
+    def __init__(
+        self,
+        features: Sequence[str],
+        entries: Sequence[FeatureEntry] = (),
+        elapsed_ms: float = 0.0,
+    ) -> None:
         self.features = tuple(features)
+        # what the request had read, so that the metrics still count it
+        self.entries = tuple(entries)
+        self.elapsed_ms = elapsed_ms
         super().__init__("backend error for features with the fail policy")
 
 
@@ -101,7 +115,23 @@ def _reference_time(value: datetime | None) -> datetime:
         return datetime.now(UTC)
     if value.tzinfo is None or value.utcoffset() is None:
         raise RequestError("reference_time must include an explicit time zone")
-    return value.astimezone(UTC)
+    try:
+        return value.astimezone(UTC)
+    except OverflowError as error:
+        raise RequestError("reference_time is outside the supported range") from error
+
+
+def check_entity_value(key: str, value: object) -> str:
+    """Return the value of an entity key or raise RequestError."""
+    if not isinstance(value, str) or not ENTITY_VALUE.fullmatch(value):
+        raise RequestError(f"{key} must be a non-empty string without whitespace")
+    if len(value) > MAX_ENTITY_VALUE_LENGTH:
+        raise RequestError(f"{key} must have at most {MAX_ENTITY_VALUE_LENGTH} characters")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as error:
+        raise RequestError(f"{key} must be valid Unicode") from error
+    return value
 
 
 def _entity_value(entity: Mapping[str, str], spec: FeatureSpec) -> str:
@@ -110,9 +140,7 @@ def _entity_value(entity: Mapping[str, str], spec: FeatureSpec) -> str:
         value = entity.get(key)
         if value is None:
             raise RequestError(f"entity lacks the key {key} required by feature {spec.name}")
-        if not isinstance(value, str) or not ENTITY_VALUE.fullmatch(value):
-            raise RequestError(f"{key} must be a non-empty string without whitespace")
-        parts[key] = value
+        parts[key] = check_entity_value(key, value)
     return encode_entity_value(spec.keys, parts)
 
 
@@ -188,10 +216,20 @@ class FeatureServer:
     feature. A reader that raises turns every entry of the request into backend_error,
     and exception messages are not returned. The Redis reader makes one MGET over all
     keys. The caller owns the connection of the reader.
+
+    With a deadline, an asynchronous read that takes longer, the wait for a connection
+    included, ends with a TimeoutError on every entry.
     """
 
-    def __init__(self, reader: ServingReader, specs: Sequence[FeatureSpec]) -> None:
+    def __init__(
+        self,
+        reader: ServingReader,
+        specs: Sequence[FeatureSpec],
+        *,
+        deadline_seconds: float | None = None,
+    ) -> None:
         self._reader = reader
+        self.deadline_seconds = deadline_seconds
         self._specs: dict[tuple[str, int], FeatureSpec] = {}
         for spec in specs:
             identity = (spec.name, spec.version)
@@ -264,14 +302,11 @@ class FeatureServer:
             entries.append(entry)
             if fails and spec.name not in failed:
                 failed.append(spec.name)
+        elapsed_ms = (time.perf_counter() - started) * 1000
         if failed:
-            raise FailPolicyError(failed)
+            raise FailPolicyError(failed, entries, elapsed_ms)
 
-        return LookupResult(
-            reference_time=reference,
-            entries=tuple(entries),
-            elapsed_ms=(time.perf_counter() - started) * 1000,
-        )
+        return LookupResult(reference_time=reference, entries=tuple(entries), elapsed_ms=elapsed_ms)
 
     def lookup(
         self,
@@ -279,7 +314,10 @@ class FeatureServer:
         entities: Sequence[Mapping[str, str]],
         *,
         reference_time: datetime | None = None,
+        start_before: float | None = None,
     ) -> LookupResult:
+        """Look the values up. start_before is a time.perf_counter() value: a read that
+        would start later is not made and ends with a TimeoutError."""
         started = time.perf_counter()
         reference = _reference_time(reference_time)
         plan = self._plan(features, entities)
@@ -287,11 +325,14 @@ class FeatureServer:
         error_type: str | None = None
         reads: list[RecordRead] = []
         try:
+            if start_before is not None and started > start_before:
+                raise TimeoutError("the deadline passed before the read started")
             reads = self._reader.fetch(plan)
             if len(reads) != len(plan):
                 error_type = "ProtocolError"
         except Exception as error:
             error_type = type(error).__name__
+            log_failure(_LOG, "feature read", error)
         return self._result(plan, reads, error_type, reference, started)
 
     async def lookup_async(
@@ -308,9 +349,11 @@ class FeatureServer:
         error_type: str | None = None
         reads: list[RecordRead] = []
         try:
-            reads = await self._reader.fetch_async(plan)  # type: ignore[attr-defined]
+            async with asyncio.timeout(self.deadline_seconds):
+                reads = await self._reader.fetch_async(plan)  # type: ignore[attr-defined]
             if len(reads) != len(plan):
                 error_type = "ProtocolError"
         except Exception as error:
             error_type = type(error).__name__
+            log_failure(_LOG, "feature read", error)
         return self._result(plan, reads, error_type, reference, started)

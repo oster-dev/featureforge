@@ -1,3 +1,6 @@
+# The versions come from uv.lock, the same file that CI installs from.
+FROM ghcr.io/astral-sh/uv:0.13.4 AS uv
+
 FROM python:3.13-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -6,10 +9,15 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-COPY pyproject.toml README.md ./
+COPY pyproject.toml uv.lock README.md ./
 COPY src/ ./src/
 
-RUN pip install ".[serve,cassandra]" \
+RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv \
+    uv export --locked --no-emit-project --extra serve --extra cassandra \
+        --output-file /tmp/requirements.txt > /dev/null \
+    && pip install --requirement /tmp/requirements.txt \
+    && pip install --no-deps . \
+    && rm /tmp/requirements.txt \
     && pip check \
     && python -c "import featureforge.service_api; print('Service import: OK')"
 

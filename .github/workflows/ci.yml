@@ -44,12 +44,13 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
+          cache-dependency-path: uv.lock
 
       - name: Upgrade pip
         run: python -m pip install --upgrade pip
 
       - name: Install project and CI dependencies
-        run: python -m pip install -e ".[dev,feature-store,spark,streaming,ml]"
+        run: scripts/ci/install_locked.sh dev,feature-store,spark,streaming,ml
 
       - name: Verify package import
         run: python -c "import featureforge; print(featureforge.__file__)"
@@ -90,11 +91,12 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
+          cache-dependency-path: uv.lock
 
       - name: Install project and CI dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,feature-store,spark,streaming,ml]"
+          scripts/ci/install_locked.sh dev,feature-store,spark,streaming,ml
 
       - name: Run baseline test suite
         run: pytest -v -m "not integration"
@@ -113,7 +115,7 @@ jobs:
 
     services:
       redis:
-        image: redis:7
+        image: redis:7.4-alpine
         ports:
           - 6379:6379
         options: >-
@@ -162,12 +164,13 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
+          cache-dependency-path: uv.lock
 
       - name: Upgrade pip
         run: python -m pip install --upgrade pip
 
       - name: Install project and CI dependencies
-        run: python -m pip install -e ".[dev,feature-store,spark,streaming,ml]"
+        run: scripts/ci/install_locked.sh dev,feature-store,spark,streaming,ml
 
       - name: Verify package import
         run: python -c "import featureforge; print(featureforge.__file__)"
@@ -299,8 +302,28 @@ jobs:
           print(f"Verified {len(cases)} integration tests without skips.")
           PYTEST_REPORT
 
-      - name: Run online-serving integration tests
-        run: pytest -v tests/integration/test_online_serving.py
+      - name: Run online and offline parity tests
+        env:
+          FEATUREFORGE_REQUIRE_SERVING: "1"
+        run: |
+          python -m pytest -v -m integration \
+            tests/integration/test_online_serving.py \
+            --junitxml=/tmp/featureforge-online-serving.xml
+
+          python - <<'PYTEST_REPORT'
+          import xml.etree.ElementTree as ET
+
+          report = ET.parse("/tmp/featureforge-online-serving.xml")
+          cases = report.findall(".//testcase")
+          if not cases:
+              raise SystemExit("No online and offline parity tests recorded.")
+
+          for outcome in ("skipped", "failure", "error"):
+              if report.findall(f".//{outcome}"):
+                  raise SystemExit(f"Integration report contains: {outcome}")
+
+          print(f"Verified {len(cases)} parity tests without skips.")
+          PYTEST_REPORT
 
       - name: Upload materialization manifests on failure
         if: failure()
@@ -350,12 +373,13 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
+          cache-dependency-path: uv.lock
 
       - name: Upgrade pip
         run: python -m pip install --upgrade pip
 
       - name: Install project and test dependencies
-        run: python -m pip install -e ".[dev]"
+        run: scripts/ci/install_locked.sh dev
 
       - name: Run Cassandra integration tests
         env:
@@ -439,12 +463,13 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
+          cache-dependency-path: uv.lock
 
       - name: Upgrade pip
         run: python -m pip install --upgrade pip
 
       - name: Install project, Spark and streaming dependencies
-        run: python -m pip install -e ".[dev,spark,streaming]"
+        run: scripts/ci/install_locked.sh dev,spark,streaming
 
       - name: Start streaming stack
         run: docker compose up -d --build
@@ -526,11 +551,12 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
+          cache-dependency-path: uv.lock
 
       - name: Install project and CI dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev,feature-store,spark,streaming,ml]"
+          scripts/ci/install_locked.sh dev,feature-store,spark,streaming,ml
 
       - name: Start the ml profile
         run: docker compose --profile ml up -d --build mlflow
@@ -644,9 +670,10 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
+          cache-dependency-path: uv.lock
 
       - name: Install project and CI dependencies
-        run: python -m pip install -e ".[dev,feature-store,spark,streaming]"
+        run: scripts/ci/install_locked.sh dev,feature-store,spark,streaming
 
       - name: Run the benchmark smoke preset
         run: python scripts/run_serving_benchmark.py smoke --backend redis --no-compose-check --no-inhibit
@@ -654,7 +681,7 @@ jobs:
   embedding-materializer-smoke:
     name: Embedding materializer service smoke
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     steps:
       - name: Check out repository
@@ -665,9 +692,36 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
+          cache-dependency-path: uv.lock
 
       - name: Install project and CI dependencies
-        run: python -m pip install -e ".[streaming]"
+        run: scripts/ci/install_locked.sh serve,streaming
 
       - name: Run the smoke check of the embedding materializer service
         run: python scripts/smoke_embedding_materializer.py
+
+      - name: Run the quickstart against the service image
+        run: make quickstart
+
+      - name: Read from the service image while Redis is stopped
+        run: make quickstart-failure
+
+      - name: Build the materializer image and check its imports and versions
+        run: |
+          docker compose --profile materializer build embedding-materializer
+          host="$(python -c 'import redis; print(redis.__version__)')"
+          for service in feature-service embedding-materializer; do
+            image="$(docker compose --profile materializer run --rm --no-deps \
+              --entrypoint python "$service" -c 'import redis; print(redis.__version__)')"
+            echo "$service: redis-py $image, test environment: redis-py $host"
+            test "$image" = "$host"
+          done
+          docker compose --profile materializer run --rm --no-deps embedding-materializer --help
+
+      - name: Collect the service logs on failure
+        if: failure()
+        run: docker compose --profile materializer logs --no-color
+
+      - name: Stop the services
+        if: always()
+        run: docker compose --profile materializer down -v

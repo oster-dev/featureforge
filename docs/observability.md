@@ -59,7 +59,9 @@ and the Prometheus data source are provisioned from files in `docker/grafana`.
 | `featureforge_embedding_requests_total` | counter | `outcome` | embedding requests by `ok` and `request_error`. `fail_policy` exists as a label value and stays zero, because embeddings have no fail policy |
 | `featureforge_embedding_lookup_duration_seconds` | histogram | `backend` | time spent on one embedding lookup, measured inside the lookup |
 | `featureforge_embedding_search_duration_seconds` | histogram | - | time spent on one similarity search, measured inside the search |
-| `featureforge_embedding_search_requests_total` | counter | `outcome` | similarity search requests by `ok` and `request_error` |
+| `featureforge_embedding_search_requests_total` | counter | `outcome` | similarity search requests by `ok`, `request_error` and `overload` (503, more than 32 searches were waiting) |
+| `featureforge_backend_errors_total` | counter | `endpoint`, `error_type` | `backend_error` entries by the class name of the exception |
+| `featureforge_internal_errors_total` | counter | none | requests that ended in an unhandled error and answered 500 |
 | `featureforge_embedding_index_vectors` | gauge | `embedding`, `version` | vectors in the similarity index |
 | `featureforge_embedding_index_built_timestamp_seconds` | gauge | `embedding`, `version` | Unix time at which the similarity index was built, at the start of the service |
 | `featureforge_event_loop_lag_seconds` | histogram | none | how late the event loop wakes a task that sleeps for 20 ms |
@@ -70,6 +72,10 @@ and the Prometheus data source are provisioned from files in `docker/grafana`.
 
 Every label has a small, fixed set of values. An entity id is never a label, and the serving
 metrics use no feature name either.
+
+The service logs a failed read with its traceback, at most once per 10 seconds for each place and
+exception class, with the number of failures left out. A request above `--max-body-bytes`
+(default 1 MiB) is answered with 413 and is not counted.
 
 ## Streaming commands
 
@@ -113,6 +119,10 @@ not a delay of the pipeline. The server listens on 127.0.0.1 unless `--metrics-h
 | `StreamCommandStopped` | critical | a command could be scraped within the last day and cannot be scraped for 2 minutes | [stream-process-stopped](runbooks/stream-process-stopped.md) |
 | `StreamLagNotFalling` | warning | the lag is above 5,000 records and has not fallen for 10 minutes | [stream-command-stalled](runbooks/stream-command-stalled.md) |
 | `StreamRecordsRejected` | warning | a streaming command rejects records for 10 minutes | [stream-records-rejected](runbooks/stream-records-rejected.md) |
+| `StreamNoRecords` | warning | a materializer polls but has read no record for 30 minutes (the embedding materializer is left out) | [stream-command-stalled](runbooks/stream-command-stalled.md) |
+| `FlinkNoRunningJob` | critical | no job runs for 2 minutes and one ran within the last day | [flink-target-down](runbooks/flink-target-down.md) |
+| `FlinkJobRestarting` | warning | a job restarts more than 3 times in 10 minutes, for 5 minutes | [flink-target-down](runbooks/flink-target-down.md) |
+| `FlinkCheckpointsFailing` | warning | checkpoints have failed in the last 10 minutes, for 10 minutes | [flink-target-down](runbooks/flink-target-down.md) |
 
 The thresholds are starting values, not SLOs. The alerts about the poll time and the lag need a running command. The alert about a stopped
 command needs a scrape within the last day, so a command that was never started raises nothing,
@@ -126,12 +136,13 @@ The event writer also stops when it finds an event with a known `event_id` and a
 
 ## Embedding alerts
 
-Four rules read the embedding metrics of the endpoint (`featureforge_embedding_entries_total`, `featureforge_embedding_lookup_duration_seconds` and `featureforge_embedding_search_duration_seconds`). The embedding materializer needs none of its own: its metrics carry `component="materializer"`, so the streaming alerts above cover it, and `StreamCommandStopped` names the job `embedding-materializer`. The threshold of the latency alert comes from the [measurement of the endpoint](benchmarks-embeddings.md#threshold-of-the-latency-alert).
+Five rules read the embedding metrics of the endpoint (`featureforge_embedding_entries_total`, `featureforge_embedding_lookup_duration_seconds` and `featureforge_embedding_search_duration_seconds`). The embedding materializer needs none of its own: its metrics carry `component="materializer"`, so the streaming alerts above cover it, and `StreamCommandStopped` names the job `embedding-materializer`. The threshold of the latency alert comes from the [measurement of the endpoint](benchmarks-embeddings.md#threshold-of-the-latency-alert).
 
 | Alert | Severity | Fires when | Runbook |
 |---|---|---|---|
 | `EmbeddingServiceBackendErrors` | critical | more than 1 percent of the embedding entries are `backend_error` for 2 minutes | [embedding service](runbooks/embedding-service.md) |
 | `EmbeddingServiceStaleEntries` | warning | more than 10 percent of the embedding entries are `stale` for 10 minutes | [embedding service](runbooks/embedding-service.md) |
+| `EmbeddingServiceMissingEntries` | warning | more than half of the embedding entries are `missing` for 10 minutes | [embedding service](runbooks/embedding-service.md) |
 | `EmbeddingServiceLatencyHigh` | warning | p99 of the embedding lookup duration above 50 ms for 5 minutes | [embedding service](runbooks/embedding-service.md) |
 | `EmbeddingSearchLatencyHigh` | warning | p99 of the similarity search duration above 50 ms for 5 minutes | [embedding search](runbooks/embedding-search-slow.md) |
 
@@ -210,8 +221,8 @@ the limits are in [benchmarks.md](benchmarks.md), "Event loop lag by rate".
 
 ## Alert rules
 
-`docker/prometheus/alerts.yml` holds eighteen rules: the six for the serving path below, the six of
-[Streaming alerts](#streaming-alerts), the four of [Embedding alerts](#embedding-alerts) and the two of [Maintenance alerts](#maintenance-alerts). Prometheus loads them in the
+`docker/prometheus/alerts.yml` holds 25 rules: the eight for the serving path below, the ten of
+[Streaming alerts](#streaming-alerts), the five of [Embedding alerts](#embedding-alerts) and the two of [Maintenance alerts](#maintenance-alerts). Prometheus loads them in the
 Compose stack and lists them at [http://127.0.0.1:9090/alerts](http://127.0.0.1:9090/alerts). There
 is an Alertmanager that routes each alert to a webhook sink, see [Notification](#notification). The thresholds are starting values, not SLOs.
 
@@ -221,6 +232,8 @@ is an Alertmanager that routes each alert to a webhook sink, see [Notification](
 | `FeatureServiceBackendErrors` | critical | more than 1 percent of the entries are `backend_error` for 2 minutes | [backend errors](runbooks/feature-service-backend-errors.md) |
 | `FeatureServiceRequestsFailing` | critical | requests fail by the fail policy for 2 minutes | [backend errors](runbooks/feature-service-backend-errors.md) |
 | `FeatureServiceStaleEntries` | warning | more than 10 percent of the entries are `stale` for 10 minutes | [stale entries](runbooks/feature-service-stale-entries.md) |
+| `FeatureServiceMissingEntries` | warning | more than half of the entries are `missing` for 10 minutes | [stale entries](runbooks/feature-service-stale-entries.md) |
+| `FeatureServiceInternalErrors` | warning | requests answer 500 for 5 minutes | [backend errors](runbooks/feature-service-backend-errors.md) |
 | `FeatureServiceLatencyHigh` | warning | the p99 of the lookup duration is above 25 ms for 5 minutes | [slow](runbooks/feature-service-slow.md) |
 | `FeatureServiceEventLoopLate` | warning | the p99 of the event loop lag is above 50 ms for 5 minutes | [slow](runbooks/feature-service-slow.md) |
 
@@ -264,8 +277,10 @@ alert posted to the Alertmanager reaches the sink. It does not start a real rule
   nothing, and the alert for a stopped command ends after one day.
 - The Flink job exports only the built-in metrics of the reporter, none of its own, for example for
   late events. The stores export no metrics.
-- The 422 that FastAPI returns for a body that fails validation is not counted,
-  because it happens before the handler.
+- The 422 for a body that fails validation and the 413 for a large body are not counted,
+  because they happen before the handler.
+- The Flink job alerts use metric names of the Flink Prometheus reporter. Their rule tests use
+  synthetic series; they have not been checked against a running cluster.
 - No metrics of Redis or Cassandra themselves.
 - The metrics cost about 3 percent of the saturation (see
   [benchmarks.md](benchmarks.md), "Change 3").
@@ -295,7 +310,7 @@ alert posted to the Alertmanager reaches the sink. It does not start a real rule
 
 The overload drill (embedding endpoint, dim 8, 6000 req/s, 512 connections, 40 pool connections) loses requests to the 50 ms socket timeout in bursts. The pool and GC metrics show where.
 
-- `featureforge_redis_pool_acquire_seconds` is the wait for a free connection. The wait has no limit, so the overload queues here. In the first run the mean was 115 ms and 94 % of the requests waited more than 50 ms, while the 40 connections were held only about half of the time. A larger pool does not help.
+- `featureforge_redis_pool_acquire_seconds` is the wait for a free connection. The pool itself does not limit the wait, so the overload queues here. Since the request deadline (`--deadline-ms`) the wait ends with a `TimeoutError`. In the first run the mean was 115 ms and 94 % of the requests waited more than 50 ms, while the 40 connections were held only about half of the time. A larger pool does not help.
 - `featureforge_redis_pool_connect_seconds` counts the reconnects. In the first run 127 requests timed out and the pool opened 127 connections, none failed and none took more than 50 ms. A reconnect follows a timeout, it does not cause one.
 - `featureforge_redis_pool_hold_seconds` shows the time of the timeouts. 162 holds took more than 50 ms, all of them in the five steps of 5 s with failed requests.
 - `featureforge_gc_pause_seconds` showed that a full collection (generation 2) took 21 ms on average and 76 of 1145 took more than 25 ms. A bursts hits all held connections at once, up to 40, the pool size. In the second run 7 of 8 bursts had a collection of more than 25 ms in the same step of 5 s, which happens in 29 % of all steps.

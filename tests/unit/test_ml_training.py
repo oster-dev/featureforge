@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from featureforge.ml.training import evaluate, feature_columns, train_model
+from featureforge.ml.training import evaluate, feature_columns, published_rows, train_model
 
 LABEL = "label__y"
 
@@ -115,3 +115,22 @@ def test_the_model_refuses_features_in_another_order():
 
     with pytest.raises(ValueError, match="feature names"):
         model.pipeline.predict_proba(reordered)
+
+
+def test_a_published_as_of_dataset_trains_on_the_rows_that_serving_had_values_for():
+    frame = toy_frame().astype({"demo__plays": float})
+    frame["demo__status"] = "present"
+    frame.loc[[0, 1], "demo__status"] = ["expired", "not_published"]
+    frame.loc[[0, 1], "demo__plays"] = np.nan
+
+    rows = published_rows(frame)
+    model = train_model(rows, LABEL)
+
+    assert len(rows) == len(frame) - 2
+    assert model.feature_columns == ("demo__plays", "demo__skips")
+
+
+def test_a_dataset_without_status_columns_keeps_every_row():
+    frame = toy_frame()
+
+    assert published_rows(frame) is frame

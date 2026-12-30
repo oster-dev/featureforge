@@ -2,8 +2,8 @@
 
 Computes the values of evaluate_spec (the oracle of ADR-008) for many entities
 and observation times at once: window (t - size, t], identity conflicts checked
-across the whole input before any filtering, a missing derived value is null,
-never zero.
+across the whole input before any filtering, a missing derived value and one that
+divides by zero are null, never zero.
 
 A backfill reads events and observation times only. It never reads or writes
 availability time (ADR-010) and has no access to the history table.
@@ -67,7 +67,11 @@ def _compile(node: ast.AST, columns: dict[str, Column]) -> Column:
         return reduce(combine, parts)
     if isinstance(node, ast.BinOp) and type(node.op) in _ARITH:
         left = _compile(node.left, columns)
-        return _ARITH[type(node.op)](left, _compile(node.right, columns))
+        right = _compile(node.right, columns)
+        if isinstance(node.op, ast.Div):
+            # Null instead of an error for a zero divisor, also with ANSI mode on.
+            return F.when(right != F.lit(0), left / right)
+        return _ARITH[type(node.op)](left, right)
     if isinstance(node, ast.Compare):
         return _compile_compare(node, columns)
     if isinstance(node, ast.IfExp):
@@ -75,6 +79,62 @@ def _compile(node: ast.AST, columns: dict[str, Column]) -> Column:
             _compile(node.orelse, columns)
         )
     raise ValueError(f"unsupported expression node {type(node).__name__}")
+
+
+def _divides_by_zero(node: ast.AST, columns: dict[str, Column]) -> Column:
+    """True for the rows where the reference evaluation of node would divide by zero.
+
+    It follows the reference in what it evaluates: and, or, comparison chains and if
+    expressions stop early, so a division in a branch that is not taken does not count.
+    """
+
+    def value(part: ast.AST) -> Column:
+        return F.coalesce(_compile(part, columns).cast("boolean"), F.lit(False))
+
+    def in_order(parts: Iterable[tuple[ast.AST, Column | None]]) -> Column:
+        """Each part with the condition under which evaluation goes on past it."""
+        reached, result = F.lit(True), F.lit(False)
+        for part, goes_on in parts:
+            result = result | (reached & _divides_by_zero(part, columns))
+            if goes_on is not None:
+                reached = reached & goes_on
+        return result
+
+    if isinstance(node, ast.UnaryOp):
+        return _divides_by_zero(node.operand, columns)
+    if isinstance(node, ast.BinOp):
+        result = in_order([(node.left, None), (node.right, None)])
+        if isinstance(node.op, ast.Div):
+            zero = F.coalesce(_compile(node.right, columns) == F.lit(0), F.lit(False))
+            result = result | zero
+        return result
+    if isinstance(node, ast.BoolOp):
+        is_and = isinstance(node.op, ast.And)
+        return in_order((part, value(part) if is_and else ~value(part)) for part in node.values)
+    if isinstance(node, ast.Compare):
+        operands = [node.left, *node.comparators]
+        steps: list[tuple[ast.AST, Column | None]] = [(operands[0], None)]
+        for index, right in enumerate(node.comparators):
+            link = ast.Compare(left=operands[index], ops=[node.ops[index]], comparators=[right])
+            steps.append((right, value(link)))
+        return in_order(steps)
+    if isinstance(node, ast.IfExp):
+        test = value(node.test)
+        return (
+            _divides_by_zero(node.test, columns)
+            | (test & _divides_by_zero(node.body, columns))
+            | (~test & _divides_by_zero(node.orelse, columns))
+        )
+    return F.lit(False)
+
+
+def compile_derived(expr: str, columns: dict[str, Column]) -> Column:
+    """The Spark column of a derived value, null where evaluate_derived gives None."""
+    missing = reduce(
+        operator.or_, [columns[name].isNull() for name in sorted(names_in(expr))], F.lit(False)
+    )
+    undefined = missing | _divides_by_zero(ast.parse(expr, mode="eval").body, columns)
+    return F.when(undefined, F.lit(None)).otherwise(compile_expression(expr, columns))
 
 
 def _compile_compare(node: ast.Compare, columns: dict[str, Column]) -> Column:
@@ -162,7 +222,7 @@ _SUPPORTED_OPS = frozenset(
 
 
 def backfill_spec(spec: FeatureSpec, events: DataFrame, observations: DataFrame) -> DataFrame:
-    """Evaluate the spec for every row of observations over (t - size, t].
+    """Evaluate the spec for every distinct row of observations over (t - size, t].
 
     events carries the InteractionEventV1 fields with event_time as timestamp.
     observations carries the spec keys and observation_time as timestamp.
@@ -183,8 +243,12 @@ def backfill_spec(spec: FeatureSpec, events: DataFrame, observations: DataFrame)
     deduplicated = events.dropDuplicates([spec.dedupe.key]).withColumn(
         "_event_us", F.unix_micros("event_time")
     )
-    pairs = observations.select(*spec.keys, "observation_time").withColumn(
-        "_obs_us", F.unix_micros("observation_time")
+    # A repeated observation is one question. Without distinct() the join would count every
+    # event once per repetition.
+    pairs = (
+        observations.select(*spec.keys, "observation_time")
+        .distinct()
+        .withColumn("_obs_us", F.unix_micros("observation_time"))
     )
     joined = pairs.join(deduplicated, on=spec.keys, how="left")
     in_window = (F.col("_event_us") > F.col("_obs_us") - F.lit(size_us)) & (
@@ -223,12 +287,7 @@ def backfill_spec(spec: FeatureSpec, events: DataFrame, observations: DataFrame)
 
     aggregate_columns = {agg.name: F.col(agg.name) for agg in spec.aggregations}
     for name, expr in spec.derived.items():
-        refs = sorted(names_in(expr))
-        missing = reduce(operator.or_, [F.col(ref).isNull() for ref in refs], F.lit(False))
-        result = result.withColumn(
-            name,
-            F.when(missing, F.lit(None)).otherwise(compile_expression(expr, aggregate_columns)),
-        )
+        result = result.withColumn(name, compile_derived(expr, aggregate_columns))
 
     window_start = F.timestamp_micros(F.unix_micros("observation_time") - F.lit(size_us))
     return result.select(

@@ -3,6 +3,7 @@
   "image": "mcr.microsoft.com/devcontainers/base:bookworm",
   "features": {
     "ghcr.io/devcontainers/features/python:1": { "version": "3.13" },
+    "ghcr.io/devcontainers/features/java:1": { "version": "17", "jdkDistro": "tem" },
     "ghcr.io/devcontainers/features/docker-in-docker:1": { "moby": true }
   },
   "hostRequirements": { "cpus": 4, "memory": "8gb", "storage": "32gb" },

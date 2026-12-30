@@ -28,11 +28,13 @@ def build_embedding_server(
     *,
     namespace: str = DEFAULT_NAMESPACE,
     pool_size: int | None = None,
+    deadline_ms: float | None = None,
     observer: PoolObserver | None = None,
 ) -> EmbeddingServer:
     """Build a server that reads the embedding specs of a directory from Redis.
 
-    A lookup waits without a limit for one of ``pool_size`` connections (default 40).
+    A lookup waits for one of ``pool_size`` connections (default 40) until its deadline,
+    which is ``deadline_ms`` and by default the budget.
     """
     size = DEFAULT_POOL_SIZE if pool_size is None else pool_size
     if size < 1:
@@ -55,7 +57,8 @@ def build_embedding_server(
     reader = RedisEmbeddingReader(
         client, specs, namespace=namespace, async_client=AsyncRedis(connection_pool=pool)
     )
-    return EmbeddingServer(reader, specs)
+    deadline = budget_ms if deadline_ms is None else deadline_ms
+    return EmbeddingServer(reader, specs, deadline_seconds=deadline / 1000)
 
 
 def build_cassandra_embedding_server(
@@ -80,4 +83,4 @@ def build_cassandra_embedding_server(
         keyspace=DEFAULT_KEYSPACE if keyspace is None else keyspace,
         timeout=budget_ms / 1000,
     )
-    return EmbeddingServer(reader, specs)
+    return EmbeddingServer(reader, specs, deadline_seconds=budget_ms / 1000)

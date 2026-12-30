@@ -1,16 +1,20 @@
-# Runbook: many stale entries
+# Runbook: many stale or missing entries
 
-Alert: `FeatureServiceStaleEntries` (warning).
+Alerts: `FeatureServiceStaleEntries` (warning), `FeatureServiceMissingEntries` (warning).
 
 ## Symptom
 
-More than 10 percent of the entries are `stale` for ten minutes.
+More than 10 percent of the entries are `stale` for ten minutes, or more than half of the
+entries are `missing` for ten minutes.
 
 ## What it means
 
 A value is `stale` when it is older than the freshness SLO of its spec, or when its observation time
 lies in the future. The service still returns the value with its age, so the caller decides. An
-expired key is `missing`, not `stale`.
+expired key is `missing`, not `stale`. A pipeline that stays down therefore first raises the stale
+alert and later, when the keys pass their TTL, the missing alert. The stale alert ending does not
+mean that the pipeline is back. Requests for entities without any history are `missing` too, so
+check what the caller asks for.
 
 ## First checks
 

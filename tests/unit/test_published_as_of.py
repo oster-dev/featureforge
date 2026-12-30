@@ -155,3 +155,16 @@ def test_a_naive_as_of_is_rejected(history):
 def test_an_empty_entity_is_rejected(history):
     with pytest.raises(ValueError, match="non-empty"):
         published_as_of(history, [""], T0)
+
+
+def test_another_spec_version_in_the_same_table_is_not_visible(tmp_path):
+    catalog = open_local_catalog(tmp_path)
+    first = HistoryTable(catalog, PLAY)
+    second = HistoryTable(catalog, PLAY.model_copy(update={"version": 2}))
+    publish(first, 1, T0)
+    publish(second, 99, T0 + timedelta(seconds=1))
+    first.table.refresh()
+    later = T0 + timedelta(seconds=2)
+
+    assert read(first, later).record.counts == {"play_count": 1}
+    assert read(second, later).record.counts == {"play_count": 99}

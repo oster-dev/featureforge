@@ -106,7 +106,7 @@ def module_count() -> int:
     return len(re.findall(r"^\s*tests/integration/\S+\.py\s*$", modules, flags=re.MULTILINE))
 
 
-@pytest.mark.parametrize("name", DOCUMENTS)
+@pytest.mark.parametrize("name", CURRENT_DOCUMENTS)
 def test_alert_rule_counts_match_alerts_yml(name):
     expected = rule_count()
     wrong = [

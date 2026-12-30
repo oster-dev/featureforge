@@ -11,6 +11,8 @@ import pytest
 
 pytest.importorskip("confluent_kafka")
 
+from confluent_kafka import KafkaError
+
 from featureforge.spec.embedding_model import load_embedding_spec
 from featureforge.streaming import materialize_embedding as module
 from featureforge.streaming.contracts.embedding_record import EmbeddingRecord
@@ -342,7 +344,7 @@ class CoordinatorConsumer:
     def committed(self, partitions, timeout):
         self.calls += 1
         if self.codes:
-            error = module.KafkaError(self.codes.pop(0))
+            error = KafkaError(self.codes.pop(0))
             if self.as_exception:
                 raise module.KafkaException(error)
             return [Mock(offset=-1001, error=error)]
@@ -352,7 +354,7 @@ class CoordinatorConsumer:
 @pytest.mark.parametrize("as_exception", [True, False])
 def test_a_coordinator_that_is_not_ready_is_retried(as_exception):
     consumer = CoordinatorConsumer(
-        [module.KafkaError.NOT_COORDINATOR, module.KafkaError.COORDINATOR_NOT_AVAILABLE],
+        [KafkaError.NOT_COORDINATOR, KafkaError.COORDINATOR_NOT_AVAILABLE],
         as_exception=as_exception,
     )
 
@@ -363,7 +365,7 @@ def test_a_coordinator_that_is_not_ready_is_retried(as_exception):
 
 
 def test_another_error_is_raised_at_once():
-    consumer = CoordinatorConsumer([module.KafkaError.UNKNOWN_TOPIC_OR_PART], as_exception=True)
+    consumer = CoordinatorConsumer([KafkaError.UNKNOWN_TOPIC_OR_PART], as_exception=True)
 
     with pytest.raises(module.KafkaException):
         module.read_committed(consumer, Mock(), module.threading.Event(), delay_seconds=0)
@@ -372,7 +374,7 @@ def test_another_error_is_raised_at_once():
 
 
 def test_the_retry_ends_at_the_time_limit():
-    consumer = CoordinatorConsumer([module.KafkaError.NOT_COORDINATOR] * 50, as_exception=True)
+    consumer = CoordinatorConsumer([KafkaError.NOT_COORDINATOR] * 50, as_exception=True)
 
     with pytest.raises(module.KafkaException):
         module.read_committed(
@@ -383,7 +385,7 @@ def test_the_retry_ends_at_the_time_limit():
 
 
 def test_a_stop_signal_ends_the_retry():
-    consumer = CoordinatorConsumer([module.KafkaError.NOT_COORDINATOR] * 50, as_exception=True)
+    consumer = CoordinatorConsumer([KafkaError.NOT_COORDINATOR] * 50, as_exception=True)
     stop = module.threading.Event()
     stop.set()
 

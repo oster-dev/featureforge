@@ -28,7 +28,7 @@ from typing import Any
 from featureforge.spec import kmv
 from featureforge.spec.entity_key import decode_entity_value, encode_entity_value
 from featureforge.spec.model import EVENTS_SEEN, FeatureSpec, Op, UpdatePolicy
-from featureforge.spec.reference import evaluate_expression, names_in
+from featureforge.spec.reference import evaluate_derived, evaluate_expression
 
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 _MS = timedelta(milliseconds=1)
@@ -70,6 +70,7 @@ class FlinkJobPlan:
     aggregations: tuple[AggregationPlan, ...]
     derived: tuple[tuple[str, str], ...]
     track_events_seen: bool = False
+    spec_version: int = 1
 
     @property
     def events_seen_slot(self) -> int | None:
@@ -168,6 +169,31 @@ def build_flink_plan(spec: FeatureSpec, *, composite_keys: bool = False) -> Flin
         aggregations=_aggregation_plans(spec),
         derived=tuple(spec.derived.items()),
         track_events_seen=track_events_seen,
+        spec_version=spec.version,
+    )
+
+
+@dataclass(frozen=True)
+class JobNames:
+    """The default Kafka names and operator uids of the generic job."""
+
+    feature_topic: str
+    late_topic: str
+    group_id: str
+    dedupe_uid: str
+    window_uid: str
+
+
+def default_job_names(plan: FlinkJobPlan) -> JobNames:
+    """Every name carries the spec version, so two versions never share a topic or a group."""
+    slug = plan.feature_name.replace("_", "-")
+    version = f"v{plan.spec_version}"
+    return JobNames(
+        feature_topic=f"features.{slug}.{version}",
+        late_topic=f"interaction-events.{slug}.late.{version}",
+        group_id=f"featureforge-stream-{slug}-spec-{version}",
+        dedupe_uid=f"{slug}-spec-deduplicate-{version}",
+        window_uid=f"{slug}-spec-windows-{version}",
     )
 
 
@@ -296,12 +322,13 @@ def feature_record(
     aggregates = aggregate_values(plan, accumulator)
     values: dict[str, Any] = dict(aggregates)
     for name, expression in plan.derived:
-        if any(aggregates.get(ref) is None for ref in names_in(expression)):
-            values[name] = None
-        else:
-            values[name] = evaluate_expression(expression, aggregates)
+        values[name] = evaluate_derived(expression, aggregates)
     if plan.events_seen_slot is not None:
         values[EVENTS_SEEN] = accumulator[plan.events_seen_slot]
+    # Version 1 records keep their old shape. A record without spec_version is accepted by
+    # every version, one with it only by its own.
+    if plan.spec_version > 1:
+        values["spec_version"] = plan.spec_version
     return json.dumps(
         {
             "feature_schema_version": "v1",

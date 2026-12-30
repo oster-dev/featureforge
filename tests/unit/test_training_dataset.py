@@ -431,3 +431,23 @@ def test_sum_and_avg_features_match_hand_calculated_values(
                 assert actual is None
             else:
                 assert actual == pytest.approx(expected[column])
+
+
+def test_a_repeated_observation_repeats_the_row_and_not_the_counts(
+    spark: SparkSession, tmp_path: Path
+) -> None:
+    events = [make_event(1, BASE - timedelta(minutes=5))]
+    output = tmp_path / "dataset"
+
+    build(
+        spark,
+        [PLAY_COUNT],
+        make_label("exists"),
+        events,
+        [BASE, BASE],
+        BASE + HORIZON + timedelta(seconds=1),
+        output,
+    )
+
+    counts = [row["user_play_count_1h__play_count"] for row in read_rows(spark, output)]
+    assert counts == [1, 1]

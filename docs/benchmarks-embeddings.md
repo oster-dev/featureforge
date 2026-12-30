@@ -194,20 +194,34 @@ five. The worst run is dimension 128 at 750 req/s with 96 of 22,500 requests (0.
 
 The failures do not cluster. They appear at 100, 250, 300, 750, 1,000 and 2,000 req/s, in the first series of
 dimension 8 and in the rerun on warm data (4 of 18 runs, then 2 of 18).
-The cause is most likely short stalls of the Docker Desktop VM on the benchmark laptop, not Cassandra, the
-driver or the service. A stall detector (a loop that sleeps 10 ms and reports every pause above 45 ms) ran in
-the Cassandra container and in a second container without Cassandra. In about two hours the first container
-reported seven pauses of 50 to 201 ms. Three of them hit both containers in the same second, also while no
-benchmark ran. A detector on the Mac (threshold 40 ms) stayed silent.
+**The cause is open.** Short stalls of the Docker Desktop VM on the benchmark laptop are one hypothesis. A stall
+detector (a loop that sleeps 10 ms and reports every pause above 45 ms) ran in the Cassandra container and in a
+second container without Cassandra. In about two hours the first container reported seven pauses of up to
+201 ms. Three of them hit both containers in the same second, also while no benchmark ran. A detector on the
+Mac (threshold 40 ms) stayed silent.
 
 In a controlled series (dimension 8, 100, 250, 1,000 and 2,000 req/s, five runs each) the only failing run,
 1,000 req/s run 2, had a pause of 67 ms about six seconds after its start. No other pause fell into a run. In a
 second series of 20 runs at 1,000 req/s no run failed and no pause was reported. The longest GC pause was 21 ms
-and 4 ms in the two series, `reconnects` is 0 in all 78 runs, and the event loop lag of the failing runs does
-not clearly differ from that of their neighbours.
+and 4 ms in the two series, and `reconnects` is 0 in all 78 runs of the four reports below.
 
-Not established: why the VM stalls, and whether each of the 8 failing runs coincided with a pause, because
-only one of them was timed. A rerun on a Linux host would confirm the cause.
+What speaks against stalls of the VM as the explanation of the 8 runs:
+
+- The measured time of the 66 runs adds up to 33 minutes. At seven pauses in two hours about two pauses would
+  fall into it, if the rate was the same then.
+- Four of the seven pauses were seen in the Cassandra container only, which does not point to the VM.
+- In three of the failing runs (first series of dimension 8: 100 req/s run 2, 250 req/s runs 1 and 2) the event
+  loop of the service, which runs on the Mac and not in the VM, woke more than 50 ms late once or twice, and the
+  longest service time was 173 to 213 ms. A run without failures (250 req/s run 3) had such late wake-ups too,
+  and the other five failing runs had none. So a stall on the host or in the process is not ruled out.
+- Only one failing run was timed against a pause, and the controlled series failed in 1 of 20 runs.
+- The [Redis reports](#reports) have no failed entry in 48 runs below saturation with the same budget of 50 ms.
+  They were taken on another day at other commits, so this is no controlled comparison.
+
+The detector script, its pause log, the reports of the controlled series and the GC figures are not committed,
+so the figures from them cannot be checked from the repository. To find the cause, a run has to record the time
+of every failed request and watch the host, the VM and the service process together, with Redis as a control,
+best on a Linux host.
 
 ### Overload on Cassandra
 
@@ -395,6 +409,8 @@ adds the build times above to the load:
 Limits of this section:
 
 - One run per size and 200 queries, so the p99 rests on the two slowest.
+- The sizes up to 8,000,000 were measured in process. Through the service the search ran with 1,000,000
+  and, in the [overload drill](drills/embedding-search-overload.md), 4,000,000 vectors of 8 numbers.
 - The tables before "Concurrent searches" take one query at a time. The concurrent runs use
   1,000,000 vectors with 8 numbers and one service process.
 - Cosine and k = 10 only. Random vectors do not change the cost of an exact search. Equal scores

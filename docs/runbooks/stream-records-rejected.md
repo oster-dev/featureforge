@@ -4,7 +4,7 @@ Alert: `StreamRecordsRejected` (warning).
 
 ## Symptom
 
-The event writer or the embedding materializer counted rejected payloads for ten minutes.
+The event writer, the feature materializer or the embedding materializer counted rejected payloads for ten minutes.
 
 ## What it means
 
@@ -17,6 +17,11 @@ The embedding materializer counts the same way (ADR-031). A record that breaks t
 parser is `rejected_embedding_contract_violation`, and it stops only when more than
 `--max-consecutive-rejected` records in a row (default 100) are rejected. The label `component` of
 `featureforge_stream_records_total` tells the commands apart.
+
+The feature materializer (`materialize_spec` and its wrappers) behaves like the embedding materializer. A
+record that does not match the spec is `rejected_feature_contract_violation`. It is counted, logged, skipped
+and committed, and more than `--max-consecutive-rejected` rejected records in a row (default 100) stop the
+command. The contract is `RecordDecoder` in `src/featureforge/streaming/contracts/feature_record.py`.
 
 ## First checks
 
