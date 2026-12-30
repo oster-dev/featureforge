@@ -125,7 +125,7 @@ generation contracts evolve.
 ```bash
 docker compose exec -T redis redis-cli ping            # PONG
 find output/offline_store -name features.parquet       # six partitions per view
-pytest -v tests/integration/test_online_serving.py     # 5 passed
+pytest -v tests/integration/test_online_serving.py     # 7 passed
 ```
 
 The serving suite checks user and content parity against the latest offline
@@ -854,7 +854,7 @@ Current status: see the badge in the [README](../README.md) and the
 
 ![Redis and Feast serving integration succeeded](images/ci-redis-and-feast-serving-integration.png)
 
-The baseline job skips the five online-serving tests on purpose, because they
+The baseline job skips the seven online-serving tests on purpose, because they
 need Redis, applied Feast definitions and materialized values. The serving job
 runs them with zero skips.
 

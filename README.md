@@ -371,9 +371,9 @@ group to see its rows.
 | Features use only events up to and including the observation time, window `(t − size, t]`, and never later ones (no label leakage) | [`test_features.py`](tests/unit/test_features.py) |
 | Spark and Pandas produce identical features | [`test_spark_parquet_features.py`](tests/unit/test_spark_parquet_features.py), [`test_backfill.py`](tests/unit/test_backfill.py) |
 | Backfills are idempotent and auditable via run manifests | [`test_backfill.py`](tests/unit/test_backfill.py), [`test_cli_backfill.py`](tests/integration/test_cli_backfill.py) |
-| Invalid feature partitions are blocked before they reach the online store | [`test_materialization.py`](tests/unit/test_materialization.py) (a failed report blocks full and incremental runs), [`test_failed_materialization.py`](tests/failure_simulations/test_failed_materialization.py) (a missing repository fails) |
+| Invalid feature partitions are blocked before they reach the online store | [`test_materialization.py`](tests/unit/test_materialization.py) (a failed report blocks full and incremental runs), [`test_failed_materialization.py`](tests/failure_simulations/test_failed_materialization.py) (a partition with a bad value never reaches Feast) |
 | Stale features are detected against an explicit freshness SLO | [`test_stale_features.py`](tests/failure_simulations/test_stale_features.py) |
-| Online values match the latest offline snapshot, checked for one user and one content item | [`test_online_serving.py`](tests/integration/test_online_serving.py) |
+| Online values match the latest offline snapshot, for every user and content item of the snapshot | [`test_online_serving.py`](tests/integration/test_online_serving.py) |
 
 </details>
 
@@ -553,10 +553,11 @@ and the measurements behind the drill reports do not: a drill is run by hand on 
 | ML staging stack | The training flow runs against S3-compatible storage, PostgreSQL and an MLflow server. The job fails on a skipped test |
 | Prometheus alert rules | `promtool` checks the configuration and runs the unit tests of the alert rules |
 | Benchmark smoke (Redis) | The serving benchmark runs end to end against Redis with a short preset |
-| Embedding materializer service smoke | The Compose service starts on an empty topic without a restart, writes the history rows of six records from the producer and resumes at its committed offset after a restart |
+| Embedding materializer service smoke | The Compose service starts on an empty topic without a restart, writes the history rows of six records from the producer and resumes at its committed offset after a restart. The job also runs the quickstart and its failure case against the service image, and builds the materializer image and compares its redis-py version |
 
-The Cassandra and the ML staging job fail on a skipped test, and so does the first integration step of the
-serving job. Its last step, the online-serving parity tests, has no such check, so a skip there stays green.
+The serving, the Cassandra and the ML staging job fail on a skipped test, so skipped never looks like proven.
+In the serving job this includes the online and offline parity tests, which the job requires to run. CI installs
+the versions of `uv.lock`.
 
 ---
 
@@ -567,6 +568,9 @@ git clone https://github.com/oster-dev/featureforge.git
 cd featureforge
 python3 -m venv .venv && source .venv/bin/activate
 python -m pip install -e ".[dev,feature-store,spark,streaming]"
+# The Spark tests need a Java 17 JDK; without one they are skipped locally.
+# For the versions that CI uses (uv.lock), run instead:
+# scripts/ci/install_locked.sh dev,feature-store,spark,streaming
 
 # Batch path: generate → backfill → validate → materialize → serve
 docker compose up -d redis
