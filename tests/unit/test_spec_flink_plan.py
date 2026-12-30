@@ -10,6 +10,7 @@ from featureforge.spec.flink_plan import (
     UnsupportedSpecError,
     accumulate,
     build_flink_plan,
+    default_job_names,
     entity_value,
     feature_record,
     late_event_record,
@@ -260,10 +261,50 @@ def test_composite_record_is_read_back_by_the_decoder(skip_spec):
     assert dict(record.key_parts) == event
 
 
+def _version(spec, version):
+    return spec.model_copy(update={"version": version})
+
+
+@pytest.mark.parametrize("version", [1, 2])
+def test_default_job_names_follow_the_spec_version(skip_spec, version):
+    spec = _version(skip_spec, version)
+
+    names = default_job_names(build_flink_plan(spec))
+
+    assert names.feature_topic == f"features.user-skip-rate-24h.v{version}"
+    assert names.late_topic.endswith(f".late.v{version}")
+    assert names.group_id.endswith(f"-spec-v{version}")
+    assert names.dedupe_uid.endswith(f"-v{version}")
+    assert names.window_uid.endswith(f"-v{version}")
+
+
+def test_the_generic_job_takes_its_names_from_the_plan():
+    job = (ROOT / "jobs" / "feature_from_spec.py").read_text()
+
+    assert "default_job_names(plan)" in job
+    assert '-v1")' not in job and '.v1"' not in job
+
+
 def _record(spec):
     plan = build_flink_plan(spec)
     state = accumulate(plan, {"event_type": "skip"}, plan.zero)
     return json.loads(feature_record(plan, "user_1", 0, 24 * HOUR_MS, state))
+
+
+def test_only_records_of_a_later_version_carry_the_spec_version(skip_spec):
+    assert "spec_version" not in _record(skip_spec)
+    assert _record(_version(skip_spec, 2))["spec_version"] == 2
+
+
+def test_the_decoder_accepts_its_version_and_old_records_and_refuses_another(skip_spec):
+    second = _version(skip_spec, 2)
+    record = _record(second)
+
+    assert RecordDecoder(second).parse(json.dumps(record)).counts["skip_count"] == 1
+    with pytest.raises(ValueError, match="spec_version must be 1"):
+        RecordDecoder(skip_spec).parse(json.dumps(record))
+    del record["spec_version"]
+    assert RecordDecoder(second).parse(json.dumps(record)).counts["skip_count"] == 1
 
 
 def test_a_division_by_zero_is_null_in_the_job_and_accepted_by_the_decoder(skip_spec):

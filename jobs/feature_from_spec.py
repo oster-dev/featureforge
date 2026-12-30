@@ -27,6 +27,7 @@ from featureforge.spec.flink_plan import (
     accumulate,
     build_flink_plan,
     dedupe_value,
+    default_job_names,
     entity_value,
     feature_record,
     late_event_record,
@@ -181,10 +182,11 @@ def main() -> None:
     plan = build_flink_plan(spec, composite_keys=True)
     slug = plan.feature_name.replace("_", "-")
 
+    names = default_job_names(plan)
     input_topic = arguments.input_topic or spec.source
-    feature_topic = arguments.feature_topic or f"features.{slug}.v1"
-    late_topic = arguments.late_topic or f"interaction-events.{slug}.late.v1"
-    group_id = arguments.group_id or f"featureforge-stream-{slug}-spec-v1"
+    feature_topic = arguments.feature_topic or names.feature_topic
+    late_topic = arguments.late_topic or names.late_topic
+    group_id = arguments.group_id or names.group_id
     job_name = arguments.job_name or f"featureforge-stream-{slug}-spec"
     late_events = OutputTag(f"{slug}-late", Types.STRING())
 
@@ -233,7 +235,7 @@ def main() -> None:
         timed_events.key_by(lambda payload: dedupe_value(plan, payload), key_type=Types.STRING())
         .process(DeduplicateEvents(plan.dedupe_ttl_ms), output_type=Types.STRING())
         .name("deduplicate-by-dedupe-key")
-        .uid(f"{slug}-spec-deduplicate-v1")
+        .uid(names.dedupe_uid)
     )
 
     features = (
@@ -257,7 +259,7 @@ def main() -> None:
             output_type=Types.STRING(),
         )
         .name(f"{slug}-spec-windows")
-        .uid(f"{slug}-spec-windows-v1")
+        .uid(names.window_uid)
     )
 
     features.sink_to(kafka_sink(feature_topic, bootstrap_servers=arguments.bootstrap_servers)).name(
