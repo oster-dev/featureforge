@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import threading
 from collections import Counter
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -58,6 +59,8 @@ def make_arguments(**overrides):
         "group_id": "materializer-unit-test",
         "key_prefix": "featureforge-stream:test:spec",
         "commit_every": 1000,
+        "commit_interval_seconds": 5.0,
+        "max_consecutive_rejected": 100,
         "bounded": True,
     }
     values.update(overrides)
@@ -363,35 +366,114 @@ def test_empty_range_is_refused(harness):
     assert state.consumer.closed is True
 
 
-def test_tombstone_is_rejected_and_not_committed(harness):
-    state = harness(messages=[FakeMessage(0, None)], outcomes=[])
+@pytest.mark.parametrize(
+    ("poison", "reason"),
+    [
+        (None, "rejected_tombstone"),
+        (b'{"unexpected": 1}', "rejected_feature_contract_violation"),
+        (b"not-json", "rejected_invalid_json"),
+        (b"\xff\xfe\xfd", "rejected_invalid_encoding"),
+    ],
+)
+def test_a_poison_record_is_counted_skipped_and_committed(harness, poison, reason):
+    state = harness(high=2, messages=[FakeMessage(0, poison), play_message(1)])
 
-    with pytest.raises(ValueError, match="tombstones"):
-        module.materialize(make_arguments(commit_every=1), PLAY)
+    results = module.materialize(make_arguments(), PLAY)
 
-    assert state.consumer.commits == []
-    assert state.consumer.closed is True
-
-
-def test_invalid_record_is_rejected_and_not_committed(harness):
-    state = harness(messages=[FakeMessage(0, b'{"unexpected": 1}')], outcomes=[])
-
-    with pytest.raises(ValueError, match="record fields do not match"):
-        module.materialize(make_arguments(commit_every=1), PLAY)
-
-    assert state.consumer.commits == []
-    assert state.consumer.closed is True
+    assert results == Counter({reason: 1, "written": 1})
+    assert len(state.store.records) == 1
+    assert state.consumer.commits == [2]
 
 
-def test_non_json_payload_is_rejected_and_not_committed(harness):
-    state = harness(messages=[FakeMessage(0, b"not-json")], outcomes=[])
+def test_too_many_rejected_records_in_a_row_stop_the_run(harness):
+    state = harness(
+        high=3,
+        messages=[FakeMessage(offset, b"not-json") for offset in range(3)],
+        outcomes=[],
+    )
 
-    with pytest.raises(ValueError):
-        module.materialize(make_arguments(commit_every=1), PLAY)
+    with pytest.raises(RuntimeError, match="2 records in a row were rejected"):
+        module.materialize(make_arguments(max_consecutive_rejected=1), PLAY)
 
-    assert state.consumer.commits == []
-    assert state.store.records == []
-    assert state.consumer.closed is True
+    # The record that breaks the limit stays uncommitted.
+    assert state.consumer.commits == [1]
+
+
+def test_an_unbounded_run_waits_for_the_first_record_of_an_empty_topic(harness, monkeypatch):
+    state = harness(low=0, high=0, messages=[play_message(0)])
+    stop = threading.Event()
+    watermarks = iter([(0, 0), (0, 0), (0, 1)])
+    state.consumer.get_watermark_offsets = lambda *_args, **_options: next(watermarks)
+    monkeypatch.setattr(stop, "wait", lambda _seconds: None)
+    write = state.store.write
+
+    def write_and_stop(record):
+        stop.set()
+        return write(record)
+
+    state.store.write = write_and_stop
+
+    results = module.materialize(make_arguments(bounded=False), PLAY, stop)
+
+    assert results == Counter({"written": 1})
+    assert state.consumer.commits == [1]
+
+
+class Idle:
+    """One record, then an idle topic. The commits are read while the run still polls."""
+
+    def __init__(self, state, stop, clock):
+        self.state = state
+        self.stop = stop
+        self.clock = clock
+        self.polls = 0
+        self.commits_while_running: list[int] = []
+
+    def poll(self, timeout):
+        self.polls += 1
+        if self.polls == 1:
+            return play_message(0)
+        self.clock[0] += 3.0
+        self.commits_while_running = list(self.state.consumer.commits)
+        if self.polls == 5:
+            self.stop.set()
+        return None
+
+
+@pytest.mark.parametrize(("interval", "committed_while_idle"), [(5.0, [1]), (600.0, [])])
+def test_pending_work_is_settled_on_the_interval_and_on_the_stop_signal(
+    harness, monkeypatch, interval, committed_while_idle
+):
+    state = harness()
+    stop = threading.Event()
+    clock = [0.0]
+    monkeypatch.setattr(module.time, "monotonic", lambda: clock[0])
+    idle = Idle(state, stop, clock)
+    state.consumer.poll = idle.poll
+
+    module.materialize(make_arguments(bounded=False, commit_interval_seconds=interval), PLAY, stop)
+
+    assert idle.commits_while_running == committed_while_idle
+    assert state.consumer.commits == [1]
+
+
+def test_main_turns_sigterm_into_a_stop(monkeypatch):
+    handlers = {}
+    monkeypatch.setattr(
+        module.signal, "signal", lambda number, handler: handlers.update({number: handler})
+    )
+    seen = []
+
+    def fake_materialize(_arguments, _spec, stop):
+        handlers[module.signal.SIGTERM](module.signal.SIGTERM, None)
+        seen.append(stop.is_set())
+        return Counter()
+
+    monkeypatch.setattr(module, "materialize", fake_materialize)
+
+    module.main(["--spec", str(SPECS / "user_play_count_1h.yaml"), "--group-id", "g"])
+
+    assert seen == [True]
 
 
 def test_multi_partition_topic_is_refused(harness):

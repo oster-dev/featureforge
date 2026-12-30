@@ -31,6 +31,8 @@ def make_arguments(**overrides):
         "group_id": "materializer-history-test",
         "key_prefix": "featureforge-stream:test:history",
         "commit_every": 1000,
+        "commit_interval_seconds": 5.0,
+        "max_consecutive_rejected": 100,
         "bounded": True,
     }
     values.update(overrides)
@@ -118,9 +120,13 @@ class FakeStore:
     def write(self, record):
         self.actions.append(("write", record.entity_value))
         try:
-            return next(self.outcomes)
+            outcome = next(self.outcomes)
+
         except StopIteration as error:
             raise AssertionError("Unexpected additional Redis write") from error
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
 
 
 class FakeHistory:
@@ -262,6 +268,21 @@ def test_a_failed_append_does_not_commit_the_offset(monkeypatch):
 
     assert run.consumer.commits == []
     assert ("commit", 1) not in run.actions
+
+
+def test_evidence_of_earlier_writes_survives_a_failed_write(monkeypatch):
+    run = Run(
+        monkeypatch,
+        messages=[message(0, "user_1", 1), message(1, "user_2", 1)],
+        outcomes=["written", ConnectionError("store down")],
+        history_factory=fake_history,
+    )
+
+    with pytest.raises(ConnectionError):
+        run.run()
+
+    assert [len(batch) for batch in run.history.batches] == [1]
+    assert run.consumer.commits == [1]
 
 
 def test_without_a_history_root_nothing_changes(monkeypatch):

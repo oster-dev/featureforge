@@ -100,7 +100,13 @@ def test_the_materializer_reports_what_it_reads_writes_and_commits(monkeypatch):
         SimpleNamespace(from_arguments=lambda _arguments, *, component, topic: metrics),
     )
     arguments = argparse.Namespace(
-        commit_every=2, topic=TOPIC, bootstrap_servers="x", group_id="g", bounded=True
+        commit_every=2,
+        commit_interval_seconds=60.0,
+        max_consecutive_rejected=100,
+        topic=TOPIC,
+        bootstrap_servers="x",
+        group_id="g",
+        bounded=True,
     )
 
     results = materialize_spec.materialize(arguments, SimpleNamespace(name="spec"))
@@ -225,7 +231,13 @@ def test_the_materializer_reports_a_commit_and_refreshes_the_lag_when_idle(monke
         SimpleNamespace(from_arguments=lambda _arguments, *, component, topic: metrics),
     )
     arguments = argparse.Namespace(
-        commit_every=2, topic=TOPIC, bootstrap_servers="x", group_id="g", bounded=False
+        commit_every=2,
+        commit_interval_seconds=60.0,
+        max_consecutive_rejected=100,
+        topic=TOPIC,
+        bootstrap_servers="x",
+        group_id="g",
+        bounded=False,
     )
 
     with pytest.raises(PollingStopped):
