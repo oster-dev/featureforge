@@ -348,7 +348,8 @@ python -m featureforge.cli test-spec feature_repo/specs/user_play_count_1h.yaml 
 
 ## Guarantees and the evidence behind them
 
-Every row links to the test that proves it. Open a group to see its rows.
+Every row links to its evidence: a test, or for some recovery rows a drill script and its report. Open a
+group to see its rows.
 
 | Area | Guarantees | In short |
 |---|---|---|
@@ -367,12 +368,12 @@ Every row links to the test that proves it. Open a group to see its rows.
 
 | Guarantee | Evidence |
 |---|---|
-| Features use only events strictly before the observation time (no label leakage) | [`test_features.py`](tests/unit/test_features.py) |
+| Features use only events up to and including the observation time, window `(t − size, t]`, and never later ones (no label leakage) | [`test_features.py`](tests/unit/test_features.py) |
 | Spark and Pandas produce identical features | [`test_spark_parquet_features.py`](tests/unit/test_spark_parquet_features.py), [`test_backfill.py`](tests/unit/test_backfill.py) |
 | Backfills are idempotent and auditable via run manifests | [`test_backfill.py`](tests/unit/test_backfill.py), [`test_cli_backfill.py`](tests/integration/test_cli_backfill.py) |
-| Invalid feature partitions are blocked before they reach the online store | [`test_failed_materialization.py`](tests/failure_simulations/test_failed_materialization.py) |
+| Invalid feature partitions are blocked before they reach the online store | [`test_materialization.py`](tests/unit/test_materialization.py) (a failed report blocks full and incremental runs), [`test_failed_materialization.py`](tests/failure_simulations/test_failed_materialization.py) (a missing repository fails) |
 | Stale features are detected against an explicit freshness SLO | [`test_stale_features.py`](tests/failure_simulations/test_stale_features.py) |
-| Online values match the latest offline snapshot | [`test_online_serving.py`](tests/integration/test_online_serving.py) |
+| Online values match the latest offline snapshot, checked for one user and one content item | [`test_online_serving.py`](tests/integration/test_online_serving.py) |
 
 </details>
 
@@ -529,7 +530,7 @@ the setup, the numbers and what it does not show.
 | The loss of the TaskManager under a constant 10 events per second loses no event and counts none twice, and the job restores a checkpoint (three kill runs and a control run) | [`drill_taskmanager_loss.py`](scripts/drill_taskmanager_loss.py), [drill report](docs/drills/taskmanager-loss-under-load.md) |
 | The event writer and the materializer survive a restart and a 130 s outage of the Kafka broker without a restart of their own, with no event lost or written twice | [`test_stream_broker_restart.py`](tests/integration/test_stream_broker_restart.py), [drill report](docs/drills/kafka-broker-restart.md) |
 | A Redis stopped for 180 s under 1,000 requests per second gives only `backend_error`, never `ok` or `missing`, and the entries are `ok` again 7.3 to 8.3 s after the start | [`drill_store_outage.py`](scripts/drill_store_outage.py), [drill report](docs/drills/redis-outage-under-load.md) |
-| A Cassandra stopped under load gives only `backend_error`, and with the reconnection delay of 1 s to 5 s the entries are `ok` again 16 to 18 s after the start (before the fix 55 to 257 s) | [`cassandra_connection.py`](src/featureforge/streaming/cassandra_connection.py), [drill report](docs/drills/cassandra-outage-under-load.md) |
+| A Cassandra stopped under load gives only `backend_error`, and with the reconnection delay of 1 s to 5 s the entries are `ok` again 16 to 18 s after the start (before the fix 55 to 257 s) | [`test_cassandra_reconnection.py`](tests/unit/test_cassandra_reconnection.py) (the delay policy), [drill report](docs/drills/cassandra-outage-under-load.md) |
 | A materializer whose store stops ends with exit code 1 and commits nothing beyond its last write, and a second run resumes with no key missing | [`test_materializer_store_outage.py`](tests/integration/test_materializer_store_outage.py), [drill report](docs/drills/materializer-store-outage.md) |
 
 </details>
@@ -539,7 +540,8 @@ passed ([report](docs/benchmarks/soak-stream-job.md)). See [STATUS.md](STATUS.md
 
 ### Continuous integration
 
-All of the above run in CI on every pull request and push to `main`, plus a nightly run:
+The linked tests run in CI on every pull request and push to `main`, plus a nightly run. The drill scripts
+and the measurements behind the drill reports do not: a drill is run by hand on one laptop.
 
 | CI job | What it proves |
 |---|---|
@@ -553,7 +555,8 @@ All of the above run in CI on every pull request and push to `main`, plus a nigh
 | Benchmark smoke (Redis) | The serving benchmark runs end to end against Redis with a short preset |
 | Embedding materializer service smoke | The Compose service starts on an empty topic without a restart, writes the history rows of six records from the producer and resumes at its committed offset after a restart |
 
-The serving, the Cassandra and the ML staging job fail on a skipped test, so skipped never looks like proven.
+The Cassandra and the ML staging job fail on a skipped test, and so does the first integration step of the
+serving job. Its last step, the online-serving parity tests, has no such check, so a skip there stays green.
 
 ---
 
@@ -627,8 +630,9 @@ whole stack, an optional Slack channel for the alerts, and the query plan of the
 with corrected numbers of its benchmark. The changes are under 1.1.0 in [CHANGELOG.md](CHANGELOG.md).
 
 Known limits at 1.1.0: the scaling of the CLI backfill (`backfill-spec`) is not measured, Cassandra
-and `published_as_of` support one entity key, and the latency of the embedding endpoint on
-Cassandra is not measured. Work in progress, planned work and every known limit are in **[STATUS.md](STATUS.md)**,
+and `published_as_of` support one entity key. The latency of the embedding endpoint on Cassandra was
+measured after 1.1.0 ([report](docs/benchmarks-embeddings.md#cassandra)), and the cause of its rare timeouts
+there is open. Work in progress, planned work and every known limit are in **[STATUS.md](STATUS.md)**,
 the single source for the current state.
 
 ---
@@ -676,7 +680,7 @@ MIT, see [LICENSE](LICENSE).
 
 <div align="center">
 <br>
-<sub>Every guarantee links to a test. What is not proven is listed in <a href="STATUS.md">STATUS.md</a>.</sub>
+<sub>Every guarantee links to a test or a drill report. What is not proven is listed in <a href="STATUS.md">STATUS.md</a>.</sub>
 <br>
 <sub><a href="#top">Back to top</a></sub>
 </div>
