@@ -11,6 +11,8 @@ from sklearn.preprocessing import StandardScaler
 
 LABEL_PREFIX = "label__"
 FEATURE_MARKER = "__"
+STATUS_SUFFIX = "__status"
+PRESENT = "present"
 RATE_LIMIT = 1e-6
 
 
@@ -24,12 +26,27 @@ class TrainedModel:
 
 
 def feature_columns(frame: pd.DataFrame) -> list[str]:
-    """The columns named <spec>__<component>, never a label column."""
+    """The columns named <spec>__<component>, never a label or a status column."""
     return [
         name
         for name in frame.columns
-        if FEATURE_MARKER in name and not name.startswith(LABEL_PREFIX)
+        if FEATURE_MARKER in name
+        and not name.startswith(LABEL_PREFIX)
+        and not name.endswith(STATUS_SUFFIX)
     ]
+
+
+def published_rows(frame: pd.DataFrame) -> pd.DataFrame:
+    """The rows for which serving held a value of every feature (mode published_as_of).
+
+    A feature that was not published or had expired has no value, and values are never
+    imputed, so such a row cannot train the model. This favours active entities. A frame
+    without status columns is returned unchanged.
+    """
+    status = [name for name in frame.columns if name.endswith(STATUS_SUFFIX)]
+    if not status:
+        return frame
+    return frame[(frame[status] == PRESENT).all(axis=1)].reset_index(drop=True)
 
 
 def _features(frame: pd.DataFrame, columns: list[str] | tuple[str, ...]) -> pd.DataFrame:
