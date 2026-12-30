@@ -62,5 +62,7 @@ docker compose up -d --force-recreate --no-deps taskmanager
 
 ## Artifacts
 
+The script wrote these files to `output/`, which git ignores. They are not committed.
+
 - `output/soak/soak-20261205T072022Z.json` (run A)
 - `output/soak/soak-20261205T102215Z.json` and `.csv` (run B)

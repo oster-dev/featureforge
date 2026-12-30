@@ -4,6 +4,16 @@ This page records the result of the 48-hour soak of the whole stack (`scripts/so
 
 **Result: `ok`.** 16,870 samples, none outside `RUNNING`, 0 restarts, freshness always below the SLO of 900 s, and a dedupe state that grows linearly for 24 hours and then stays flat.
 
+> [!NOTE]
+> The raw data of this run (`output/soak/`, ignored by git) is not committed. The figures on this page cannot be
+> checked from the repository.
+
+`ok` means that every check of the script held: it ran to the end and reached the last window, the sum of the
+window counts and the number of input records match what was sent, the late topic stayed empty, there were no
+delivery errors, restarts, reader errors or job exceptions, the job was always running, the materializer was
+alive, at most 0.1 percent of the served entries after the warm-up were neither `ok` nor `stale`, and the service
+returned the last window of every user. `stale` counts as good in the serving check.
+
 ## Setup
 
 | Item | Value |
