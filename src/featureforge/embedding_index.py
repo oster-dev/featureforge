@@ -13,6 +13,8 @@ from numpy.typing import NDArray
 Metric = Literal["cosine", "dot"]
 METRICS: tuple[Metric, ...] = ("cosine", "dot")
 MAX_K = 1000
+# Up to this length, the products and sums of two vectors stay far inside float32.
+_FLOAT32_SAFE_LENGTH = 1e18
 
 
 @dataclass(frozen=True)
@@ -25,7 +27,8 @@ class EmbeddingIndex:
     """An immutable matrix of vectors that answers a top-k query exactly.
 
     Every vector is scored, there is no approximate index. The score is the dot product or
-    the cosine of the query and the vector, computed in float32. Hits come in descending
+    the cosine of the query and the vector, computed in float32, and in float64 when a
+    length is so large that float32 would overflow. Hits come in descending
     score and, at equal scores, in ascending entity value, so the answer is deterministic
     also at the edge of k. A vector without direction (all zeros) has no cosine and is never
     a hit for that metric. The index copies its input and does not change afterwards.
@@ -59,8 +62,12 @@ class EmbeddingIndex:
         self._dimension = dimension
         self._values = tuple(map(entity_values.__getitem__, order))
         self._matrix = matrix[np.array(order, dtype=np.intp)]
-        self._norms = np.linalg.norm(self._matrix, axis=1)
-        self._has_direction = self._norms > 0
+        lengths = np.sqrt(np.einsum("ij,ij->i", self._matrix, self._matrix, dtype=np.float64))
+        self._fits_float32 = bool(lengths.max(initial=0.0) < _FLOAT32_SAFE_LENGTH)
+        # a length beyond float32 becomes inf here and is only used by the float32 path
+        with np.errstate(over="ignore"):
+            self._norms = lengths.astype(np.float32)
+        self._has_direction = lengths > 0
 
     def __len__(self) -> int:
         return len(self._values)
@@ -107,13 +114,23 @@ class EmbeddingIndex:
         if not np.isfinite(vector).all():
             raise ValueError("the query must hold finite numbers")
 
-        scores = self._matrix @ vector
+        wide = vector.astype(np.float64)
+        length = float(np.linalg.norm(wide))
+        if metric == "cosine" and length == 0.0:
+            raise ValueError("a query without direction has no cosine")
+        scores: NDArray[Any]
+        if self._fits_float32 and length < _FLOAT32_SAFE_LENGTH:
+            scores = self._matrix @ vector
+            if metric == "cosine":
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    scores = scores / (self._norms * np.float32(length))
+        else:
+            scores = np.einsum("ij,j->i", self._matrix, wide, dtype=np.float64)
+            if metric == "cosine":
+                norms = np.sqrt(np.einsum("ij,ij->i", self._matrix, self._matrix, dtype=np.float64))
+                with np.errstate(divide="ignore", invalid="ignore"):
+                    scores = scores / (norms * length)
         if metric == "cosine":
-            length = float(np.linalg.norm(vector))
-            if length == 0.0:
-                raise ValueError("a query without direction has no cosine")
-            with np.errstate(divide="ignore", invalid="ignore"):
-                scores = scores / (self._norms * np.float32(length))
             scores[~self._has_direction] = -np.inf
         if exclude is not None:
             position = self._locate(exclude)

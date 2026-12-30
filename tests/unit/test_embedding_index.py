@@ -209,3 +209,27 @@ def test_vector_and_exclude_find_every_entity_whatever_the_input_order() -> None
         assert index.vector(absent) is None
     hits = index.search([1.0, 0.0], 5, metric="dot", exclude="x")
     assert [hit.entity_value for hit in hits] == ["t", "a", "c", "m"]
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        # the squared length of both queries is beyond float32
+        ((0.0, 1e20, 0.0), 1.0),
+        ((3e38, 3e38, 0.0), pytest.approx(0.7071, abs=1e-4)),
+    ],
+)
+def test_the_cosine_of_a_very_long_query_does_not_overflow(
+    query: tuple[float, ...], expected: object
+) -> None:
+    index = EmbeddingIndex(["e1", "e2"], [(1.0, 0.0, 0.0), (0.0, 1.0, 0.0)], dimension=3)
+
+    scores = {hit.entity_value: hit.score for hit in index.search(query, k=2)}
+
+    assert scores["e2"] == expected
+
+
+def test_a_very_long_stored_vector_keeps_its_cosine() -> None:
+    index = EmbeddingIndex(["a"], [(1e30, 0.0, 0.0)], dimension=3)
+
+    assert index.search((1.0, 0.0, 0.0), k=1)[0].score == pytest.approx(1.0)
