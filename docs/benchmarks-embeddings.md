@@ -193,8 +193,21 @@ percent). A failed query fails all five entries of its request, so the failed en
 five. The worst run is dimension 128 at 750 req/s with 96 of 22,500 requests (0.43 percent).
 
 The failures do not cluster. They appear at 100, 250, 300, 750, 1,000 and 2,000 req/s, in the first series of
-dimension 8 and in the rerun on warm data (4 of 18 runs, then 2 of 18). The cause is open. The log of
-Cassandra has no GC message after the first series of dimension 8.
+dimension 8 and in the rerun on warm data (4 of 18 runs, then 2 of 18).
+The cause is most likely short stalls of the Docker Desktop VM on the benchmark laptop, not Cassandra, the
+driver or the service. A stall detector (a loop that sleeps 10 ms and reports every pause above 45 ms) ran in
+the Cassandra container and in a second container without Cassandra. In about two hours the first container
+reported seven pauses of 50 to 201 ms. Three of them hit both containers in the same second, also while no
+benchmark ran. A detector on the Mac (threshold 40 ms) stayed silent.
+
+In a controlled series (dimension 8, 100, 250, 1,000 and 2,000 req/s, five runs each) the only failing run,
+1,000 req/s run 2, had a pause of 67 ms about six seconds after its start. No other pause fell into a run. In a
+second series of 20 runs at 1,000 req/s no run failed and no pause was reported. The longest GC pause was 21 ms
+and 4 ms in the two series, `reconnects` is 0 in all 78 runs, and the event loop lag of the failing runs does
+not clearly differ from that of their neighbours.
+
+Not established: why the VM stalls, and whether each of the 8 failing runs coincided with a pause, because
+only one of them was timed. A rerun on a Linux host would confirm the cause.
 
 ### Overload on Cassandra
 
