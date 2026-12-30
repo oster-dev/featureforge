@@ -305,3 +305,16 @@ def test_backfill_matches_reference_for_a_composite_key(spark):
     )
     assert got[pair]["play_count"] == 2
     assert by_user.values["play_count"] == 3
+
+
+def test_a_repeated_observation_does_not_multiply_the_values(spark):
+    events = [make_event(1, T0 - timedelta(minutes=5), "user_000001", "content_000001")]
+    pair = ({"user_id": "user_000001"}, T0)
+
+    rows = backfill_spec(
+        SKIP_RATE,
+        events_frame(spark, events),
+        observations_frame(spark, SKIP_RATE, [pair, pair]),
+    ).collect()
+
+    assert [row["play_count"] for row in rows] == [1]

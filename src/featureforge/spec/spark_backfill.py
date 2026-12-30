@@ -162,7 +162,7 @@ _SUPPORTED_OPS = frozenset(
 
 
 def backfill_spec(spec: FeatureSpec, events: DataFrame, observations: DataFrame) -> DataFrame:
-    """Evaluate the spec for every row of observations over (t - size, t].
+    """Evaluate the spec for every distinct row of observations over (t - size, t].
 
     events carries the InteractionEventV1 fields with event_time as timestamp.
     observations carries the spec keys and observation_time as timestamp.
@@ -183,8 +183,13 @@ def backfill_spec(spec: FeatureSpec, events: DataFrame, observations: DataFrame)
     deduplicated = events.dropDuplicates([spec.dedupe.key]).withColumn(
         "_event_us", F.unix_micros("event_time")
     )
-    pairs = observations.select(*spec.keys, "observation_time").withColumn(
-        "_obs_us", F.unix_micros("observation_time")
+    # A repeated observation is one question. Without distinct() the join would count every
+    # event once per repetition.
+    pairs = (
+        observations.select(*spec.keys, "observation_time")
+        .distinct()
+        .withColumn("_obs_us", F.unix_micros("observation_time"))
+    )
     )
     joined = pairs.join(deduplicated, on=spec.keys, how="left")
     in_window = (F.col("_event_us") > F.col("_obs_us") - F.lit(size_us)) & (
