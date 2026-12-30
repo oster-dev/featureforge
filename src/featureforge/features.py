@@ -39,8 +39,9 @@ def compute_user_engagement_features(
     """Compute point-in-time-correct user engagement features.
 
     Only events with event_time in (observation_time - window_days, observation_time]
-    are included. This strictly excludes any event at or after observation_time,
-    preventing future-data leakage.
+    are included. An event exactly at observation_time counts; every later event is
+    excluded. Label windows open strictly after observation_time, so an event is
+    never both a feature and part of the label.
     """
     if window_days <= 0:
         raise ValueError(f"window_days must be positive, got {window_days}")
@@ -115,8 +116,9 @@ def compute_content_popularity_features(
     """Compute point-in-time-correct content popularity features.
 
     Only events with event_time in (observation_time - window_days, observation_time]
-    are included. This strictly excludes any event at or after observation_time,
-    preventing future-data leakage.
+    are included. An event exactly at observation_time counts; every later event is
+    excluded. Label windows open strictly after observation_time, so an event is
+    never both a feature and part of the label.
     """
     if window_days <= 0:
         raise ValueError(f"window_days must be positive, got {window_days}")

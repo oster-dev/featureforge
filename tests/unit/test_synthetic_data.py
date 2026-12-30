@@ -414,3 +414,18 @@ def test_behavioral_generation_creates_uneven_user_activity() -> None:
 
     assert len(event_counts) > 1
     assert max(event_counts.values()) > min(event_counts.values()) * 2
+
+
+def test_an_event_at_the_observation_time_is_a_feature_and_never_the_label() -> None:
+    config = build_test_config()
+    users = generate_users(config)[:1]
+    content_items = generate_content(config)
+    template = generate_base_events(config, users, content_items)[0]
+    observed = generate_observation_labels(config, users, [])[0].observation_time
+
+    def first_label(event_time):
+        event = template.model_copy(update={"user_id": users[0].user_id, "event_time": event_time})
+        return generate_observation_labels(config, users, [event])[0]
+
+    assert first_label(observed).is_active_next_7d is False
+    assert first_label(observed + timedelta(microseconds=1)).is_active_next_7d is True

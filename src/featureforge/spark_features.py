@@ -7,9 +7,9 @@ enforced by ``tests/unit/test_spark_features.py``.
 
 Engine choice (pandas vs. Spark) is an execution detail, not a change
 in feature semantics: the window is always
-``(observation_time - window_days, observation_time]`` -- strictly
-excluding events at or after ``observation_time`` to prevent
-future-data leakage.
+``(observation_time - window_days, observation_time]`` -- an event at
+``observation_time`` counts and every later event is excluded. Label windows
+open strictly after ``observation_time``, so there is no overlap with labels.
 
 Timezone handling
 ------------------

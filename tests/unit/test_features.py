@@ -52,8 +52,8 @@ OBSERVATION_TIME = datetime(2026, 3, 15, tzinfo=UTC)
 # ========== USER FEATURE TESTS ==========
 
 
-def test_excludes_events_at_or_after_observation_time():
-    """Events at or after observation_time must never appear in the feature window."""
+def test_includes_the_event_at_observation_time_and_excludes_later_events():
+    """The window is closed at observation_time: (t - window, t]."""
     user = _make_user("user_0001")
     in_window_event = _make_event("event_0001", "user_0001", OBSERVATION_TIME - timedelta(days=1))
     future_event = _make_event("event_0002", "user_0001", OBSERVATION_TIME + timedelta(seconds=1))
@@ -257,14 +257,12 @@ def _make_content(content_id: str) -> Content:
     )
 
 
-def test_content_excludes_events_at_or_after_observation_time():
-    """Events at or after observation_time must never appear in content feature window."""
+def test_content_includes_the_event_at_observation_time_and_excludes_later_events():
+    """The content window is closed at observation_time: (t - window, t]."""
     content = _make_content("content_0001")
     in_window_event = _make_event("event_0001", "user_0001", OBSERVATION_TIME - timedelta(days=1))
     future_event = _make_event("event_0002", "user_0002", OBSERVATION_TIME + timedelta(seconds=1))
-    boundary_event = _make_event(
-        "event_0003", "user_0003", OBSERVATION_TIME, content_id="content_0002"
-    )
+    boundary_event = _make_event("event_0003", "user_0003", OBSERVATION_TIME)
 
     dataset = SyntheticDataset(
         users=[],
@@ -278,7 +276,7 @@ def test_content_excludes_events_at_or_after_observation_time():
     )
 
     feature = batch.features[0]
-    assert feature.view_count == 1
+    assert feature.view_count == 2
 
 
 def test_content_excludes_events_before_window_start():
