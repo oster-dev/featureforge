@@ -307,7 +307,7 @@ def test_the_materializer_ends_at_a_stopped_store_and_resumes_at_its_offset(back
                     "error": log.read_text().strip().splitlines()[-1][:200],
                     "store_back_s": round(store_back, 1),
                     "second_run": results,
-                    "replays_expected": BEFORE % COMMIT_EVERY,
+                    "replays_expected": 0,
                     "alert_after_stop_s": alert,
                     "missing": len(missing),
                 }
@@ -316,7 +316,8 @@ def test_the_materializer_ends_at_a_stopped_store_and_resumes_at_its_offset(back
         )
         assert ended_after < ENDS_WITHIN
         assert not missing, f"{len(missing)} entities are missing, for example {missing[:3]}"
-        assert sum(results.values()) == BEFORE % COMMIT_EVERY + AFTER, results
+        # The failed write settles the offset, so the second run replays nothing.
+        assert results == {"written": AFTER}, results
     finally:
         if process is not None and process.poll() is None:
             process.kill()

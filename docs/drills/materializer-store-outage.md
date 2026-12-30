@@ -1,6 +1,7 @@
 # Drill: the materializer when the online store is stopped
 
-Date: 2026-12-03. Test: [`test_materializer_store_outage.py`](../../tests/integration/test_materializer_store_outage.py),
+Date: 2026-12-30 (measured again after the materializer began to settle its offset at a failed
+write; the alert section below is from 2026-12-03). Test: [`test_materializer_store_outage.py`](../../tests/integration/test_materializer_store_outage.py),
 once for Redis and once for Cassandra.
 
 ## Setup
@@ -16,18 +17,24 @@ store and runs a second, bounded materializer with the same consumer group.
 |---|---|---|
 | The materializer ended after the stop | 0.2 s | 0.2 s |
 | Exit code, error | 1, `ConnectionError` | 1, `NoHostAvailable` |
-| The store answered again after | 6.1 s | 11.1 s |
-| Second run: records written, replayed unchanged | 400, 50 | 400, 50 |
+| The store answered again after | 7.9 s | 11.1 s |
+| Second run: records written, replayed unchanged | 400, 0 | 400, 0 |
 | Keys missing in the store | 0 | 0 |
 
-The 50 replayed records are the ones between the last commit (offset 600) and the stop (650). They were written
-before, and the store reports them as unchanged.
+The materializer settles its offset at the failed write. The committed offset is 650, the last record that is in
+the store, and the second run replays nothing. The first measurement on 2026-12-03 was made before that change:
+the offset was still at the last commit (600), and the second run replayed 50 records that the store reported as
+unchanged.
 
 ## What it shows
 
 The materializer does not hide a lost store. It ends with a non-zero exit code at its first failed write, it does not
-retry and it commits no offset beyond the last successful write. A second run resumes at the committed offset,
-writes every missing record and finds nothing missing. The replay is harmless because the writes are idempotent.
+retry, and before it ends it settles the records before the failed write. It commits exactly up to the last
+successful write. A second run resumes at that offset, writes every missing record, replays nothing and finds
+nothing missing.
+
+A hard kill (`kill -9`) is not part of this drill. It skips the settle, so by the code the offset stays at the
+last commit and the next run replays the records since then. That is harmless because the writes are idempotent.
 
 ## Alert `StreamCommandStopped`
 
