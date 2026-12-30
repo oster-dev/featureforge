@@ -191,7 +191,7 @@ class OnlineFeatureClient:
         *,
         repo_path: Path,
         redis_url: str,
-        stream_key_prefix: str = "featureforge-stream:online:v1:user_play_count_1h",
+        stream_key_prefix: str | None = None,
         skip_rate_key_prefix: str | None = None,
     ) -> OnlineFeatureClient:
         """Build lazy adapters; each read owns its backend connection lifetime."""
@@ -419,10 +419,7 @@ def main() -> int:
     parser.add_argument("--content-id")
     parser.add_argument("--repo", type=Path, default=Path("feature_repo"))
     parser.add_argument("--redis-url", default="redis://127.0.0.1:6379/0")
-    parser.add_argument(
-        "--stream-key-prefix",
-        default="featureforge-stream:online:v1:user_play_count_1h",
-    )
+    parser.add_argument("--stream-key-prefix")
     parser.add_argument("--skip-rate-key-prefix")
     parser.add_argument("--reference-time", type=datetime.fromisoformat)
     parser.add_argument("--batch-max-age-seconds", type=int, required=True)
