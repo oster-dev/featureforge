@@ -2,6 +2,7 @@ name: featureforge-stream
 
 services:
   kafka:
+    restart: unless-stopped
     image: apache/kafka:3.9.2
     ports:
       - "127.0.0.1:9092:9092"
@@ -33,6 +34,7 @@ services:
       start_period: 20s
 
   jobmanager:
+    restart: unless-stopped
     image: featureforge-stream-flink:1.20.3
     build:
       context: .
@@ -101,6 +103,7 @@ services:
       - flink-savepoints:/opt/flink/savepoints
 
   redis:
+    restart: unless-stopped
     image: redis:7.4-alpine
     command: ["redis-server", "--appendonly", "yes"]
     ports:
@@ -115,6 +118,7 @@ services:
       start_period: 5s
 
   toxiproxy:
+    restart: unless-stopped
     image: ghcr.io/shopify/toxiproxy:2.13.0
     profiles: ["fault"]
     ports:
@@ -125,6 +129,7 @@ services:
         condition: service_healthy
 
   iceberg-catalog:
+    restart: unless-stopped
     image: postgres:16-alpine
     profiles: ["catalog"]
     environment:
@@ -143,6 +148,7 @@ services:
       start_period: 5s
 
   feature-service:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: docker/service/Dockerfile
@@ -221,11 +227,13 @@ services:
 
   # Receives the result of the table maintenance, a batch job that Prometheus cannot scrape.
   pushgateway:
+    restart: unless-stopped
     image: prom/pushgateway:v1.11.5
     ports:
       - "127.0.0.1:9091:9091"
 
   prometheus:
+    restart: unless-stopped
     image: prom/prometheus:v3.16.0
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -252,6 +260,7 @@ services:
 
   # Routes the alerts of Prometheus to the alert sink.
   alertmanager:
+    restart: unless-stopped
     image: prom/alertmanager:v0.35.1
     command:
       - --config.file=/etc/alertmanager/alertmanager.yml
@@ -275,6 +284,7 @@ services:
 
   # Receives the notifications of the Alertmanager and keeps the last 200 in memory.
   alert-sink:
+    restart: unless-stopped
     image: python:3.13-slim
     command: ["python", "/app/alert_sink.py"]
     healthcheck:
@@ -293,6 +303,7 @@ services:
       - ./docker/alert-sink/alert_sink.py:/app/alert_sink.py:ro
 
   grafana:
+    restart: unless-stopped
     image: grafana/grafana:13.4.0
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
@@ -312,6 +323,7 @@ services:
       - grafana-data:/var/lib/grafana
 
   cassandra:
+    restart: unless-stopped
     image: cassandra:5.0.9
     profiles: ["cassandra"]
     environment:
@@ -332,6 +344,7 @@ services:
       start_period: 60s
 
   ml-storage:
+    restart: unless-stopped
     image: rustfs/rustfs:1.0.0-alpha.83
     profiles: ["ml"]
     environment:
@@ -378,6 +391,7 @@ services:
     restart: "no"
 
   ml-postgres:
+    restart: unless-stopped
     image: postgres:15
     profiles: ["ml"]
     environment:
@@ -393,6 +407,7 @@ services:
       retries: 10
 
   mlflow:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: docker/mlflow/Dockerfile
