@@ -37,11 +37,15 @@ def pinned_snapshot_id(history: HistoryTable) -> int:
 
 
 def read_history(spark: SparkSession, spec: FeatureSpec, snapshot_id: int) -> DataFrame:
-    """Read the history table of a spec at one pinned snapshot."""
+    """Read the rows of one spec version from its history table at one pinned snapshot.
+
+    All versions of a spec write to the same table (ADR-011).
+    """
     return (
         spark.read.format("iceberg")
         .option("snapshot-id", str(snapshot_id))
         .load(f"{CATALOG_NAME}.{spec.offline.table}")
+        .where(F.col("spec_version") == spec.version)
     )
 
 

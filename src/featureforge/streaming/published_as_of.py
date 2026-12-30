@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
 
-from pyiceberg.expressions import In
+from pyiceberg.expressions import And, EqualTo, In
 
 from featureforge.spec.model import EVENTS_SEEN, UpdatePolicy
 from featureforge.streaming.contracts.count_vector import Direction, progress
@@ -97,7 +97,11 @@ def published_as_of(
 
     table = history.table
     table.refresh()
-    row_filter = In(entity_key, wanted)  # type: ignore[call-arg,arg-type]
+    # Versions of one spec share the table (ADR-011), and each of them reads its own rows only.
+    row_filter = And(
+        In(entity_key, wanted),  # type: ignore[call-arg,arg-type]
+        EqualTo("spec_version", spec.version),  # type: ignore[call-arg,arg-type]
+    )
     rows = table.scan(row_filter=row_filter).to_arrow().to_pylist()
 
     latest: dict[str, dict] = {}
