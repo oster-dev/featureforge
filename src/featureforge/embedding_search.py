@@ -202,6 +202,10 @@ class EmbeddingSearch:
         reference = reference_time if reference_time is not None else datetime.now(UTC)
         if reference.tzinfo is None:
             raise SearchRequestError("reference_time must carry a time zone")
+        try:
+            reference.astimezone(UTC)
+        except OverflowError as error:
+            raise SearchRequestError("reference_time is outside the supported range") from error
         if metric not in METRICS:
             raise SearchRequestError(f"metric must be one of {', '.join(METRICS)}")
         if (vector is None) == (entity is None):

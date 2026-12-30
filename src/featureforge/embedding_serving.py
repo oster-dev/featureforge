@@ -2,26 +2,31 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Protocol
 
+from featureforge.error_log import log_failure
 from featureforge.feature_service import (
     MAX_ENTITIES,
     MAX_FEATURES,
     Freshness,
     RequestError,
     Status,
+    check_entity_value,
 )
 from featureforge.serving_reader import DEFAULT_NAMESPACE
 from featureforge.spec.embedding_model import EmbeddingSpec
 from featureforge.streaming.contracts.embedding_record import EmbeddingDecoder, EmbeddingRecord
-from featureforge.streaming.contracts.feature_record import ENTITY_VALUE
 
 if TYPE_CHECKING:
     from redis import Redis
+
+_LOG = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -122,7 +127,10 @@ def _reference_time(value: datetime | None) -> datetime:
         return datetime.now(UTC)
     if value.tzinfo is None or value.utcoffset() is None:
         raise RequestError("reference_time must include an explicit time zone")
-    return value.astimezone(UTC)
+    try:
+        return value.astimezone(UTC)
+    except OverflowError as error:
+        raise RequestError("reference_time is outside the supported range") from error
 
 
 def build_embedding_entry(
@@ -185,8 +193,15 @@ class EmbeddingServer:
     vector is missing and never filled. The caller owns the connection of the reader.
     """
 
-    def __init__(self, reader: EmbeddingReader, specs: Sequence[EmbeddingSpec]) -> None:
+    def __init__(
+        self,
+        reader: EmbeddingReader,
+        specs: Sequence[EmbeddingSpec],
+        *,
+        deadline_seconds: float | None = None,
+    ) -> None:
         self._reader = reader
+        self.deadline_seconds = deadline_seconds
         self._specs: dict[tuple[str, int], EmbeddingSpec] = {}
         for spec in specs:
             identity = (spec.name, spec.version)
@@ -242,11 +257,7 @@ class EmbeddingServer:
                     raise RequestError(
                         f"entity lacks the key {spec.entity} required by embedding {spec.name}"
                     )
-                if not isinstance(value, str) or not ENTITY_VALUE.fullmatch(value):
-                    raise RequestError(
-                        f"{spec.entity} must be a non-empty string without whitespace"
-                    )
-                plan.append((spec, value))
+                plan.append((spec, check_entity_value(spec.entity, value)))
         return plan
 
     def lookup(
@@ -255,6 +266,7 @@ class EmbeddingServer:
         entities: Sequence[Mapping[str, str]],
         *,
         reference_time: datetime | None = None,
+        start_before: float | None = None,
     ) -> EmbeddingLookupResult:
         started = time.perf_counter()
         reference = _reference_time(reference_time)
@@ -263,11 +275,14 @@ class EmbeddingServer:
         error_type: str | None = None
         reads: list[EmbeddingRead] = []
         try:
+            if start_before is not None and started > start_before:
+                raise TimeoutError("the deadline passed before the read started")
             reads = self._reader.fetch(plan)
             if len(reads) != len(plan):
                 error_type = "ProtocolError"
         except Exception as error:
             error_type = type(error).__name__
+            log_failure(_LOG, "embedding read", error)
 
         entries = tuple(
             build_embedding_entry(
@@ -304,11 +319,13 @@ class EmbeddingServer:
         error_type: str | None = None
         reads: list[EmbeddingRead] = []
         try:
-            reads = await self._reader.fetch_async(plan)  # type: ignore[attr-defined]
+            async with asyncio.timeout(self.deadline_seconds):
+                reads = await self._reader.fetch_async(plan)  # type: ignore[attr-defined]
             if len(reads) != len(plan):
                 error_type = "ProtocolError"
         except Exception as error:
             error_type = type(error).__name__
+            log_failure(_LOG, "embedding read", error)
 
         entries = tuple(
             build_embedding_entry(

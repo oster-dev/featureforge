@@ -124,8 +124,21 @@ class ServiceMetrics:
             registry=self.registry,
         )
         self._search_requests = {
-            outcome: search_requests.labels(outcome) for outcome in ("ok", "request_error")
+            outcome: search_requests.labels(outcome)
+            for outcome in ("ok", "request_error", "overload")
         }
+        # error_type is the class name of an exception, so the set of values is small
+        self._backend_errors = PrometheusCounter(
+            "featureforge_backend_errors_total",
+            "Entries that are backend_error, by endpoint and class of the error.",
+            ["endpoint", "error_type"],
+            registry=self.registry,
+        )
+        self._internal_errors = PrometheusCounter(
+            "featureforge_internal_errors_total",
+            "Requests that ended in an unhandled error and answered 500.",
+            registry=self.registry,
+        )
         self._index_vectors = Gauge(
             "featureforge_embedding_index_vectors",
             "Vectors in the similarity index of an embedding version.",
@@ -167,10 +180,29 @@ class ServiceMetrics:
         )
 
     def record_lookup(self, entries: Sequence[FeatureEntry], elapsed_ms: float) -> None:
+        self._record_entries(entries, elapsed_ms)
+        self._requests["ok"].inc()
+
+    def record_failed_lookup(self, entries: Sequence[FeatureEntry], elapsed_ms: float) -> None:
+        """A lookup that the fail policy turned into a 503 still read its entries."""
+        self._record_entries(entries, elapsed_ms)
+        self._requests["fail_policy"].inc()
+
+    def _record_entries(self, entries: Sequence[FeatureEntry], elapsed_ms: float) -> None:
         self._duration.observe(elapsed_ms / 1000)
         for status, count in Counter(entry.status for entry in entries).items():
             self._entries[status].inc(count)
-        self._requests["ok"].inc()
+        self._record_error_types("features", entries)
+
+    def _record_error_types(
+        self, endpoint: str, entries: Sequence[FeatureEntry] | Sequence[EmbeddingEntry]
+    ) -> None:
+        errors = Counter(entry.error_type for entry in entries if entry.error_type is not None)
+        for error_type, count in errors.items():
+            self._backend_errors.labels(endpoint, error_type).inc(count)
+
+    def record_internal_error(self) -> None:
+        self._internal_errors.inc()
 
     def record_rejected(self, outcome: str) -> None:
         self._requests[outcome].inc()
@@ -179,6 +211,7 @@ class ServiceMetrics:
         self._embedding_duration.observe(elapsed_ms / 1000)
         for status, count in Counter(entry.status for entry in entries).items():
             self._embedding_entries[status].inc(count)
+        self._record_error_types("embeddings", entries)
         self._embedding_requests["ok"].inc()
 
     def record_embedding_rejected(self, outcome: str) -> None:
@@ -188,8 +221,8 @@ class ServiceMetrics:
         self._search_duration.observe(elapsed_ms / 1000)
         self._search_requests["ok"].inc()
 
-    def record_embedding_search_rejected(self) -> None:
-        self._search_requests["request_error"].inc()
+    def record_embedding_search_rejected(self, outcome: str = "request_error") -> None:
+        self._search_requests[outcome].inc()
 
     def set_embedding_index(self, loaded: LoadedIndex) -> None:
         labels = (loaded.spec.name, str(loaded.spec.version))
