@@ -40,6 +40,10 @@ def open_history(arguments: argparse.Namespace, spec: FeatureSpec) -> HistoryTab
     return HistoryTable(open_catalog(Path(root), catalog_url), spec)
 
 
+DEFAULT_COMMIT_INTERVAL_SECONDS = 5.0
+DEFAULT_MAX_CONSECUTIVE_REJECTED = 100
+
+
 def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Materialize spec-driven feature updates from Kafka into Redis."
@@ -58,7 +62,7 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--max-consecutive-rejected",
         type=int,
-        default=100,
+        default=DEFAULT_MAX_CONSECUTIVE_REJECTED,
         help=(
             "Stop the run when more than this many records in a row are rejected "
             "(default %(default)s). A valid record resets the count."
@@ -67,7 +71,7 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--commit-interval-seconds",
         type=float,
-        default=5.0,
+        default=DEFAULT_COMMIT_INTERVAL_SECONDS,
         help="Settle pending evidence and the offset after this many seconds, also when no record arrives.",
     )
     parser.add_argument("--bounded", action="store_true")
@@ -253,6 +257,13 @@ def materialize(
 ) -> Counter:
     if stop is None:
         stop = threading.Event()
+    arguments = argparse.Namespace(
+        **{
+            "commit_interval_seconds": DEFAULT_COMMIT_INTERVAL_SECONDS,
+            "max_consecutive_rejected": DEFAULT_MAX_CONSECUTIVE_REJECTED,
+            **vars(arguments),
+        }
+    )
     if arguments.commit_every < 1:
         raise ValueError("--commit-every must be positive")
     if arguments.commit_interval_seconds <= 0:
