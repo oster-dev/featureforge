@@ -396,7 +396,7 @@ services:
     build:
       context: .
       dockerfile: docker/mlflow/Dockerfile
-    image: featureforge-mlflow:3.18.0
+    image: featureforge-mlflow:3.18.1
     profiles: ["ml"]
     depends_on:
       ml-postgres:

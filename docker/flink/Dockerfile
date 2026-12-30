@@ -52,14 +52,21 @@ RUN curl --fail --show-error --location --retry 6 --retry-delay 15 --retry-all-e
         "import ssl, sqlite3, bz2, lzma, ctypes; print('Python standard-library checks: OK')" \
     && rm -rf /tmp/python-src /tmp/python.tar.xz
 
+# Pinned with hashes, see docker/flink/requirements.in.
+COPY docker/flink/requirements.txt /tmp/requirements.txt
+
 RUN /opt/python311/bin/python3.11 -m venv /opt/pyflink \
-    && /opt/pyflink/bin/python -m pip install --no-cache-dir \
-        "apache-flink==1.20.3" \
-    && /opt/pyflink/bin/python -m pip check
+    && /opt/pyflink/bin/python -m pip install --no-cache-dir --require-hashes \
+        --requirement /tmp/requirements.txt \
+    && /opt/pyflink/bin/python -m pip check \
+    && rm /tmp/requirements.txt
 
 RUN curl --fail --show-error --location --retry 6 --retry-delay 15 --retry-all-errors \
     "https://repo.maven.apache.org/maven2/org/apache/flink/flink-sql-connector-kafka/3.3.0-1.20/flink-sql-connector-kafka-3.3.0-1.20.jar" \
-    --output /opt/flink/lib/flink-sql-connector-kafka-3.3.0-1.20.jar
+    --output /opt/flink/lib/flink-sql-connector-kafka-3.3.0-1.20.jar \
+    && echo \
+        "1086f3eee73d727e234860fcd03adafc0d76f2fc70a25d39c36427693fff749d  /opt/flink/lib/flink-sql-connector-kafka-3.3.0-1.20.jar" \
+        | sha256sum --check -
 
 ENV PYFLINK_CLIENT_EXECUTABLE="/opt/pyflink/bin/python"
 ENV PYFLINK_PYTHON="/opt/pyflink/bin/python"
@@ -70,9 +77,6 @@ COPY pyproject.toml ./
 COPY src/ ./src/
 
 RUN /opt/pyflink/bin/python -m pip install --no-deps --no-cache-dir . \
-    && /opt/pyflink/bin/python -m pip install --no-cache-dir \
-        "pydantic>=2.8,<3" \
-        "PyYAML>=6.0,<7.0" \
     && /opt/pyflink/bin/python -c \
         "from featureforge.streaming.contracts.events import validate_event_json; from featureforge.spec.loader import load_spec; from featureforge.spec.flink_plan import build_flink_plan; print('Project import: OK')"
 

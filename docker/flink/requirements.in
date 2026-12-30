@@ -1,0 +1,7 @@
+# Python packages of the Flink image. apache-flink must match the base image.
+# Compile requirements.txt again after a change:
+#   uv pip compile docker/flink/requirements.in --python-version 3.11 --universal \
+#     --generate-hashes --output-file docker/flink/requirements.txt
+apache-flink==1.20.3
+pydantic>=2.8,<3
+PyYAML>=6.0.4,<7.0
