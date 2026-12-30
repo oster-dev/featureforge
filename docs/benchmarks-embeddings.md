@@ -395,6 +395,8 @@ adds the build times above to the load:
 Limits of this section:
 
 - One run per size and 200 queries, so the p99 rests on the two slowest.
+- The sizes up to 8,000,000 were measured in process. Through the service the search ran with 1,000,000
+  and, in the [overload drill](drills/embedding-search-overload.md), 4,000,000 vectors of 8 numbers.
 - The tables before "Concurrent searches" take one query at a time. The concurrent runs use
   1,000,000 vectors with 8 numbers and one service process.
 - Cosine and k = 10 only. Random vectors do not change the cost of an exact search. Equal scores
