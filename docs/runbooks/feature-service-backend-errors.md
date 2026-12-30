@@ -1,6 +1,7 @@
 # Runbook: backend errors and failing requests
 
-Alerts: `FeatureServiceBackendErrors` (critical), `FeatureServiceRequestsFailing` (critical).
+Alerts: `FeatureServiceBackendErrors` (critical), `FeatureServiceRequestsFailing` (critical),
+`FeatureServiceInternalErrors` (warning).
 
 ## Symptom
 
@@ -27,7 +28,10 @@ docker compose exec cassandra cqlsh -e 'DESCRIBE CLUSTER'
 ## What it means
 
 A `backend_error` is a timeout, a connection error or a record that fails validation. The budget is
-50 ms as a socket timeout per store operation.
+50 ms as a socket timeout per store operation. A Redis lookup also ends at its deadline
+(`--deadline-ms`, default the budget), which includes the wait for a connection. The metric
+`featureforge_backend_errors_total` counts the entries by `error_type`, and the log of the service
+holds the traceback, at most once per 10 seconds for each kind of failure.
 
 | Pattern | Likely cause |
 |---|---|
@@ -41,6 +45,13 @@ A `backend_error` is a timeout, a connection error or a record that fails valida
 The fallback policy is part of the spec (`online.fallback`: `omit`, `default_value` or `fail`).
 
 The alert is late in both directions. In the [drill](../drills/redis-outage-under-load.md) it fired 126 s to 137 s after Redis stopped and resolved 127 s to 138 s after it was back, because the rule uses a rate window of 2 minutes. With Cassandra it fired 131 s to 141 s after the stop and resolved 118 s to 132 s after the entries were `ok` again, see [the Cassandra drill](../drills/cassandra-outage-under-load.md).
+
+## Internal errors
+
+`FeatureServiceInternalErrors` fires when requests end in an unhandled error and answer 500
+(`featureforge_internal_errors_total`). This is a defect of the service and not a state of the
+store. Read the traceback in `docker compose logs feature-service`, keep the request that caused
+it if you can, and roll back the service if it started with a release.
 
 ## What to do
 

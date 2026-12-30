@@ -76,7 +76,7 @@ flowchart TB
 
     subgraph Ops["Operations"]
         direction LR
-        PROM[Prometheus and Grafana<br/>18 alert rules · runbooks] --- DRILL[Recovery drills<br/>11 reports]
+        PROM[Prometheus and Grafana<br/>25 alert rules · runbooks] --- DRILL[Recovery drills<br/>11 reports]
     end
 
     GEN --> PD
@@ -108,7 +108,7 @@ flowchart TB
 | Training datasets | Spark: features from events (`event_time`) or from a pinned history snapshot (`published_as_of`), a label from events, Parquet by UTC day and a manifest |
 | Batch path v1: retrieval and materialization | Feast, point-in-time joins |
 | ML workflow | A Metaflow flow trains from a training dataset, MLflow tracks the run with the lineage of the dataset and registers a model behind a gate (ADR-018) |
-| Observability | Prometheus metrics of the service, the streaming commands, the embedding materializer and Flink, provisioned Grafana dashboards, eighteen alert rules with runbooks, an optional Slack channel, an open-load benchmark with a compare script |
+| Observability | Prometheus metrics of the service, the streaming commands, the embedding materializer and Flink, provisioned Grafana dashboards, 25 alert rules with runbooks, an optional Slack channel, an open-load benchmark with a compare script |
 | Recovery | Eleven recovery drills with a report each ([docs/drills/](docs/drills/README.md)) |
 | Quality | pytest, Ruff, mypy, nine CI jobs |
 
@@ -599,7 +599,7 @@ flowchart LR
     FLINK[Flink JobManager<br/>and TaskManager] -->|built-in metrics| PROM
     BENCH[Benchmark service<br/>port 18080] -->|job feature-service-benchmark| PROM
     PROM --> GRAF[Grafana dashboards<br/>service · streaming]
-    PROM --> RULES[18 alert rules<br/>each with a runbook]
+    PROM --> RULES[25 alert rules<br/>each with a runbook]
     LOAD[Open-load benchmark] --> BENCH
     LOAD --> REP[(Report per run<br/>commit, machine, raw data)]
     REP --> CMP[Compare script<br/>a change must exceed the noise]
@@ -626,10 +626,10 @@ last poll and the number of reachable brokers, and Prometheus scrapes the built-
 
 ### Alert rules
 
-Eighteen rules in [`alerts.yml`](docker/prometheus/alerts.yml): six for the serving path (down, backend
-errors, failing requests, stale entries, latency, event loop lag), six for the streaming path (a
+25 rules in [`alerts.yml`](docker/prometheus/alerts.yml): eight for the serving path (down, backend
+errors, failing requests, stale entries, missing entries, internal errors, latency, event loop lag), ten for the streaming path (a
 Flink target down, a broker that cannot be reached, a command that stopped polling, a command that was
-stopped, a lag that does not fall, rejected events), four for the embedding endpoint (backend errors, stale entries, the latency of the lookup and the latency of the similarity search) and two for the table maintenance (a stale run and an unreachable Pushgateway). Each names a runbook under `docs/runbooks/` and
+stopped, a lag that does not fall, no records, rejected events, no running Flink job, a restarting job, failing checkpoints), five for the embedding endpoint (backend errors, stale entries, missing entries, the latency of the lookup and the latency of the similarity search) and two for the table maintenance (a stale run and an unreachable Pushgateway). Each names a runbook under `docs/runbooks/` and
 fires in a `promtool` unit test. An Alertmanager routes each alert to a webhook sink in the Compose stack. An optional override adds a Slack channel ([docs/alert-delivery.md](docs/alert-delivery.md)). The default stack and CI reach only the sink.
 
 ### Recovery drills

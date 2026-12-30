@@ -1,6 +1,7 @@
-# Runbook: a Flink target is down
+# Runbook: a Flink target is down or its job is not healthy
 
-Alert: `FlinkTargetDown` (critical).
+Alerts: `FlinkTargetDown` (critical), `FlinkNoRunningJob` (critical), `FlinkJobRestarting` (warning),
+`FlinkCheckpointsFailing` (warning).
 
 ## Symptom
 
@@ -63,6 +64,20 @@ curl -s http://127.0.0.1:8081/jobs/<new-job-id>/checkpoints | grep -o '"restored
 
 A job that is submitted without `-s` starts with empty state. It counts events again and forgets
 which events it has seen. The drill [jobmanager-loss.md](../drills/jobmanager-loss.md) shows this path.
+
+## The job alerts
+
+The targets are up and the job is not healthy. Look at
+`curl -s http://127.0.0.1:8081/jobs/overview` and the log of the TaskManager for the exception.
+
+- `FlinkNoRunningJob`: a job ran within the last day and none runs now. If it failed, fix the cause
+  and submit it again from its newest checkpoint as described above. If it was cancelled on
+  purpose, the alert ends one day after the last running job.
+- `FlinkJobRestarting`: the job fails and restarts. It may report as running between two attempts
+  and make no progress. A record that always fails or a store that is down are usual causes.
+- `FlinkCheckpointsFailing`: check the space and the permissions of the volume `flink-savepoints`
+  and the duration of the checkpoints at
+  `http://127.0.0.1:8081/jobs/<job-id>/checkpoints`.
 
 ## What not to do
 

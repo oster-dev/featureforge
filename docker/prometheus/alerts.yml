@@ -62,6 +62,24 @@ groups:
       description: The loop is blocked in long stretches, for example by large responses. A process saturated by small requests
         shows far less (p99 about 8 ms in the benchmark), so read the CPU and the lookup duration too.
       runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/feature-service-slow.md
+  - alert: FeatureServiceMissingEntries
+    expr: sum(rate(featureforge_lookup_entries_total{status="missing"}[5m])) / sum(rate(featureforge_lookup_entries_total[5m])) > 0.5
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: More than half of the entries are missing
+      description: The store has no value for most requested entities. Values that expired by their TTL turn from stale into missing, so the stale alert ends while the pipeline is still down. Requests for entities without any history count too. The threshold is a starting value.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/feature-service-stale-entries.md
+  - alert: FeatureServiceInternalErrors
+    expr: sum(rate(featureforge_internal_errors_total[5m])) > 0
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: The service answers requests with 500
+      description: A request ended in an unhandled error. It is in none of the request counters, and its traceback is in the log of the service.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/feature-service-backend-errors.md
 - name: streaming
   rules:
   - alert: FlinkTargetDown
@@ -73,6 +91,33 @@ groups:
       summary: A Flink target is down
       description: Prometheus cannot scrape the JobManager or the TaskManager of the streaming stack. The job does not run, or the Prometheus reporter is not loaded.
       runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/flink-target-down.md
+  - alert: FlinkNoRunningJob
+    expr: flink_jobmanager_numRunningJobs == 0 and max_over_time(flink_jobmanager_numRunningJobs[1d]) >= 1
+    for: 2m
+    labels:
+      severity: critical
+    annotations:
+      summary: The JobManager runs no job
+      description: A job ran within the last day and none runs now. It failed for good or was cancelled, and the features stop updating. The alert ends one day after the last running job.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/flink-target-down.md
+  - alert: FlinkJobRestarting
+    expr: increase(flink_jobmanager_job_numRestarts[10m]) > 3
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: A Flink job restarts over and over
+      description: The job restarted more than three times within ten minutes. It can count as running between two attempts and make no progress. The threshold is a starting value.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/flink-target-down.md
+  - alert: FlinkCheckpointsFailing
+    expr: increase(flink_jobmanager_job_numberOfFailedCheckpoints[10m]) > 0
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: Checkpoints of a Flink job fail
+      description: Checkpoints have failed for some time. After a failure the job replays from the last checkpoint that succeeded, which gets older.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/flink-target-down.md
   - alert: StreamCommandNotPolling
     expr: time() - featureforge_stream_last_poll_timestamp_seconds > 120
     for: 1m
@@ -81,6 +126,20 @@ groups:
     annotations:
       summary: A streaming command stopped polling Kafka
       description: The consumer loop of the materializer or the event writer has not polled for more than two minutes, for example because a store write hangs. A healthy loop polls every second. A command that was stopped is reported by StreamCommandStopped.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-command-stalled.md
+  - alert: StreamNoRecords
+    expr: |
+      featureforge_stream_last_poll_timestamp_seconds{component="materializer",job!="embedding-materializer"}
+      unless on (job, instance, topic)
+      (sum by (job, instance, topic) (increase(featureforge_stream_records_total[30m])) > 0)
+      and on (job, instance, topic)
+      featureforge_stream_last_poll_timestamp_seconds offset 30m
+    for: 5m
+    labels:
+      severity: warning
+    annotations:
+      summary: A materializer has read no record for 30 minutes
+      description: The command polls Kafka and receives nothing, so the online values age. This does not depend on lookups. The producer, the Flink job or the topic is the likely cause. A topic without any traffic raises it too.
       runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/stream-command-stalled.md
   - alert: StreamBrokerUnreachable
     expr: featureforge_stream_brokers_up == 0
@@ -140,6 +199,15 @@ groups:
     annotations:
       summary: More than 10 percent of the embedding entries are stale
       description: Vectors are older than the freshness SLO of the embedding spec, 24 hours for user_embedding, or lie after the reference time. The embedding materializer may be stopped or behind. The threshold is a starting value.
+      runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/embedding-service.md
+  - alert: EmbeddingServiceMissingEntries
+    expr: sum(rate(featureforge_embedding_entries_total{status="missing"}[5m])) / sum(rate(featureforge_embedding_entries_total[5m])) > 0.5
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: More than half of the embedding entries are missing
+      description: The store has no vector for most requested entities. Vectors that expired by their TTL turn from stale into missing. Requests for entities without any vector count too. The threshold is a starting value.
       runbook_url: https://github.com/oster-dev/featureforge/blob/main/docs/runbooks/embedding-service.md
   - alert: EmbeddingServiceLatencyHigh
     expr: histogram_quantile(0.99, sum by (le) (rate(featureforge_embedding_lookup_duration_seconds_bucket[5m]))) > 0.05

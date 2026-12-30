@@ -37,6 +37,9 @@ client sees is higher.
 2. If the store is slow, fix the store first (see the backend error runbook).
 3. If the process is saturated, there is no scale-out yet. Record the load and the saturation point.
 
+A Redis lookup that passes its deadline (`--deadline-ms`) is `backend_error` with `TimeoutError`, so
+overload can show as backend errors rather than as a long lookup duration.
+
 ## Evidence
 
 `docs/benchmarks.md` holds the baselines. The rare timeouts have an open cause and also occur below saturation, see

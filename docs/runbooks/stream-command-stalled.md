@@ -1,6 +1,7 @@
 # Runbook: a streaming command stalls or falls behind
 
-Alerts: `StreamCommandNotPolling` (critical) and `StreamLagNotFalling` (warning).
+Alerts: `StreamCommandNotPolling` (critical), `StreamLagNotFalling` (warning) and
+`StreamNoRecords` (warning).
 
 ## Symptom
 
@@ -14,7 +15,12 @@ A healthy loop polls every second, with or without a record. A poll time that st
 that the loop is blocked, most likely in a write to the store, the history or the event table, or in
 a commit. A lag that does not fall means that the command is slower than the producer.
 
-Both alerts need a running command. A command that was stopped is reported by `StreamCommandStopped`, see
+`StreamNoRecords` means that a materializer polls and has received nothing for 30 minutes. The
+command is not the cause then: check the producer, the Flink job and the topic. It does not depend
+on lookups, so it also fires when nobody reads. A topic without any traffic raises it too. The
+embedding materializer is left out, because its topic can be quiet for long.
+
+All three alerts need a running command. A command that was stopped is reported by `StreamCommandStopped`, see
 [stream-process-stopped.md](stream-process-stopped.md).
 
 ## First checks
