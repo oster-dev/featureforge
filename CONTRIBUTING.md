@@ -26,7 +26,12 @@ Read first: [README](README.md) · [ARCHITECTURE](ARCHITECTURE.md) ·
 
 ## Quick setup
 
-Prerequisites: Python 3.11–3.13, Docker, GNU Make, Git.
+Prerequisites: Python 3.11–3.13, Java 17 (a JDK, used by the Spark tests), Docker, GNU Make, Git.
+Without a Java runtime the Spark tests are skipped with a reason, and in CI they fail.
+
+To install exactly the versions that CI and the images use (`uv.lock`), run
+`scripts/ci/install_locked.sh dev,feature-store,spark,streaming,ml` inside your virtual
+environment. After a change of the dependencies in `pyproject.toml`, run `uv lock`.
 
 | You want to | Install | Then |
 |---|---|---|
@@ -45,7 +50,7 @@ featureforge --help
 ```
 
 The dev container ([`.devcontainer/devcontainer.json`](.devcontainer/devcontainer.json)) brings
-Python 3.13, Docker-in-Docker and `make`, installs the `serve` extra and forwards port 8080.
+Python 3.13, Java 17, Docker-in-Docker and `make`, installs the `serve` extra and forwards port 8080.
 
 ### Local infrastructure
 

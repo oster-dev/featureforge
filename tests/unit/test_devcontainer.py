@@ -11,6 +11,7 @@ def test_the_configuration_is_valid_json_and_keeps_what_the_quickstart_needs() -
 
     assert any("docker-in-docker" in name for name in config["features"])
     assert any("features/python" in name for name in config["features"])
+    assert any("features/java" in name for name in config["features"])
     assert 8080 in config["forwardPorts"]
     assert ".[serve]" in config["postCreateCommand"]
 
