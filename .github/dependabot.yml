@@ -28,6 +28,11 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Feast caps prometheus-client below 0.25, so a newer version cannot be resolved.
+      # Remove this rule when a Feast release raises the cap.
+      - dependency-name: prometheus-client
+        versions: [">=0.25"]
 
   - package-ecosystem: docker
     directory: /docker/flink
@@ -106,3 +111,5 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Images that Compose builds itself, they are not on Docker Hub.
+      - dependency-name: "featureforge-*"
