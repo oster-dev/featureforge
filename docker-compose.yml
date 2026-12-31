@@ -304,7 +304,7 @@ services:
 
   grafana:
     restart: unless-stopped
-    image: grafana/grafana:13.4.0
+    image: grafana/grafana:13.4.1
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
       GF_USERS_ALLOW_SIGN_UP: "false"
