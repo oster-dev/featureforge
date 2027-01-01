@@ -27,8 +27,9 @@ the feature.
 
 Option 2, as its own change with Flink integration tests. They cover one window that empties and
 two bursts with a gap and a late firing after a closing record. A late event in the empty window
-itself is covered by the store rule in a unit test, not by a Flink test. Idle topics and the
-restore from a savepoint are not tested.
+itself is covered by the store rule in a unit test, not by a Flink test. Switching the option on
+through a savepoint is tested (see below). Idle topics and a savepoint of a previous image are
+not tested.
 
 ## Consequences while the option is off
 
@@ -60,9 +61,9 @@ How option 2 is built.
   allowed lateness has passed, so that a late firing of an older window does not open a second
   burst and close the key at the wrong time. The side output of late data stays on the window
   operator.
-- Savepoint: the Kafka source and the sink have no explicit uid today. They get none in this
-  change, because a uid that is new in the later version does not match the generated id in an
-  older savepoint. A restore test from a savepoint of the previous image decides.
+- Savepoint: the Kafka source and the sinks have no explicit uid, because a uid that is new in a
+  later version does not match the generated id in an older savepoint. See "Enabling the option
+  on a running job".
 - Tests: tests/unit/test_closing_record.py (builder, decoder, store rule) and
   the closing-record tests in tests/integration/test_generic_job_partitions.py (Flink, one
   window that empties, two bursts with a gap and a late firing after a closing record).
@@ -73,6 +74,6 @@ How option 2 is built.
 
 The dedupe, window and closing operators have a `uid`. To switch the option on, start the job from the savepoint with `--allowNonRestoredState`. In the restore test Flink skipped the state of three operators without a `uid`. Both sinks use `AT_LEAST_ONCE` and write their open records at the savepoint, so we expect that nothing is lost. The test does not show what that state holds. The test does show that the dedupe and the window state survive: a redelivered event does not count again, and the window of an event before the savepoint is corrected after it.
 
-A `uid` on the sinks would remove the flag. It would also make every existing savepoint unusable once, so this decision is not taken here. Switching the option off again from a savepoint of a job with it is not tested.
+A `uid` on the sinks should remove the need for the flag in later switches, which is not tested. Every existing savepoint would then need the flag once, so this decision is not taken here. Switching the option off again from a savepoint of a job with it is not tested.
 
 A key that fires no window after the restore is unknown to the new operator and gets no closing record. The test pins this: a key whose windows all fired before the savepoint gets none, and a key that fires windows afterwards is closed at the first empty window.
