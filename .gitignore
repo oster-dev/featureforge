@@ -39,3 +39,4 @@ feature_repo/data/
 
 # Local alert channel secret
 docker/alertmanager/secrets/
+reports/
