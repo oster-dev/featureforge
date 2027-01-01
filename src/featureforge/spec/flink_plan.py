@@ -343,7 +343,7 @@ def feature_record(
     )
 
 
-def _utc_ms(value: str) -> int:
+def utc_ms(value: str) -> int:
     return round(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp() * 1000)
 
 
@@ -361,8 +361,8 @@ def closing_record(plan: FlinkJobPlan, last_record: str) -> str:
     data.update(aggregates)
     for name, expression in plan.derived:
         data[name] = evaluate_derived(expression, aggregates)
-    data["observation_time"] = utc_timestamp(_utc_ms(data["observation_time"]) + slide)
-    data["window_start_exclusive"] = utc_timestamp(_utc_ms(data["window_start_exclusive"]) + slide)
+    data["observation_time"] = utc_timestamp(utc_ms(data["observation_time"]) + slide)
+    data["window_start_exclusive"] = utc_timestamp(utc_ms(data["window_start_exclusive"]) + slide)
     return json.dumps(data, sort_keys=True, separators=(",", ":"))
 
 

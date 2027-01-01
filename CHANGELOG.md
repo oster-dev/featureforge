@@ -5,6 +5,7 @@ All notable changes, by topic. The delivery status and every known limit are in
 
 ## Unreleased
 
+- The generic job has `--close-empty-windows` (off by default): after the last window with events of a key it publishes one record with the empty values, so that serving does not keep the last non-zero value ([ADR-034](docs/adr/ADR-034-empty-windows.md)).
 - Spark backfill: a repeated observation no longer multiplies the values. A division by zero in a derived value is null in the reference, the Flink job and the Spark backfill.
 - Spec versions: the topic, late topic, consumer group and operator uids of the generic job follow the spec version. Names and records of version 1 are unchanged. A spec of version 2 or later gets new names and uids, and its records carry `spec_version`, so update readers before starting such a job. `published_as_of` reads only the rows of the version it is asked for, and the play-count key prefix of `featureforge-online` follows the spec version by default.
 - The feature materializer settles every `--commit-interval-seconds` (default 5) and on `SIGTERM`, waits on an empty topic in continuous mode and skips rejected records. More than `--max-consecutive-rejected` (default 100) in a row stop it.

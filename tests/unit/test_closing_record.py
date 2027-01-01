@@ -11,6 +11,7 @@ from featureforge.spec.flink_plan import (
     accumulate,
     build_flink_plan,
     closing_record,
+    entity_value,
     feature_record,
 )
 from featureforge.spec.loader import load_spec
@@ -68,3 +69,8 @@ def test_a_late_event_in_the_empty_window_wins_over_the_closing_record(setup) ->
     late = decoder.parse(feature_record(plan, USER, end + slide - size, end + slide, one))
     assert late.observation_time == closing.observation_time
     assert decide_record_update(closing, late) == "written"
+
+
+def test_the_entity_of_a_record_is_the_entity_of_its_events(setup) -> None:
+    plan, _, last_json, _ = setup
+    assert entity_value(plan, last_json) == entity_value(plan, json.dumps(event_payload()))

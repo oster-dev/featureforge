@@ -322,7 +322,7 @@ The full list is in [STATUS.md](../STATUS.md). The ones that shape the design:
   event writer, the validation job and the feature topic read one partition.
 - The Flink job and the Spark backfill support every aggregation of the spec language. `published_as_of` needs one entity key.
 - A `last_k` is stored under `window_replace` and served as a JSON array, and `approx_distinct` is computed by the Flink job and the Spark backfill, and its estimate is parsed and stored as a plain integer. `sum`, `min` and `max`, and `avg` as a derived value, are served with `componentwise_monotonic`.
-- A window that becomes empty publishes no record, so serving keeps the last value until `online.ttl` expires, while training in `event_time` mode computes the empty value ([ADR-034](adr/ADR-034-empty-windows.md), proposed).
+- A window that becomes empty publishes no record, so serving keeps the last value until `online.ttl` expires, while training in `event_time` mode computes the empty value unless the job runs with `--close-empty-windows`, which is off by default ([ADR-034](adr/ADR-034-empty-windows.md)).
 - The event table has one writer and no retention. Its append slows down with the number of
   data files (about 4 ms per file). A manual Spark command merges the files of the settled days
   ([ADR-020](adr/ADR-020-iceberg-table-maintenance.md)). Snapshot expiry is a manual command

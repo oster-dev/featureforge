@@ -1,6 +1,6 @@
 # ADR-034: Values for windows that become empty
 
-Status: Proposed (2026-12-30). Nothing is implemented.
+Status: Accepted (2027-01-01). Option 2 is implemented behind --close-empty-windows, off by default.
 
 ## Context
 
@@ -23,20 +23,20 @@ the feature.
    be late or missing. A late event after the closing record must still win.
 3. Keep the behaviour, document it and offer the age of the value to the model.
 
-## Proposed decision
+## Decision
 
-Option 2, as its own change with a Flink integration test for expiry, late events, idle topics and
-restore from a savepoint. It can not be proven without a running cluster, so it is not part of the
-current fixes.
+Option 2, as its own change with Flink integration tests. They cover one window that empties and
+two bursts with a gap. A late event in the empty window is covered by the store rule in a unit test,
+not by a Flink test. Idle topics and the restore from a savepoint are not tested.
 
-## Consequences until then
+## Consequences while the option is off
 
 Online values and event-time training differ for entities that went quiet. Train with
 `published_as_of` when the model has to see what serving returns.
 
 ## Refinement (2027-01-01)
 
-The status stays Proposed until the operator lands.
+How option 2 is built.
 
 - Scope: specs without events_seen (append_only and componentwise_monotonic). The decoder of a
   window_replace spec refuses an empty window (events_seen is at least 1), so these specs need
@@ -53,10 +53,12 @@ The status stays Proposed until the operator lands.
   remains in the default operation.
 - Operator: a keyed process function after the window operator keeps the end of the last record
   per key and fires an event-time timer at that end plus the slide. It emits only if no newer
-  record arrived. The side output of late data stays on the window operator.
+  record arrived. A record that follows a gap of more than one slide first emits the closing
+  record of its predecessor, so that a jump of the watermark does not hide the empty windows
+  between two bursts. The side output of late data stays on the window operator.
 - Savepoint: the Kafka source and the sink have no explicit uid today. They get none in this
   change, because a uid that is new in the later version does not match the generated id in an
   older savepoint. A restore test from a savepoint of the previous image decides.
 - Tests: tests/unit/test_closing_record.py (builder, decoder, store rule) and
-  test_a_window_that_becomes_empty_gets_a_closing_record (Flink, strict xfail until the operator
-  lands).
+  the two closing-record tests in tests/integration/test_generic_job_partitions.py (Flink, one
+  window that empties and two bursts with a gap).

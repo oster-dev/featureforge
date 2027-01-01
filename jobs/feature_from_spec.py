@@ -26,11 +26,13 @@ from pyflink.datastream.window import SlidingEventTimeWindows
 from featureforge.spec.flink_plan import (
     accumulate,
     build_flink_plan,
+    closing_record,
     dedupe_value,
     default_job_names,
     entity_value,
     feature_record,
     late_event_record,
+    utc_ms,
 )
 from featureforge.spec.flink_plan import merge as merge_accumulators
 from featureforge.spec.loader import load_spec
@@ -124,6 +126,51 @@ class EmitFeature(ProcessWindowFunction):
         yield feature_record(self.plan, key, window.start, window.end, accumulator)
 
 
+class CloseEmptyWindows(KeyedProcessFunction):
+    """Publish the closing record of a key when no window with events follows its last record."""
+
+    def __init__(self, plan):
+        self.plan = plan
+
+    def open(self, runtime_context):
+        self.last_record = runtime_context.get_state(
+            ValueStateDescriptor("last-record-v1", Types.STRING())
+        )
+        self.deadline = runtime_context.get_state(
+            ValueStateDescriptor("closing-deadline-v1", Types.LONG())
+        )
+
+    def process_element(self, value, ctx):
+        observation_ms = utc_ms(json.loads(value)["observation_time"])
+        stored = self.last_record.value()
+        if stored is not None:
+            stored_ms = utc_ms(json.loads(stored)["observation_time"])
+            if observation_ms < stored_ms:
+                yield value
+                return
+            if observation_ms > stored_ms + self.plan.window_slide_ms:
+                # No window had events between the two records, and a jump of the watermark
+                # brings both before the timer, so the empty window is closed here.
+                yield closing_record(self.plan, stored)
+        yield value
+        timers = ctx.timer_service()
+        previous = self.deadline.value()
+        if previous is not None:
+            timers.delete_event_time_timer(previous)
+        # The first empty window ends one slide later; the timer fires when that window would.
+        deadline = observation_ms + self.plan.window_slide_ms - 1
+        timers.register_event_time_timer(deadline)
+        self.last_record.update(value)
+        self.deadline.update(deadline)
+
+    def on_timer(self, timestamp, ctx):
+        stored = self.last_record.value()
+        if stored is not None and timestamp == self.deadline.value():
+            self.last_record.clear()
+            self.deadline.clear()
+            yield closing_record(self.plan, stored)
+
+
 def kafka_sink(topic: str, *, bootstrap_servers: str) -> KafkaSink:
     return (
         KafkaSink.builder()
@@ -149,6 +196,13 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--group-id", default=None)
     parser.add_argument("--job-name", default=None)
     parser.add_argument("--bounded", action="store_true")
+    parser.add_argument(
+        "--close-empty-windows",
+        action="store_true",
+        help="Publish a closing record with the empty values for the first window after the "
+        "last one with events, so that the feature does not keep its last non-zero value "
+        "(ADR-034). Only for specs without events_seen. Off by default.",
+    )
     parser.add_argument(
         "--no-restart",
         action="store_true",
@@ -180,6 +234,11 @@ def main() -> None:
 
     spec = load_spec(arguments.spec)
     plan = build_flink_plan(spec, composite_keys=True)
+    if arguments.close_empty_windows and plan.events_seen_slot is not None:
+        raise ValueError(
+            "--close-empty-windows needs a spec without events_seen (ADR-034); "
+            f"{plan.feature_name} is a window_replace spec"
+        )
     slug = plan.feature_name.replace("_", "-")
 
     names = default_job_names(plan)
@@ -238,7 +297,7 @@ def main() -> None:
         .uid(names.dedupe_uid)
     )
 
-    features = (
+    windowed = (
         unique_events.key_by(lambda payload: entity_value(plan, payload), key_type=Types.STRING())
         .window(
             SlidingEventTimeWindows.of(
@@ -262,11 +321,20 @@ def main() -> None:
         .uid(names.window_uid)
     )
 
+    features = windowed
+    if arguments.close_empty_windows:
+        features = (
+            windowed.key_by(lambda record: entity_value(plan, record), key_type=Types.STRING())
+            .process(CloseEmptyWindows(plan), output_type=Types.STRING())
+            .name(f"{slug}-close-empty-windows")
+            .uid(f"{names.window_uid}-close-empty")
+        )
+
     features.sink_to(kafka_sink(feature_topic, bootstrap_servers=arguments.bootstrap_servers)).name(
         f"{slug}-spec-kafka-sink"
     )
 
-    features.get_side_output(late_events).map(
+    windowed.get_side_output(late_events).map(
         lambda payload: late_event_record(plan, payload),
         output_type=Types.STRING(),
     ).sink_to(kafka_sink(late_topic, bootstrap_servers=arguments.bootstrap_servers)).name(

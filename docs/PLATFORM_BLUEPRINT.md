@@ -241,7 +241,7 @@ Feast 0.66.0's default Redis path was observed to skip equal-timestamp writes,
 so an unchanged Feast push is not assumed to support provisional same-window
 corrections. The same was observed with 0.69.0 on `feast materialize`; no test in the repository records
 either observation. A window of the generic job that becomes empty publishes no record, so the online value stays until its TTL.
-ADR-034 (proposed, not implemented) is the plan for it. Do not disable deduplication globally and do not alter observation
+The job option `--close-empty-windows`, off by default, publishes a closing record instead (ADR-034). Do not disable deduplication globally and do not alter observation
 timestamps to force updates through. Any replacement store must pass the
 existing correction, concurrency and replay tests first. The Cassandra store did that through the
 contract suite of ADR-013 before the materializer was allowed to write to it.
