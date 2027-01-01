@@ -117,6 +117,7 @@ def run_scenario(
     pause: float = 6.0,
     extra_windows: frozenset[str] = frozenset(),
     extra_job_options: tuple[str, ...] = (),
+    settle: float = 0.0,
 ) -> tuple[dict[str, dict], int]:
     from confluent_kafka import Consumer, Producer, TopicPartition
 
@@ -197,6 +198,15 @@ def run_scenario(
 
         deadline = time.monotonic() + wait
         while time.monotonic() < deadline and not expected <= set(records):
+            message = consumer.poll(1.0)
+            if message is None or message.error():
+                continue
+            record = json.loads(message.value())
+            if record["user_id"] == USER:
+                records[record["observation_time"]] = record
+
+        settle_until = time.monotonic() + settle
+        while time.monotonic() < settle_until:
             message = consumer.poll(1.0)
             if message is None or message.error():
                 continue
@@ -305,3 +315,31 @@ def test_closing_records_follow_every_burst_of_activity_and_nothing_else() -> No
     assert all(records[key]["play_count"] == 0 for key in closings)
     unexpected = set(records) - set(expected_windows(plays)) - closings
     assert not unexpected, f"records for windows without events: {sorted(unexpected)}"
+
+
+def test_a_late_firing_after_a_closing_record_does_not_close_the_key_again() -> None:
+    play = make(USER, "play", EARLY)
+    late_play = make(USER, "play", EARLY - timedelta(minutes=15))
+    closing_key = (EARLY + timedelta(hours=1)).strftime(TIME_FORMAT)
+    stages: list[Stage] = [
+        [(0, play), (0, make("user_progress", "impression", EARLY + timedelta(minutes=75)))],
+        [(0, late_play)],
+        [(0, make("user_progress", "impression", END))],
+    ]
+    records, _ = run_scenario(
+        stages,
+        [play],
+        partitions=1,
+        parallelism=1,
+        wait=40.0,
+        settle=15.0,
+        extra_windows=frozenset({closing_key}),
+        extra_job_options=("--close-empty-windows",),
+    )
+    assert set(expected_windows([play])) <= set(records), "a window of the first play is missing"
+    assert closing_key in records, f"no closing record at {closing_key}"
+    assert records[closing_key]["play_count"] == 0
+    zeros = sorted(
+        key for key, record in records.items() if record["play_count"] == 0 and key != closing_key
+    )
+    assert not zeros, f"records with 0 for windows that hold an event: {zeros}"
