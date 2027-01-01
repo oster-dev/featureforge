@@ -26,8 +26,9 @@ the feature.
 ## Decision
 
 Option 2, as its own change with Flink integration tests. They cover one window that empties and
-two bursts with a gap. A late event in the empty window is covered by the store rule in a unit test,
-not by a Flink test. Idle topics and the restore from a savepoint are not tested.
+two bursts with a gap and a late firing after a closing record. A late event in the empty window
+itself is covered by the store rule in a unit test, not by a Flink test. Idle topics and the
+restore from a savepoint are not tested.
 
 ## Consequences while the option is off
 
@@ -55,10 +56,13 @@ How option 2 is built.
   per key and fires an event-time timer at that end plus the slide. It emits only if no newer
   record arrived. A record that follows a gap of more than one slide first emits the closing
   record of its predecessor, so that a jump of the watermark does not hide the empty windows
-  between two bursts. The side output of late data stays on the window operator.
+  between two bursts. After a closing record the operator remembers the closing time until the
+  allowed lateness has passed, so that a late firing of an older window does not open a second
+  burst and close the key at the wrong time. The side output of late data stays on the window
+  operator.
 - Savepoint: the Kafka source and the sink have no explicit uid today. They get none in this
   change, because a uid that is new in the later version does not match the generated id in an
   older savepoint. A restore test from a savepoint of the previous image decides.
 - Tests: tests/unit/test_closing_record.py (builder, decoder, store rule) and
-  the two closing-record tests in tests/integration/test_generic_job_partitions.py (Flink, one
-  window that empties and two bursts with a gap).
+  the closing-record tests in tests/integration/test_generic_job_partitions.py (Flink, one
+  window that empties, two bursts with a gap and a late firing after a closing record).

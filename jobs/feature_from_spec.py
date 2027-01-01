@@ -139,9 +139,17 @@ class CloseEmptyWindows(KeyedProcessFunction):
         self.deadline = runtime_context.get_state(
             ValueStateDescriptor("closing-deadline-v1", Types.LONG())
         )
+        self.closed_until = runtime_context.get_state(
+            ValueStateDescriptor("closed-until-v1", Types.LONG())
+        )
 
     def process_element(self, value, ctx):
         observation_ms = utc_ms(json.loads(value)["observation_time"])
+        closed = self.closed_until.value()
+        if closed is not None and observation_ms <= closed:
+            # A late firing of a window that was closed already must not open a second burst.
+            yield value
+            return
         stored = self.last_record.value()
         if stored is not None:
             stored_ms = utc_ms(json.loads(stored)["observation_time"])
@@ -168,7 +176,20 @@ class CloseEmptyWindows(KeyedProcessFunction):
         if stored is not None and timestamp == self.deadline.value():
             self.last_record.clear()
             self.deadline.clear()
-            yield closing_record(self.plan, stored)
+            closing = closing_record(self.plan, stored)
+            closed = utc_ms(json.loads(closing)["observation_time"])
+            timers = ctx.timer_service()
+            previous = self.closed_until.value()
+            if previous is not None:
+                timers.delete_event_time_timer(previous + self.plan.allowed_lateness_ms)
+            self.closed_until.update(closed)
+            # After the allowed lateness no window of this key fires late up to the closing time.
+            timers.register_event_time_timer(closed + self.plan.allowed_lateness_ms)
+            yield closing
+        else:
+            closed = self.closed_until.value()
+            if closed is not None and timestamp == closed + self.plan.allowed_lateness_ms:
+                self.closed_until.clear()
 
 
 def kafka_sink(topic: str, *, bootstrap_servers: str) -> KafkaSink:
