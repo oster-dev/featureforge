@@ -116,6 +116,7 @@ def run_scenario(
     idle_timeout: float | None = None,
     pause: float = 6.0,
     extra_windows: frozenset[str] = frozenset(),
+    extra_job_options: tuple[str, ...] = (),
 ) -> tuple[dict[str, dict], int]:
     from confluent_kafka import Consumer, Producer, TopicPartition
 
@@ -145,6 +146,7 @@ def run_scenario(
         job_options = ["--source-parallelism", str(source_parallelism)]
         if idle_timeout is not None:
             job_options += ["--idle-timeout-seconds", str(idle_timeout)]
+        job_options += extra_job_options
         submission = run_command(
             "docker", "compose", "exec", "-T", "jobmanager", "/opt/flink/bin/flink", "run",
             "--detached", "--parallelism", str(parallelism),
@@ -263,25 +265,43 @@ def test_an_idle_subtask_does_not_hold_back_the_windows() -> None:
     assert_matches_reference(plays, records, late)
 
 
-class ClosingRecordMissing(AssertionError):
-    """The gap of ADR-034: no record closes a window that became empty."""
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=ClosingRecordMissing,
-    reason="D5, ADR-034: a window that becomes empty publishes no record",
-)
 def test_a_window_that_becomes_empty_gets_a_closing_record() -> None:
     play = make(USER, "play", EARLY)
     closing = EARLY + timedelta(hours=1)
     key = closing.strftime(TIME_FORMAT)
     stages: list[Stage] = [[(0, play), (0, make("user_progress", "impression", END))]]
     records, late = run_scenario(
-        stages, [play], partitions=1, parallelism=1, wait=40.0, extra_windows=frozenset({key})
+        stages,
+        [play],
+        partitions=1,
+        parallelism=1,
+        wait=40.0,
+        extra_windows=frozenset({key}),
+        extra_job_options=("--close-empty-windows",),
     )
     assert_matches_reference([play], records, late)
-    if key not in records:
-        raise ClosingRecordMissing(f"no closing record at {key}; last is {max(records)}")
+    assert key in records, f"no closing record at {key}; last is {max(records)}"
     expected = count_user_plays_1h([play], user_id=USER, observation_time=closing)
     assert records[key]["play_count"] == expected == 0
+
+
+def test_closing_records_follow_every_burst_of_activity_and_nothing_else() -> None:
+    plays = [make(USER, "play", EARLY), make(USER, "play", EARLY + timedelta(hours=2))]
+    closings = {(play.event_time + timedelta(hours=1)).strftime(TIME_FORMAT) for play in plays}
+    stages: list[Stage] = [
+        [(0, play) for play in plays] + [(0, make("user_progress", "impression", END))]
+    ]
+    records, late = run_scenario(
+        stages,
+        plays,
+        partitions=1,
+        parallelism=1,
+        wait=40.0,
+        extra_windows=frozenset(closings),
+        extra_job_options=("--close-empty-windows",),
+    )
+    assert_matches_reference(plays, records, late)
+    assert closings <= set(records), f"missing closing records {sorted(closings - set(records))}"
+    assert all(records[key]["play_count"] == 0 for key in closings)
+    unexpected = set(records) - set(expected_windows(plays)) - closings
+    assert not unexpected, f"records for windows without events: {sorted(unexpected)}"

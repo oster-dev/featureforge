@@ -811,7 +811,7 @@ Planned and **not implemented**: a list default for the fallback, metrics of the
 | [031](docs/adr/ADR-031-embedding-rejected-records.md) | Rejected records in the embedding materializer |
 | [032](docs/adr/ADR-032-embedding-similarity-search.md) | Similarity search over the vectors of an embedding |
 | [033](docs/adr/ADR-033-embedding-cassandra-reader.md) | The Cassandra reader for embeddings |
-| [034](docs/adr/ADR-034-empty-windows.md) | Values for windows that become empty (proposed) |
+| [034](docs/adr/ADR-034-empty-windows.md) | Values for windows that become empty |
 
 ## Principles
 
