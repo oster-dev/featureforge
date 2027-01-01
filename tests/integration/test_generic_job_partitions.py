@@ -115,6 +115,7 @@ def run_scenario(
     source_parallelism: int = 1,
     idle_timeout: float | None = None,
     pause: float = 6.0,
+    extra_windows: frozenset[str] = frozenset(),
 ) -> tuple[dict[str, dict], int]:
     from confluent_kafka import Consumer, Producer, TopicPartition
 
@@ -122,7 +123,7 @@ def run_scenario(
     input_topic, features_topic, late_topic = (
         f"{prefix}-{name}" for name in ("input", "features", "late")
     )
-    expected = set(expected_windows(plays))
+    expected = set(expected_windows(plays)) | extra_windows
     records: dict[str, dict] = {}
     job_id = None
     consumer = Consumer(
@@ -260,3 +261,27 @@ def test_an_idle_subtask_does_not_hold_back_the_windows() -> None:
         stages, plays, partitions=1, parallelism=2, source_parallelism=2, idle_timeout=5
     )
     assert_matches_reference(plays, records, late)
+
+
+class ClosingRecordMissing(AssertionError):
+    """The gap of ADR-034: no record closes a window that became empty."""
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=ClosingRecordMissing,
+    reason="D5, ADR-034: a window that becomes empty publishes no record",
+)
+def test_a_window_that_becomes_empty_gets_a_closing_record() -> None:
+    play = make(USER, "play", EARLY)
+    closing = EARLY + timedelta(hours=1)
+    key = closing.strftime(TIME_FORMAT)
+    stages: list[Stage] = [[(0, play), (0, make("user_progress", "impression", END))]]
+    records, late = run_scenario(
+        stages, [play], partitions=1, parallelism=1, wait=40.0, extra_windows=frozenset({key})
+    )
+    assert_matches_reference([play], records, late)
+    if key not in records:
+        raise ClosingRecordMissing(f"no closing record at {key}; last is {max(records)}")
+    expected = count_user_plays_1h([play], user_id=USER, observation_time=closing)
+    assert records[key]["play_count"] == expected == 0
