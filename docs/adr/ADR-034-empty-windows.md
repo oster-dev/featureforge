@@ -66,3 +66,13 @@ How option 2 is built.
 - Tests: tests/unit/test_closing_record.py (builder, decoder, store rule) and
   the closing-record tests in tests/integration/test_generic_job_partitions.py (Flink, one
   window that empties, two bursts with a gap and a late firing after a closing record).
+
+## Enabling the option on a running job
+
+`--close-empty-windows` adds an operator between the window and the feature sink. Flink derives the ids of operators without a `uid` from their place in the job graph, so the ids of the Kafka sinks change when the option is switched on. A restore from a savepoint of a job without the option then fails with "Cannot map checkpoint/savepoint state for operator ... to the new program".
+
+The dedupe, window and closing operators have a `uid`. To switch the option on, start the job from the savepoint with `--allowNonRestoredState`. In the restore test Flink skipped the state of three operators without a `uid`. Both sinks use `AT_LEAST_ONCE` and write their open records at the savepoint, so we expect that nothing is lost. The test does not show what that state holds. The test does show that the dedupe and the window state survive: a redelivered event does not count again, and the window of an event before the savepoint is corrected after it.
+
+A `uid` on the sinks would remove the flag. It would also make every existing savepoint unusable once, so this decision is not taken here. Switching the option off again from a savepoint of a job with it is not tested.
+
+A key that fires no window after the restore is unknown to the new operator and gets no closing record. The test pins this: a key whose windows all fired before the savepoint gets none, and a key that fires windows afterwards is closed at the first empty window.

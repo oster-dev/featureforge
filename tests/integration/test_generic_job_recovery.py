@@ -181,10 +181,14 @@ def submit(
     feature_topic: str,
     late_topic: str,
     savepoint: str | None = None,
+    extra_arguments: tuple[str, ...] = (),
+    allow_non_restored: bool = False,
 ) -> str:
     arguments = ["run", "--detached"]
     if savepoint is not None:
         arguments += ["-s", savepoint]
+    if allow_non_restored:
+        arguments.append("--allowNonRestoredState")
     arguments += [
         "--parallelism",
         "1",
@@ -203,6 +207,7 @@ def submit(
         "--job-name",
         f"recovery-{name}-{run_id}",
         "--no-restart",
+        *extra_arguments,
     ]
     completed = run_flink(arguments)
     output = f"{completed.stdout}\n{completed.stderr}"
@@ -328,6 +333,212 @@ def test_generic_job_resumes_from_savepoint_with_dedupe_and_window_state():
                 feature_consumer.close()
             if late_consumer is not None:
                 late_consumer.close()
+
+            subprocess.run(
+                [
+                    "docker",
+                    "compose",
+                    "exec",
+                    "-T",
+                    "jobmanager",
+                    "rm",
+                    "-rf",
+                    savepoint_dir,
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+
+            existing_topics = admin.list_topics(timeout=10).topics
+            cleanup_topics = [topic for topic in topics if topic in existing_topics]
+            if cleanup_topics:
+                futures = admin.delete_topics(
+                    cleanup_topics,
+                    request_timeout=15,
+                    operation_timeout=15,
+                )
+                for future in futures.values():
+                    future.result(timeout=30)
+
+
+def read_until(consumer, predicate, *, description, settle=5.0):
+    """Collect every record up to a match, then keep reading for `settle` seconds."""
+    deadline = time.monotonic() + WAIT_SECONDS
+    observed = []
+    settle_until = None
+
+    while True:
+        now = time.monotonic()
+        if settle_until is None and now >= deadline:
+            raise AssertionError(
+                f"Timed out waiting for {description}. Last observed records: {observed[-10:]}"
+            )
+        if settle_until is not None and now >= settle_until:
+            return observed
+
+        message = consumer.poll(1.0)
+        if message is None:
+            continue
+
+        assert message.error() is None, str(message.error())
+        payload = message.value()
+        assert payload is not None, "Unexpected Kafka tombstone"
+
+        record = json.loads(payload.decode("utf-8"))
+        observed.append(record)
+        if settle_until is None and predicate(record):
+            settle_until = time.monotonic() + settle
+
+
+def is_zero(record, *, user_id):
+    return (
+        record.get("feature_name") == "user_play_count_1h"
+        and record.get("user_id") == user_id
+        and record.get("play_count") == 0
+    )
+
+
+def test_close_empty_windows_added_on_restore_closes_only_keys_it_has_seen():
+    """A savepoint from a job without --close-empty-windows, resumed with it (ADR-034).
+
+    The dedupe and window state survive. A key that fires windows after the restore is
+    closed. A key whose windows all fired before the savepoint is unknown to the new
+    operator and gets no closing record.
+    """
+    run_id = uuid4().hex
+    input_topic = f"featureforge-stream.integration.recovery.input.{run_id}"
+    feature_topic = f"featureforge-stream.integration.recovery.features.{run_id}"
+    late_topic = f"featureforge-stream.integration.recovery.late.{run_id}"
+    topics = [input_topic, feature_topic, late_topic]
+    savepoint_dir = f"{SAVEPOINT_ROOT}/{run_id}"
+
+    active_user = f"active_user_{run_id}"
+    stale_user = f"stale_user_{run_id}"
+    progress_user = f"progress_user_{run_id}"
+    noon = "2026-01-01T12:00:00Z"
+    closing_time = "2026-01-01T12:30:00Z"
+
+    admin = AdminClient({"bootstrap.servers": BOOTSTRAP_SERVERS})
+    feature_consumer = None
+    running_jobs: list[str] = []
+
+    try:
+        futures = admin.create_topics(
+            [
+                NewTopic(
+                    topic,
+                    num_partitions=1,
+                    replication_factor=1,
+                    config={"message.timestamp.type": "LogAppendTime"},
+                )
+                for topic in topics
+            ],
+            request_timeout=15,
+            operation_timeout=15,
+        )
+        for future in futures.values():
+            future.result(timeout=30)
+
+        feature_consumer = make_consumer(feature_topic)
+
+        wait_for_free_slot()
+        first_job = submit(
+            run_id=run_id,
+            name="without-option",
+            input_topic=input_topic,
+            feature_topic=feature_topic,
+            late_topic=late_topic,
+        )
+        running_jobs.append(first_job)
+        wait_for_job_running(first_job)
+
+        original = make_event(active_user, 11, 30)
+        publish(
+            input_topic,
+            [
+                make_event(stale_user, 9, 0),
+                original,
+                make_event(progress_user, 12, 11),
+            ],
+        )
+
+        before = wait_for_record(
+            feature_consumer,
+            lambda record: is_window(record, user_id=active_user, observation_time=noon),
+            description="noon window before the savepoint",
+        )
+        assert before["play_count"] == 1, before
+
+        stopped = run_flink(["stop", "--savepointPath", savepoint_dir, first_job])
+        stop_output = f"{stopped.stdout}\n{stopped.stderr}"
+        match = re.search(r"Path:\s*(\S+)", stop_output)
+        assert match is not None, f"Could not resolve the savepoint path:\n{stop_output}"
+        savepoint_path = match.group(1)
+        state = wait_for_job_terminal(first_job)
+        assert state == "FINISHED", f"Job stopped with savepoint ended as {state}"
+        running_jobs.remove(first_job)
+
+        wait_for_free_slot()
+        second_job = submit(
+            run_id=run_id,
+            name="with-option",
+            input_topic=input_topic,
+            feature_topic=feature_topic,
+            late_topic=late_topic,
+            savepoint=savepoint_path,
+            extra_arguments=("--close-empty-windows",),
+            # The sinks have no uid, and the new operator moves their generated ids.
+            allow_non_restored=True,
+        )
+        running_jobs.append(second_job)
+        wait_for_job_running(second_job)
+
+        checkpoints = flink_api(f"jobs/{second_job}/checkpoints")
+        restored = checkpoints.get("latest", {}).get("restored")
+        assert restored is not None, f"Job did not restore any state: {checkpoints}"
+        assert restored.get("is_savepoint") is True, restored
+
+        correction = make_event(active_user, 11, 30)
+        assert correction.event_id != original.event_id
+        publish(
+            input_topic,
+            [redelivered(original), correction, make_event(progress_user, 13, 0)],
+        )
+
+        observed = read_until(
+            feature_consumer,
+            lambda record: is_zero(record, user_id=active_user),
+            description="a closing record of the active key after the restore",
+        )
+
+        noon_counts = [
+            record["play_count"]
+            for record in observed
+            if is_window(record, user_id=active_user, observation_time=noon)
+        ]
+        assert noon_counts and set(noon_counts) == {2}, (
+            "Expected 2 for the noon window (original once, correction once). 3 means "
+            f"the dedupe state was lost, 1 means the window state was lost. Got: {noon_counts}"
+        )
+
+        active_zeros = [r for r in observed if is_zero(r, user_id=active_user)]
+        assert [r["observation_time"] for r in active_zeros] == [closing_time], active_zeros
+
+        stale_records = [r for r in observed if r.get("user_id") == stale_user]
+        assert not stale_records, (
+            "The stale key fired no window after the restore, so the new operator "
+            f"cannot know it. Got: {stale_records}"
+        )
+    finally:
+        try:
+            for job_id in running_jobs:
+                run_flink(["cancel", job_id])
+                wait_for_job_terminal(job_id)
+        finally:
+            if feature_consumer is not None:
+                feature_consumer.close()
 
             subprocess.run(
                 [
