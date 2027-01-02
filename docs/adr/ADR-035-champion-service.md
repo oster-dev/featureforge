@@ -28,12 +28,19 @@ changes a served answer. The feature service (ADR-016) answers one status per en
   another one. A request uses one model from start to end.
 - **A model that cannot be loaded** never replaces the loaded one. The service keeps answering
   with the old version, counts the failure and tries again at the next look. The same holds if the
-  registry does not answer or the alias is removed.
+  registry does not answer or the alias is removed. The counter has the label `reason`
+  (`dataset_mode`, `unloadable`, `registry_unreachable`, `no_champion`), and the log names the
+  same reason with the version.
 - **No model.** Before the first load, the service runs, is not ready and answers
   `model_unavailable`.
 - **Response.** Every answer names `model_version`, which is null without a model. A metric counts
   predictions by version and status, and a gauge shows the loaded version.
 - **Read only.** The service moves no alias and logs no run.
+- **Limits.** The request limits of ADR-016 apply. The feature read and the prediction run in a
+  worker thread and not on the event loop. The budget of ADR-016 bounds the read, not the
+  prediction.
+- **Trust.** Loading a model can run code. The service loads only from the registry that it is
+  configured for, so the right to write to that registry is the right to run code in the service.
 
 ## Rejected options
 
