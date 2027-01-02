@@ -1033,7 +1033,7 @@ requires-dist = [
     { name = "confluent-kafka", marker = "extra == 'streaming'", specifier = ">=2.16.2,<3" },
     { name = "fastapi", marker = "extra == 'dev'", specifier = ">=0.165.2,<1.0" },
     { name = "fastapi", marker = "extra == 'serve'", specifier = ">=0.165.2,<1.0" },
-    { name = "feast", extras = ["redis"], marker = "extra == 'feature-store'", specifier = ">=0.67,<1.0" },
+    { name = "feast", extras = ["redis"], marker = "extra == 'feature-store'", specifier = ">=0.69.0,<1.0" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27,<1.0" },
     { name = "ipykernel", marker = "extra == 'notebook'", specifier = ">=6.29,<7.0" },
     { name = "matplotlib", marker = "extra == 'notebook'", specifier = ">=3.8,<4.0" },
