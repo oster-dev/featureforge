@@ -812,6 +812,7 @@ Planned and **not implemented**: a list default for the fallback, metrics of the
 | [032](docs/adr/ADR-032-embedding-similarity-search.md) | Similarity search over the vectors of an embedding |
 | [033](docs/adr/ADR-033-embedding-cassandra-reader.md) | The Cassandra reader for embeddings |
 | [034](docs/adr/ADR-034-empty-windows.md) | Values for windows that become empty |
+| [035](docs/adr/ADR-035-champion-service.md) | A service that predicts with the champion model |
 
 ## Principles
 
