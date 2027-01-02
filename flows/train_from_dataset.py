@@ -9,12 +9,10 @@ from pathlib import Path
 
 from metaflow import FlowSpec, Parameter, step
 
-from featureforge.ml.columns import label_columns
-from featureforge.ml.lineage import manifest_lineage
+from featureforge.ml.prepare import prepare_dataset
 from featureforge.ml.registry import track_run
 from featureforge.ml.splitting import split_by_time
-from featureforge.ml.training import evaluate, published_rows, train_model
-from featureforge.spec.training_loader import load_training_dataset
+from featureforge.ml.training import evaluate, train_model
 
 
 class TrainFromDatasetFlow(FlowSpec):
@@ -32,12 +30,12 @@ class TrainFromDatasetFlow(FlowSpec):
 
     @step
     def start(self):
-        path = Path(self.dataset)
-        loaded = load_training_dataset(path)
-        self.label_column, self.observable_column = label_columns(loaded.frame)
-        self.lineage = manifest_lineage(path)
-        self.frame = published_rows(loaded.frame)
-        self.unpublished_rows = len(loaded.frame) - len(self.frame)
+        prepared = prepare_dataset(Path(self.dataset))
+        self.label_column = prepared.label_column
+        self.observable_column = prepared.observable_column
+        self.lineage = prepared.lineage
+        self.frame = prepared.frame
+        self.unpublished_rows = prepared.unpublished_rows
         self.next(self.split)
 
     @step

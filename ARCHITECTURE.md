@@ -719,7 +719,7 @@ flowchart LR
     end
     subgraph Plan["Planned"]
         direction TB
-        C3[ML workflow<br/>promotion and rollback]:::plan
+        C3[ML workflow<br/>a service that reads the champion]:::plan
     end
     Done --> Wip --> Plan
 
@@ -728,7 +728,7 @@ flowchart LR
     classDef plan fill:#e2e3e5,stroke:#6c757d,color:#000
 ```
 
-Planned and **not implemented**: a list default for the fallback, metrics of the stores, and promotion and rollback for the ML workflow. Scope and order: [STATUS.md](STATUS.md) and
+Planned and **not implemented**: a list default for the fallback, metrics of the stores, and a service that reads the champion model. Scope and order: [STATUS.md](STATUS.md) and
 [docs/PLATFORM_BLUEPRINT.md](docs/PLATFORM_BLUEPRINT.md).
 
 ---

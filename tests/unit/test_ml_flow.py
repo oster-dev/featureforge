@@ -6,11 +6,16 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from featureforge.ml.demo_dataset import build_demo_dataset
+from featureforge.ml.prepare import prepare_dataset
+from featureforge.ml.promotion import CHAMPION_ALIAS, PREVIOUS_ALIAS, alias_version, main
 from featureforge.ml.registry import CANDIDATE_ALIAS, mlflow_locations
 from featureforge.ml.simulation import SimulationConfig
+from featureforge.ml.splitting import split_by_time
+from featureforge.ml.training import train_model
 
 ROOT = Path(__file__).resolve().parents[2]
 FLOW = ROOT / "flows" / "train_from_dataset.py"
@@ -98,3 +103,53 @@ def test_a_model_that_beats_the_baseline_is_registered_and_the_alias_follows(out
     assert all(run.data.tags["registered"] == "true" for run in runs)
     assert len(client.search_model_versions(f"name = '{MODEL}'")) == 2
     assert str(client.get_model_version_by_alias(MODEL, CANDIDATE_ALIAS).version) == "2"
+
+
+# This test adds a version to the registry of the module, so it stays last.
+@pytest.mark.filterwarnings("ignore:Hint. Inferred schema contains integer column")
+def test_promotion_and_rollback_compare_real_runs_of_the_flow(outcome, capsys):
+    import mlflow
+    import mlflow.sklearn
+
+    client, dataset, runs = outcome
+    mlflow_dir = dataset.parent / "mlflow"
+    command = ["--mlflow-dir", str(mlflow_dir), "--model-name", MODEL]
+
+    # A weak champion: the same run data, but a model trained on shuffled labels.
+    prepared = prepare_dataset(dataset)
+    train = split_by_time(
+        prepared.frame,
+        observable_column=prepared.observable_column,
+        test_days=int(runs[0].data.params["test_days"]),
+    ).train.copy()
+    labels = train[prepared.label_column].to_numpy()
+    train[prepared.label_column] = np.random.default_rng(1).permutation(labels)
+    weak = train_model(train, prepared.label_column)
+    mlflow.set_tracking_uri(mlflow_locations(mlflow_dir)[0])
+    experiment = client.create_experiment(
+        "weak", artifact_location=(dataset.parent / "weak").as_uri()
+    )
+    with mlflow.start_run(experiment_id=experiment):
+        mlflow.log_params(runs[0].data.params)
+        tags = runs[0].data.tags
+        mlflow.set_tags({key: tags[key] for key in tags if key.startswith("dataset.")})
+        mlflow.sklearn.log_model(
+            weak.pipeline,
+            name="model",
+            input_example=train[list(weak.feature_columns)].head(5).astype(float),
+            registered_model_name=MODEL,
+        )
+
+    assert main([*command, "promote", "--version", "3"]) == 0
+    assert main([*command, "promote"]) == 0
+    assert alias_version(client, MODEL, CHAMPION_ALIAS) == "2"
+    assert alias_version(client, MODEL, PREVIOUS_ALIAS) == "3"
+    assert "test rows" in capsys.readouterr().out
+
+    # Both runs of the flow have the same data and seed, so version 1 is only equal.
+    assert main([*command, "promote", "--version", "1"]) == 1
+    assert "is not lower" in capsys.readouterr().err
+
+    assert main([*command, "rollback"]) == 0
+    assert alias_version(client, MODEL, CHAMPION_ALIAS) == "3"
+    assert alias_version(client, MODEL, PREVIOUS_ALIAS) is None

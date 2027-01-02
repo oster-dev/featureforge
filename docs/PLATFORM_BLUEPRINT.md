@@ -84,7 +84,7 @@ flowchart TB
 
     OBS1["Service and streaming metrics,<br/>dashboards, alert rules,<br/>benchmarks, recovery drills,<br/>optional Slack channel, 48 h soak"]:::done
     OBS2["Metrics of the stores,<br/>maintenance under load"]:::plan
-    ML["Metaflow, MLflow and registry delivered locally,<br/>promotion and rollback planned"]:::wip
+    ML["Metaflow, MLflow and registry delivered locally,<br/>promotion and rollback by alias delivered"]:::wip
 
     SPEC --> STREAM
     SPEC -.-> BATCH
@@ -353,10 +353,10 @@ flowchart LR
 | First streaming vertical slice | Play-count slice, validation-to-online behavior, common read interface | Nothing | Done |
 | Corrections and historical publication | Skip rate and late corrections. Spec model, exact reference and one generic Flink job for all features, hand-written jobs removed. The generic job scales over partitions with one watermark per partition (ADR-019). Spec-driven store and materializer, proven end to end for a YAML-only feature. History, evidence append, published-as-of retrieval and its parity with Redis over a bounded replay (ADR-010, ADR-011). Event fact table (ADR-015) | gap detection inside the history | In progress |
 | Online stores and feature serving | `OnlineStore` protocol with one contract suite for Redis and Cassandra (ADR-013). Feature serving service with a status per value, a reader per backend, and drills for a stopped and a slow Redis and for a stopped Redis and a stopped Cassandra under load (ADR-016) | Several Cassandra nodes, a deadline over the whole request (only the Redis read has one), an asynchronous Cassandra reader | In progress |
-| Mixed-feature ML workflow | Label specs (ADR-012), training datasets in two modes (ADR-014), the `build-training-dataset` command, the dataset loader and the Arrow batch loader, a Metaflow flow with MLflow tracking and a registry gate on a staging stack (ADR-018) | Label audit of the source, batch-only against batch-plus-stream comparison, model-backed inference, promotion and rollback | In progress |
+| Mixed-feature ML workflow | Label specs (ADR-012), training datasets in two modes (ADR-014), the `build-training-dataset` command, the dataset loader and the Arrow batch loader, a Metaflow flow with MLflow tracking and a registry gate on a staging stack, promotion to `champion` and rollback by alias (ADR-018) | Label audit of the source, batch-only against batch-plus-stream comparison, model-backed inference, a service that reads the champion | In progress |
 | Operations and application release | Service and streaming metrics, dashboards, alert rules with runbooks, an optional Slack channel, eleven recovery drills, a 48 h soak of the whole stack, releases 1.0.0 and 1.1.0, benchmarks with a runner and a compare script, clean-clone quickstart, dev container, tour notebook | Table maintenance under load, metrics of the stores | In progress |
 
-Bounded later extension: cloud staging deployment. Embedding lookup by entity is delivered (ADR-028), and so is an exact similarity search over a snapshot of the vectors in memory ([ADR-032](adr/ADR-032-embedding-similarity-search.md)). An approximate index is not part of 1.1.0. The Metaflow flow, MLflow tracking and the registry gate are delivered locally ([ADR-018](adr/ADR-018-ml-workflow.md)). Promotion and rollback are not.
+Bounded later extension: cloud staging deployment. Embedding lookup by entity is delivered (ADR-028), and so is an exact similarity search over a snapshot of the vectors in memory ([ADR-032](adr/ADR-032-embedding-similarity-search.md)). An approximate index is not part of 1.1.0. The Metaflow flow, MLflow tracking and the registry gate are delivered locally ([ADR-018](adr/ADR-018-ml-workflow.md)). Promotion and rollback move the aliases `champion` and `previous`, and no service reads them yet.
 
 ---
 
