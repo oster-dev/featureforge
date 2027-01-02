@@ -83,7 +83,7 @@ be trained from it without a leak and traced back to its data.
     it is. The storage image is an alpha release, a risk that is acceptable for a staging stack
     and not for anything else.
 
-## Addendum: promotion and rollback (2027-01-02, proposed)
+## Addendum: promotion and rollback (2027-01-02)
 
 16. **Two more aliases.** `champion` is the version that a consumer loads
     (`models:/<name>@champion`). `previous` is the version `champion` pointed to before the last
