@@ -94,6 +94,15 @@ def _score(pipeline: Any, columns: list[str], rows: pd.DataFrame, label_column: 
     return float(log_loss(labels, probabilities, labels=[0, 1]))
 
 
+def _load(load: PipelineLoader, model_name: str, version: str) -> Any:
+    try:
+        return load(model_name, version)
+    except Exception as error:  # a registry, a store and a deserializer raise their own types
+        raise PromotionRefused(
+            f"the model of version {version} cannot be loaded: {type(error).__name__}: {error}"
+        ) from error
+
+
 def _compare(
     client: Any,
     model_name: str,
@@ -111,7 +120,12 @@ def _compare(
     dataset = new_params.get("dataset")
     if not dataset or not Path(dataset).is_dir():
         raise PromotionRefused(f"the dataset of version {new_version} is gone: {dataset}")
-    prepared = prepare(Path(dataset))
+    try:
+        prepared = prepare(Path(dataset))
+    except (OSError, KeyError, ValueError) as error:
+        raise PromotionRefused(
+            f"the dataset of version {new_version} cannot be read: {type(error).__name__}: {error}"
+        ) from error
     if prepared.lineage.get("dataset.manifest_sha256") != new_tags.get("dataset.manifest_sha256"):
         raise PromotionRefused(
             f"the manifest hash of the dataset is not the tag of the run of version {new_version}"
@@ -156,8 +170,10 @@ def _compare(
         raise PromotionRefused("the test rows have one class only; a log loss says nothing")
 
     label = prepared.label_column
-    new_loss = _score(load(model_name, new_version), new_columns, split.test, label)
-    old_loss = _score(load(model_name, champion), old_columns, split.test, label)
+    new_model = _load(load, model_name, new_version)
+    old_model = _load(load, model_name, champion)
+    new_loss = _score(new_model, new_columns, split.test, label)
+    old_loss = _score(old_model, old_columns, split.test, label)
     return new_loss, old_loss, len(split.test)
 
 

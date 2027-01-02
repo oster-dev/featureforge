@@ -64,9 +64,11 @@ How option 2 is built.
 - Savepoint: the Kafka source and the sinks have no explicit uid, because a uid that is new in a
   later version does not match the generated id in an older savepoint. See "Enabling the option
   on a running job".
-- Tests: tests/unit/test_closing_record.py (builder, decoder, store rule) and
+- Tests: tests/unit/test_closing_record.py (builder, decoder, store rule),
   the closing-record tests in tests/integration/test_generic_job_partitions.py (Flink, one
-  window that empties, two bursts with a gap and a late firing after a closing record).
+  window that empties, two bursts with a gap and a late firing after a closing record) and
+  tests/integration/test_generic_job_recovery.py (Flink, the option switched on from a
+  savepoint).
 
 ## Enabling the option on a running job
 

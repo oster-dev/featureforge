@@ -7,7 +7,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from featureforge.ml.prepare import PreparedDataset
+from featureforge.ml.prepare import PreparedDataset, prepare_dataset
 from featureforge.ml.promotion import (
     CHAMPION_ALIAS,
     PREVIOUS_ALIAS,
@@ -228,6 +228,32 @@ def test_the_comparison_refuses_with_its_reason(
 
     with pytest.raises(PromotionRefused, match=reason):
         do_promote(client, pipelines, prepared)
+
+    assert client.writes == []
+
+
+def test_a_dataset_that_cannot_be_read_is_refused(weak_model, good_model, tmp_path):
+    client, pipelines = build(weak_model, good_model, new={"dataset": str(tmp_path)})
+
+    with pytest.raises(PromotionRefused, match="cannot be read"):
+        promote(
+            client,
+            MODEL,
+            load=lambda name, number: pipelines[number],
+            prepare=prepare_dataset,
+        )
+
+    assert client.writes == []
+
+
+def test_a_model_that_cannot_be_loaded_is_refused(weak_model, good_model, prepared):
+    client, _ = build(weak_model, good_model)
+
+    def load(name, version):
+        raise OSError("artifact is missing")
+
+    with pytest.raises(PromotionRefused, match="cannot be loaded: OSError"):
+        promote(client, MODEL, load=load, prepare=lambda path: prepared)
 
     assert client.writes == []
 
