@@ -1,6 +1,6 @@
 # ADR-035: A service that predicts with the champion model
 
-Status: Proposed (2027-01-02)
+Status: Accepted (2027-01-02)
 
 ## Context
 
@@ -67,5 +67,7 @@ changes a served answer. The feature service (ADR-016) answers one status per en
 - The flow test trains on an `event_time` dataset, so a test with its model needs the option.
   The promotion is unchanged and accepts both modes, so the service can refuse a `champion`.
   It then keeps the model it has.
+- A prediction that runs past the deadline still holds a worker thread until it ends. The
+  size of the thread pool bounds the harm, and the code sets it.
 - Not built: authentication, a latency measurement, a log of the predictions, canary or shadow
   traffic and drift monitoring.
