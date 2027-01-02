@@ -20,6 +20,9 @@ changes a served answer. The feature service (ADR-016) answers one status per en
 - **No prediction on a gap.** An entity gets a prediction only if every feature of the model is
   `ok` and not `defaulted`. Otherwise its entry has the status `features_unavailable`, names the
   status of each feature and carries no number. No value is imputed (ADR-003).
+- **Mode of the dataset.** The service loads only a model whose run names the dataset mode
+  `published_as_of`. The option `--allow-event-time` also accepts `event_time`, for the demo and
+  the tests. A refused model counts as a model that cannot be loaded.
 - **Reload.** The service looks up the alias every 30 seconds (an option). It loads the model by
   the version number that the alias points to and keeps that version until a later look finds
   another one. A request uses one model from start to end.
@@ -36,6 +39,8 @@ changes a served answer. The feature service (ADR-016) answers one status per en
 
 - Loading at the start only: a rollback would need a restart.
 - A call that tells the service to reload: every replica needs it, and a missed call is silent.
+- Accepting every dataset mode and only documenting the difference: a model would serve values
+  that it was not trained on, and nobody would have decided that.
 - Accepting `stale` values: the caller gets one number and cannot see how old its inputs are.
 - The endpoint inside the feature service: it would add MLflow and scikit-learn to that image and
   tie the latency of the lookups to the model.
@@ -48,9 +53,12 @@ changes a served answer. The feature service (ADR-016) answers one status per en
 - **Coverage is small for inactive entities.** Without `--close-empty-windows` (ADR-034), no record
   follows the last window with events. The value is `stale` after `freshness_slo` (15 minutes) and
   `missing` after `online.ttl`, so such an entity gets no prediction.
-- **Training and serving differ.** A model trained on an `event_time` dataset has seen rows with
-  zero counts and a skip rate of 0.0 for inactive entities, which this service never passes to it.
-  A `published_as_of` dataset is closer, but its `present` also includes values that the service
-  calls `stale`. The service does not check the mode of the dataset.
+- **Training and serving still differ.** The `present` of a `published_as_of` dataset includes
+  values that the service calls `stale`. With `--allow-event-time`, the model has also seen rows
+  with zero counts and a skip rate of 0.0 for inactive entities, which the service never passes
+  to it.
+- The flow test trains on an `event_time` dataset, so a test with its model needs the option.
+  The promotion is unchanged and accepts both modes, so the service can refuse a `champion`.
+  It then keeps the model it has.
 - Not built: authentication, a latency measurement, a log of the predictions, canary or shadow
   traffic and drift monitoring.
