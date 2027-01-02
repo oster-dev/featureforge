@@ -287,7 +287,7 @@ setup).
 
 ### ML workflow
 
-A Metaflow flow trains a model from a training dataset that `build-training-dataset` wrote ([ADR-018](adr/ADR-018-ml-workflow.md)). The split is by time and has no label leak. MLflow tracks every run with the lineage of the dataset. A gate sits before the registry: a model is registered only if it beats a constant predictor, and the registry holds it under the alias `candidate`. The flow runs locally and on a staging stack with S3-compatible storage, PostgreSQL and an MLflow server, and a CI job runs it and fails on a skipped test. The events are simulated, so the numbers prove the workflow and say nothing about the quality of a model on real data. A command promotes a version to the alias `champion` if it beats the current champion on the same test rows, and a second command rolls back. No service reads `champion` yet.
+A Metaflow flow trains a model from a training dataset that `build-training-dataset` wrote ([ADR-018](adr/ADR-018-ml-workflow.md)). The split is by time and has no label leak. MLflow tracks every run with the lineage of the dataset. A gate sits before the registry: a model is registered only if it beats a constant predictor, and the registry holds it under the alias `candidate`. The flow runs locally and on a staging stack with S3-compatible storage, PostgreSQL and an MLflow server, and a CI job runs it and fails on a skipped test. The events are simulated, so the numbers prove the workflow and say nothing about the quality of a model on real data. A command promotes a version to the alias `champion` if it beats the current champion on the same test rows, and a second command rolls back. No service reads `champion` yet. [ADR-035](adr/ADR-035-champion-service.md) proposes one.
 
 ## 8. Operations
 
