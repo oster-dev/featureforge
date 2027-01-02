@@ -82,3 +82,46 @@ be trained from it without a leak and traced back to its data.
     maps each component. A move to AWS changes endpoints and credentials, and the flow stays as
     it is. The storage image is an alpha release, a risk that is acceptable for a staging stack
     and not for anything else.
+
+## Addendum: promotion and rollback (2027-01-02, proposed)
+
+16. **Two more aliases.** `champion` is the version that a consumer loads
+    (`models:/<name>@champion`). `previous` is the version `champion` pointed to before the last
+    promotion. `candidate` keeps its meaning. No service reads `champion` yet, so a promotion or
+    a rollback changes no served answer.
+17. **Promotion is a command, not a step of the flow.** A person starts it and names a version.
+    Without a name it takes the version that `candidate` points to. The flow only moves
+    `candidate`. A version that does not exist is refused. Every registered version has passed
+    the gate of decision 9, so the command does not check that again.
+18. **First promotion.** Without a `champion`, the version becomes `champion` and nothing is
+    compared. `previous` stays unset.
+19. **Same test rows.** With a `champion`, both models are scored on the test rows of the dataset
+    of the new version. One function builds those rows for the flow and for the promotion
+    (published rows, then the split with the `test_days` of the run), so they cannot drift
+    apart. The new version is promoted only if its log loss is strictly lower. Equal is not
+    enough, as in the gate. The stored metrics of two runs are not compared, because they can
+    come from different periods. There is no minimum gain, so on a small test period a
+    promotion can follow noise. The command prints the number of test rows next to both scores.
+20. **What makes the comparison refuse.** Each case names its reason. The dataset of the new
+    version is gone, or its manifest hash is not the tag of its run. The label of the
+    `champion` (name and version) is not the label of the new version. A feature column of
+    the `champion` is missing in the dataset, or its spec has another version. The run of the
+    `champion` has no `test_start`, or a later one than the new version, so it may have been
+    trained on rows of the new test period. The runs store `test_start` and no end of the
+    training rows, so this is a conservative proxy. An equal `test_start` is allowed.
+    Two limits remain. The hash covers the manifest, and the loader checks columns and row
+    counts, so a changed value in a data file is not noticed. The run stores the dataset as a
+    local path, so a promotion runs where the dataset lies under that path.
+21. **Rollback.** `champion` moves to `previous`, and `previous` is removed. No dataset and no
+    score is needed. It is refused if there is no `previous`, if `previous` and `champion` are
+    the same version, or if the version of `previous` no longer exists in the registry. A
+    second rollback without a promotion in between therefore fails.
+22. **Order of the writes.** A promotion sets `previous` to the old `champion`, then `champion`
+    to the new version. A rollback sets `champion`, then removes `previous`. A stop between
+    the two writes leaves `previous` and `champion` on the same version. That state is
+    harmless and recognizable: a rollback refuses, and the next promotion repairs it. The older
+    `previous` is lost. The writes are not atomic, so one person promotes at a time.
+23. **Where the commands live.** In `featureforge.ml.promotion`, with `promote` and
+    `rollback` (`python -m featureforge.ml.promotion`), like `snapshot_tags`, and not in
+    `cli.py`. The module imports mlflow only inside its functions and takes the registry client
+    as a parameter, so its tests run with a fake client and without mlflow.
